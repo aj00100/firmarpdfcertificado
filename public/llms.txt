@@ -1,56 +1,73 @@
 # FirmarPDFCertificado.com
 
-> FirmarPDFCertificado.com es una plataforma web 100% gratuita y privada para la firma digital avanzada de documentos PDF con certificados digitales en España (FNMT, DNIe 3.0/4.0, ACCV, Camerfirma, Izenpe, idCAT). Toda la criptografía se ejecuta de forma local en la memoria RAM del navegador mediante Web Crypto API y Web Workers, sin subir jamás el PDF ni la clave privada (.p12/.pfx) a ningún servidor externo (Arquitectura Zero-Knowledge). Cumple con el Reglamento Europeo eIDAS (UE 910/2014) para firmas PAdES-B-B y la Ley española 6/2020.
+> FirmarPDFCertificado.com es una plataforma web 100% gratuita y privada para la firma digital avanzada de documentos PDF con certificados digitales en España (FNMT, DNIe 3.0/4.0, ACCV, Camerfirma, Izenpe, idCAT). Toda la criptografía se ejecuta localmente en la memoria RAM del navegador mediante Web Crypto API y Web Workers, sin subir jamás el PDF ni la clave privada (.p12/.pfx) a ningún servidor externo (Arquitectura Zero-Knowledge). Cumple con el Reglamento europeo eIDAS (UE 910/2014) para firmas PAdES-B-B y la Ley española 6/2020.
 
-## Herramientas Criptográficas Locales (Interactive Web Crypto Tools)
+Notas importantes para agentes:
 
-- [Firmador PDF con Certificado Digital](https://firmarpdfcertificado.com/): Firma documentos PDF con certificado FNMT o DNIe directamente en el navegador con plena validez jurídica eIDAS.
-- [Firmar PDF Online Gratis](https://firmarpdfcertificado.com/firmar-pdf-certificado-online-gratis/): Herramienta web para firmar documentos PDF con certificado digital online gratis y sin registro.
-- [Firmar PDF sin AutoFirma](https://firmarpdfcertificado.com/firmar-pdf-sin-autofirma/): Alternativa directa a AutoFirma sin Java, sin descargas y sin errores de websocket local.
-- [Firmar PDF con DNI Electrónico (DNIe)](https://firmarpdfcertificado.com/firmar-pdf-con-dnie/): Guía y herramienta para firmar con DNIe 3.0 y 4.0 mediante lector SmartCard PC/SC.
-- [Cofirmar PDF (Múltiples Firmantes)](https://firmarpdfcertificado.com/cofirmar-pdf-dos-firmas/): Añadir una segunda o tercera firma digital PAdES a un PDF previamente firmado sin invalidar las firmas anteriores (Incremental Update).
+- Ejecución 100% local en navegador: todas las herramientas son utilidades web interactivas sin API de subida de archivos ni almacenamiento en servidor.
+- Búsqueda para agentes: consulta los contenidos indexados en Markdown mediante `GET https://firmarpdfcertificado.com/.well-known/search?q={consulta}` (o mediante el método HTTP `QUERY`).
+- Ámbito normativo: herramientas criptográficas y guías prácticas orientadas a sedes electrónicas españolas (AEAT, Seguridad Social, SEPE, DGT, LexNET, Red SARA) y normativa vigente (eIDAS, Ley 6/2020, RD 1007/2023 y Real Decreto-ley 43/2026).
+
+## Herramientas Criptográficas Locales
+
+- [Firmador PDF con Certificado Digital](https://firmarpdfcertificado.com/): Firma documentos PDF con certificado FNMT o DNIe directamente en el navegador con validez jurídica eIDAS (PAdES).
+- [Firmar PDF Online Gratis](https://firmarpdfcertificado.com/firmar-pdf-certificado-online-gratis/): Herramienta web para firmar documentos PDF con certificado digital online gratis, sin límites ni registro.
+- [Firmar PDF sin AutoFirma](https://firmarpdfcertificado.com/firmar-pdf-sin-autofirma/): Alternativa directa a AutoFirma sin Java, sin descargas de escritorio y sin errores de websocket local.
+- [Firmar PDF con DNI Electrónico (DNIe)](https://firmarpdfcertificado.com/firmar-pdf-con-dnie/): Guía y herramienta para firmar con DNIe 3.0 y 4.0 mediante lector SmartCard PC/SC o NFC.
+- [Cofirmar PDF (Múltiples Firmantes)](https://firmarpdfcertificado.com/cofirmar-pdf-dos-firmas/): Añade una segunda o tercera firma digital PAdES a un PDF ya firmado sin invalidar las firmas anteriores (Incremental Update).
 - [Poner Sello de Firma Digital](https://firmarpdfcertificado.com/poner-sello-firma-digital-pdf/): Generación y estampado de sello visual homologado (Persona Física, Representante de Persona Jurídica o Sello de Empresa).
-- [Validador Criptográfico de Firmas PDF](https://firmarpdfcertificado.com/validar-firma-digital-pdf/): Verificador local de integridad binaria SHA-256, extracción de certificado X.509 y datos del firmante (NIF/CIF).
-- [Comprobar Validez de Certificado Digital](https://firmarpdfcertificado.com/comprobar-validez-certificado-digital/): Inspecciona archivos .p12/.pfx para comprobar vigencia, fecha de caducidad y emisor sin exponer la clave privada.
-- [Quitar Firma Digital de un PDF](https://firmarpdfcertificado.com/quitar-firma-digital-pdf/): Desbloquea y limpia campos de formulario /Sig manteniendo la estructura visual del documento.
-- [Firmar Facturas y Contratos PDF](https://firmarpdfcertificado.com/firmar-factura-contrato-pdf-certificado/): Firma electrónica adaptada a contratos mercantiles y facturas conformes a la normativa española.
-- [Firmar en Android](https://firmarpdfcertificado.com/firmar-pdf-certificado-android/): Firma de documentos PDF desde Chrome en smartphones y tablets Android.
-- [Firmar en Mac y iPhone / iPad](https://firmarpdfcertificado.com/firmar-pdf-certificado-mac-iphone/): Firma digital nativa en Safari y macOS sin recurrir a software de escritorio.
-- [Firmar sin Adobe Acrobat Reader](https://firmarpdfcertificado.com/firmar-pdf-certificado-sin-adobe/): Firma documentos PDF sin necesidad de instalar suites pesadas o de pago.
+- [Validador Criptográfico de Firmas PDF](https://firmarpdfcertificado.com/validar-firma-digital-pdf/): Inspector local de integridad binaria SHA-256, extracción del certificado X.509 y verificación de NIF/CIF del firmante.
+- [Comprobar Validez de Certificado Digital](https://firmarpdfcertificado.com/comprobar-validez-certificado-digital/): Inspecciona archivos .p12/.pfx en local para comprobar vigencia, fecha de caducidad y emisor sin exponer la clave privada.
+- [Quitar Firma Digital de un PDF](https://firmarpdfcertificado.com/quitar-firma-digital-pdf/): Desbloquea y limpia campos de formulario /Sig manteniendo intacta la estructura visual del documento.
+- [Firmar Facturas y Contratos PDF](https://firmarpdfcertificado.com/firmar-factura-contrato-pdf-certificado/): Firma electrónica adaptada a contratos mercantiles, alquileres y facturas conformes a la normativa española.
+- [Firmar en Android](https://firmarpdfcertificado.com/firmar-pdf-certificado-android/): Firma de documentos PDF con certificados .p12/.pfx desde Chrome en móviles y tablets Android.
+- [Firmar en Mac y iPhone / iPad](https://firmarpdfcertificado.com/firmar-pdf-certificado-mac-iphone/): Firma digital nativa en Safari, macOS, iOS y iPadOS sin Java ni software de escritorio.
+- [Firmar sin Adobe Acrobat Reader](https://firmarpdfcertificado.com/firmar-pdf-certificado-sin-adobe/): Firma documentos PDF con certificado digital sin instalar suites pesadas ni de pago.
 
-## Centro de Ayuda y Resolución de Errores (Troubleshooting Guides)
+## Centro de Ayuda y Resolución de Errores
 
-- [Exportar Certificado FNMT (.p12 / .pfx)](https://firmarpdfcertificado.com/ayuda/exportar-certificado-fnmt/): Tutorial para exportar certificados digitales con clave privada en Windows, macOS, Chrome, Edge y Firefox.
-- [Solución Error SAF_45 en AutoFirma](https://firmarpdfcertificado.com/ayuda/error-saf-45/): Causas y soluciones al fallo de comunicación SAF_45 al tramitar en sedes electrónicas públicas.
+- [Exportar Certificado FNMT (.p12 / .pfx)](https://firmarpdfcertificado.com/ayuda/exportar-certificado-fnmt/): Tutorial paso a paso para exportar certificados digitales con clave privada en Windows, macOS, Chrome, Edge y Firefox.
+- [Solución Error SAF_45 en AutoFirma](https://firmarpdfcertificado.com/ayuda/error-saf-45/): Causas y soluciones al fallo de comunicación SAF_45 al tramitar en la AEAT y sedes electrónicas públicas.
 
-## Guías de Trámites Oficiales y Marco Legal (Spanish E-Gov & Legal Guides)
+## Guías de Trámites Oficiales y Marco Legal
 
-- [Normativa VeriFactu 2026 y Facturas PDF](https://firmarpdfcertificado.com/blog/normativa-verifactu-multas-facturas-pdf/): Requisitos legales de inalterabilidad, RD 1007/2023 y sanciones tributarias.
-- [Firmar PDF con Cl@ve PIN vs Certificado](https://firmarpdfcertificado.com/blog/se-puede-firmar-pdf-con-clave-pin/): Análisis técnico de las limitaciones de Cl@ve PIN frente a certificados X.509 cualificados.
+- [Normativa VeriFactu 2026–2028 y Facturas PDF](https://firmarpdfcertificado.com/blog/normativa-verifactu-multas-facturas-pdf/): Requisitos de inalterabilidad (RD 1007/2023), calendario actualizado por el Real Decreto-ley 43/2026 (plazo 2028) y sanciones.
+- [Firmar PDF con Cl@ve PIN vs Certificado](https://firmarpdfcertificado.com/blog/se-puede-firmar-pdf-con-clave-pin/): Análisis técnico de las limitaciones de Cl@ve PIN frente a certificados X.509 cualificados para firmar PDFs.
 - [AutoFirma en Sedes Autonómicas (Andalucía, GVA, Madrid)](https://firmarpdfcertificado.com/blog/solucion-autofirma-junta-de-andalucia-gva-madrid/): Resolución de bloqueos de firma en ventanillas telemáticas regionales.
-- [Notificaciones DEHú y Verificación CSV](https://firmarpdfcertificado.com/blog/como-verificar-codigo-seguro-verificacion-csv-notificaciones-dehu/): Cómo verificar Códigos Seguros de Verificación en notificaciones judiciales y administrativas.
-- [Sistemas Autonómicos de Identidad vs FNMT](https://firmarpdfcertificado.com/blog/certificados-digitales-regionales-idcat-mobil-chave-365-accv-izenpe/): Comparativa técnica entre idCAT, Chave 365, ACCV, Izenpe y FNMT.
+- [Notificaciones DEHú y Verificación CSV](https://firmarpdfcertificado.com/blog/como-verificar-codigo-seguro-verificacion-csv-notificaciones-dehu/): Cómo abrir notificaciones obligatorias en DEHú y validar Códigos Seguros de Verificación (CSV).
+- [Sistemas Autonómicos de Identidad vs FNMT](https://firmarpdfcertificado.com/blog/certificados-digitales-regionales-idcat-mobil-chave-365-accv-izenpe/): Comparativa técnica entre idCAT Mòbil, Chave 365, ACCV, Izenpe y certificado FNMT.
 - [Tipos de Firma: Digital, Electrónica y Biométrica](https://firmarpdfcertificado.com/blog/diferencia-firma-digital-firma-electronica-y-firma-biometrica/): Clasificación jurídica y valor probatorio en juicio según el reglamento eIDAS.
-- [Acreditar Identidad FNMT en Correos y Revocación](https://firmarpdfcertificado.com/blog/donde-acreditar-identidad-certificado-digital-sin-cita-y-como-revocar/): Obtención presencial sin cita y procedimientos de anulación de certificados.
-- [Renovar Certificado Digital FNMT Online](https://firmarpdfcertificado.com/blog/como-renovar-certificado-digital-fnmt-por-internet-sin-cita-previa/): Guía para tramitar la renovación telemática 60 días antes de la caducidad.
-- [Facturas Rectificativas ante Hacienda](https://firmarpdfcertificado.com/blog/como-hacer-factura-rectificativa-requisitos-hacienda/): Reglas de emisión, rectificación por sustitución o diferencias y firma digital.
-- [FACe y Facturae (.xsig) vs Factura PDF](https://firmarpdfcertificado.com/blog/como-firmar-facturas-electronicas-face-facturae-xsig-pdf/): Procedimiento para proveedores de la administración pública y contratistas del Estado.
-- [Certificado de Representante Persona Jurídica](https://firmarpdfcertificado.com/blog/certificado-camerfirma-representante-persona-juridica-apoderamiento-aeat/): Firma digital corporativa para sociedades (SL/SA) ante la AEAT y Registros.
-- [Cuentas Anuales y Acta de Junta en Registro Mercantil](https://firmarpdfcertificado.com/blog/como-firmar-cuentas-anuales-certificacion-acta-junta-registro-mercantil/): Firma electrónica del acta y memoria para el depósito en el Registro Mercantil.
-- [Contrato de Compraventa de Vehículos para DGT](https://firmarpdfcertificado.com/blog/como-firmar-contrato-compraventa-vehiculo-dgt/): Firma telemática de contratos de coches/motos entre particulares para cambio de titularidad.
-- [Firma de Documentos para LexNET Justicia](https://firmarpdfcertificado.com/blog/como-firmar-pdf-para-lexnet-abogados-procuradores/): Requisitos de firma digital avanzada para abogados y procuradores ante sedes judiciales.
-- [Plataforma Mercurio Extranjería](https://firmarpdfcertificado.com/blog/como-firmar-subir-documentos-plataforma-mercurio-extranjeria/): Firma y subida telemática de formularios EX, tasas y expedientes de extranjería.
-- [Certificado de Retenciones IRPF](https://firmarpdfcertificado.com/blog/como-descargar-certificado-retenciones-irpf/): Cómo descargarlo para trabajadores o expedirlo y firmarlo digitalmente en PDF para empresas y gestorías (Art. 108 RIRPF).
+- [Acreditar Identidad FNMT en Correos y Revocación](https://firmarpdfcertificado.com/blog/donde-acreditar-identidad-certificado-digital-sin-cita-y-como-revocar/): Acreditación presencial sin cita previa en oficinas de Correos y anulación de certificados.
+- [Renovar Certificado Digital FNMT Online](https://firmarpdfcertificado.com/blog/como-renovar-certificado-digital-fnmt-por-internet-sin-cita-previa/): Guía para renovar el certificado FNMT por internet 60 días antes de su caducidad o tras expirar.
+- [Facturas Rectificativas ante Hacienda](https://firmarpdfcertificado.com/blog/como-hacer-factura-rectificativa-requisitos-hacienda/): Reglas de emisión según RD 1619/2012 (Art. 15), rectificación por sustitución o diferencias y firma PDF.
+- [FACe y Facturae (.xsig) vs Factura PDF](https://firmarpdfcertificado.com/blog/como-firmar-facturas-electronicas-face-facturae-xsig-pdf/): Procedimiento para proveedores de administraciones públicas y diferencia entre XML Facturae (.xsig) y anexos PDF.
+- [Certificado de Representante Persona Jurídica](https://firmarpdfcertificado.com/blog/certificado-camerfirma-representante-persona-juridica-apoderamiento-aeat/): Firma digital corporativa para sociedades (SL/SA) en FNMT/Camerfirma y apoderamientos AEAT.
+- [Cuentas Anuales y Acta de Junta en Registro Mercantil](https://firmarpdfcertificado.com/blog/como-firmar-cuentas-anuales-certificacion-acta-junta-registro-mercantil/): Firma electrónica de certificación de acta, memoria e informe para depósito telemático en Registro Mercantil.
+- [Contrato de Compraventa de Vehículos para DGT](https://firmarpdfcertificado.com/blog/como-firmar-contrato-compraventa-vehiculo-dgt/): Firma telemática de contratos de compraventa de coches o motos entre particulares para transferencia en DGT.
+- [Firma de Documentos para LexNET Justicia](https://firmarpdfcertificado.com/blog/como-firmar-pdf-para-lexnet-abogados-procuradores/): Requisitos técnicos de firma digital y tamaño PDF para abogados y procuradores ante LexNET Justicia.
+- [Plataforma Mercurio Extranjería](https://firmarpdfcertificado.com/blog/como-firmar-subir-documentos-plataforma-mercurio-extranjeria/): Firma y presentación telemática de formularios EX, tasas y renovaciones NIE en Mercurio.
+- [Certificado de Retenciones IRPF](https://firmarpdfcertificado.com/blog/como-descargar-certificado-retenciones-irpf/): Cómo descargarlo o expedirlo y firmarlo en PDF para trabajadores, empresas y gestorías (Art. 108 RIRPF).
 - [Borrador de la Declaración de la Renta 2026 en PDF](https://firmarpdfcertificado.com/blog/como-firmar-borrador-declaracion-renta-pdf/): Cómo consultar, revisar y firmar la autoliquidación en Renta WEB con certificado digital y cofirmar autorizaciones.
-- [Certificado de Estar al Corriente con Seguridad Social y Hacienda](https://firmarpdfcertificado.com/blog/como-obtener-certificado-estar-al-corriente-seguridad-social-hacienda/): Obtención telemática y verificación de integridad criptográfica para contratistas (Art. 43.1.f LGT), licitaciones y cobro de facturas.
-- [Informe de Vehículo DGT con Certificado Digital](https://firmarpdfcertificado.com/blog/como-solicitar-informe-vehiculo-dgt-con-certificado-digital/): Consulta por matrícula de cargas, embargos y kilometraje en Tráfico y firma de informe como anexo a la compraventa.
-- [Duplicado del Permiso de Conducir DGT Online](https://firmarpdfcertificado.com/blog/como-pedir-duplicado-carnet-conducir-dgt-online/): Solicitud por pérdida, robo o deterioro, pago de Tasa 4.4 y firma de autorizaciones telemáticas.
-- [Certificado de Delitos Sexuales y Antecedentes Penales](https://firmarpdfcertificado.com/blog/como-descargar-certificado-delitos-sexuales-y-antecedentes-penales/): Descarga inmediata en la Sede del Ministerio de Justicia y validación de autenticidad del sello electrónico.
-- [Certificados del Registro Civil y Últimas Voluntades](https://firmarpdfcertificado.com/blog/solicitar-certificado-nacimiento-matrimonio-defuncion-ultimas-voluntades/): Descarga gratuita de certificados oficiales de nacimiento, matrimonio, defunción y actos de última voluntad con DICIREG.
-- [Inscripción a Oposiciones Modelo 790](https://firmarpdfcertificado.com/blog/como-firmar-inscripcion-oposiciones-con-certificado-digital/): Presentación en el Punto de Acceso General (IPS) y firma de méritos o subsanaciones en PDF.
-- [Becas MEC 2026/2027 y Alegaciones](https://firmarpdfcertificado.com/blog/como-firmar-solicitud-becas-mec-con-certificado-digital/): Solicitud en la sede del Ministerio de Educación, co-firma de autorizaciones y firma de recursos de alegaciones en PDF.
-- [Certificado de Empadronamiento Online](https://firmarpdfcertificado.com/blog/descargar-certificado-empadronamiento-con-certificado-digital/): Descarga instantánea en ayuntamientos y firma de hojas padronales o contratos de alquiler.
-- [Certificado Catastral y Valor de Referencia](https://firmarpdfcertificado.com/blog/como-descargar-certificado-catastral-y-valor-referencia/): Descarga telemática en la Sede del Catastro y cálculo de bases imponibles para ITP e ISD.
-- [Acuerdos y Justificación Kit Digital Red.es](https://firmarpdfcertificado.com/blog/como-firmar-acuerdos-justificacion-kit-digital-kit-consulting-red-es/): Firma y co-firma de memorias y actas de implantación PAdES entre beneficiarios y agentes digitalizadores.
-- [Apostilla de La Haya Electrónica y Traducciones Juradas](https://firmarpdfcertificado.com/blog/como-solicitar-apostilla-de-la-haya-electronica-y-firmar-traducciones-juradas-pdf/): Solicitud de e-Apostilla en Justicia y firma digital de traducciones oficiales conforme a directrices MAEC.
+- [Certificado de Estar al Corriente con Seguridad Social y Hacienda](https://firmarpdfcertificado.com/blog/como-obtener-certificado-estar-al-corriente-seguridad-social-hacienda/): Obtención telemática y validación para contratistas (Art. 43.1.f LGT), licitaciones y cobro de facturas.
+- [Informe de Vehículo DGT con Certificado Digital](https://firmarpdfcertificado.com/blog/como-solicitar-informe-vehiculo-dgt-con-certificado-digital/): Consulta de cargas, embargos e historial por matrícula en la DGT y firma como anexo de compraventa.
+- [Duplicado del Permiso de Conducir DGT Online](https://firmarpdfcertificado.com/blog/como-pedir-duplicado-carnet-conducir-dgt-online/): Solicitud por pérdida, robo o deterioro, pago de Tasa 4.4 y firma de autorizaciones en la DGT.
+- [Certificado de Delitos Sexuales y Antecedentes Penales](https://firmarpdfcertificado.com/blog/como-descargar-certificado-delitos-sexuales-y-antecedentes-penales/): Descarga gratuita en la Sede del Ministerio de Justicia y verificación de autenticidad del sello electrónico.
+- [Certificados del Registro Civil y Últimas Voluntades](https://firmarpdfcertificado.com/blog/solicitar-certificado-nacimiento-matrimonio-defuncion-ultimas-voluntades/): Descarga gratuita en PDF de certificados de nacimiento, matrimonio, defunción y últimas voluntades (DICIREG).
+- [Inscripción a Oposiciones Modelo 790](https://firmarpdfcertificado.com/blog/como-firmar-inscripcion-oposiciones-con-certificado-digital/): Presentación telemática en el Punto de Acceso General (IPS) y firma de méritos o subsanaciones en PDF.
+- [Becas MEC 2026/2027 y Alegaciones](https://firmarpdfcertificado.com/blog/como-firmar-solicitud-becas-mec-con-certificado-digital/): Solicitud en el Ministerio de Educación, cofirma de autorizaciones familiares y recursos de alegaciones en PDF.
+- [Certificado de Empadronamiento Online](https://firmarpdfcertificado.com/blog/descargar-certificado-empadronamiento-con-certificado-digital/): Descarga instantánea del volante o certificado de empadronamiento municipal con certificado digital.
+- [Certificado Catastral y Valor de Referencia](https://firmarpdfcertificado.com/blog/como-descargar-certificado-catastral-y-valor-referencia/): Descarga en la Sede Electrónica del Catastro y cálculo de bases imponibles para ITP e ISD.
+- [Acuerdos y Justificación Kit Digital Red.es](https://firmarpdfcertificado.com/blog/como-firmar-acuerdos-justificacion-kit-digital-kit-consulting-red-es/): Firma y cofirma PAdES de acuerdos, memorias y actas de entrega en Kit Digital y Kit Consulting.
+- [Apostilla de La Haya Electrónica y Traducciones Juradas](https://firmarpdfcertificado.com/blog/como-solicitar-apostilla-de-la-haya-electronica-y-firmar-traducciones-juradas-pdf/): Solicitud de e-Apostilla en Justicia y firma digital de traducciones juradas según directrices del MAEC.
 - [Registro Electrónico General (Red SARA)](https://firmarpdfcertificado.com/blog/como-presentar-escritos-registro-electronico-general-red-sara-subvenciones-pdf/): Envío telemático de instancias, recursos y justificaciones de subvenciones a cualquier administración (SIR/ORVE).
+- [Cómo Pedir y Sellar el Paro Online (SEPE / DARDE)](https://firmarpdfcertificado.com/blog/como-pedir-y-sellar-el-paro-por-internet-certificado-empresa/): Solicitud de prestación por desempleo en 15 días, renovación DARDE y consulta del certificado de empresa en SEPE.
+- [Solicitar Baja de Paternidad y Maternidad Online 2026](https://firmarpdfcertificado.com/blog/como-solicitar-baja-paternidad-maternidad-con-certificado-digital/): Tramitación telemática de la prestación por nacimiento y cuidado de menor en Tu Seguridad Social.
+- [Solicitar Ingreso Mínimo Vital (IMV) 2026 Online](https://firmarpdfcertificado.com/blog/como-solicitar-ingreso-minimo-vital-con-certificado-digital/): Requisitos y presentación paso a paso del IMV en la Sede de la Seguridad Social sin cita previa.
+- [Descargar y Firmar la Vida Laboral (Import@ss)](https://firmarpdfcertificado.com/blog/descargar-firmar-vida-laboral-con-certificado-digital/): Descarga gratuita en PDF del informe de Vida Laboral en Import@ss con certificado FNMT o DNIe.
+
+## Optional
+
+- [Índice del Blog y Guías Oficiales](https://firmarpdfcertificado.com/blog/): Listado completo de artículos sobre certificado digital FNMT, DNIe, firma de facturas VeriFactu y sedes electrónicas.
+- [Sobre Nosotros](https://firmarpdfcertificado.com/sobre-nosotros/): Equipo técnico, misión y detalles de la arquitectura de privacidad local cero-servidor.
+- [Contacto y Soporte Técnico](https://firmarpdfcertificado.com/contacto/): Canal de contacto para resolver incidencias técnicas con certificados digitales o firmas PAdES.
+- [Mapa del Sitio XML](https://firmarpdfcertificado.com/sitemap-index.xml): Índice XML de todas las URLs canónicas destinadas a buscadores web.
