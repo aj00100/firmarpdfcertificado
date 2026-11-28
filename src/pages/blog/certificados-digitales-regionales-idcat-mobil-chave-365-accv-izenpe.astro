@@ -198,14 +198,4 @@ const faqs = [
       "@id": "https://firmarpdfcertificado.com/blog/certificados-digitales-regionales-idcat-mobil-chave-365-accv-izenpe/"
     }
   })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
 </Layout>

@@ -158,14 +158,4 @@ const faqs = [
       "@id": "https://firmarpdfcertificado.com/blog/donde-acreditar-identidad-certificado-digital-sin-cita-y-como-revocar/"
     }
   })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
 </Layout>

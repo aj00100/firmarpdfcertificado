@@ -58,10 +58,64 @@ if (pathSegments.length > 0) {
     breadcrumbItems.push({ name: pageCleanName, url: canonicalUrl });
   }
 }
+
+const orgId = `${siteUrl}/#organization`;
+const schemaGraph: Record<string, unknown>[] = [
+  {
+    "@type": "Organization",
+    "@id": orgId,
+    "name": "FirmarPDFCertificado",
+    "url": `${siteUrl}/`,
+    "logo": `${siteUrl}/android-chrome-512x512.png`,
+    "areaServed": "ES",
+    "publishingPrinciples": `${siteUrl}/sobre-nosotros/`,
+    "contactPoint": {
+      "@type": "ContactPoint",
+      "contactType": "customer support",
+      "email": "contacto@firmarpdfcertificado.com",
+      "url": `${siteUrl}/contacto/`,
+      "availableLanguage": ["es-ES", "es"],
+    },
+  },
+];
+
+if (isApp) {
+  schemaGraph.push({
+    "@type": "WebApplication",
+    "@id": `${canonicalUrl}#webapp`,
+    "name": "FirmarPDFCertificado",
+    "url": canonicalUrl,
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Cualquier navegador moderno (Windows, macOS, Linux, iOS, Android)",
+    "browserRequirements": "Requiere JavaScript y navegador con soporte Web Crypto",
+    "inLanguage": "es-ES",
+    "description": description,
+    "isAccessibleForFree": true,
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "EUR",
+      "areaServed": "ES",
+    },
+    "publisher": { "@id": orgId },
+  });
+}
+
+if (breadcrumbItems.length > 1) {
+  schemaGraph.push({
+    "@type": "BreadcrumbList",
+    "itemListElement": breadcrumbItems.map((item, idx) => ({
+      "@type": "ListItem",
+      "position": idx + 1,
+      "name": item.name,
+      "item": item.url,
+    })),
+  });
+}
 ---
 
 <!doctype html>
-<html lang="es" class="scroll-smooth">
+<html lang="es-ES" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -168,38 +222,11 @@ if (pathSegments.length > 0) {
     </script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-C7E9VCD0XB"></script>
 
-    <!-- Structured Data: WebApplication (Interactive Tool Pages Only) + BreadcrumbList -->
-    {isApp && (
-      <script type="application/ld+json" set:html={JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "FirmarPDFCertificado",
-        "url": canonicalUrl,
-        "applicationCategory": "BusinessApplication",
-        "operatingSystem": "Cualquier navegador moderno (Windows, macOS, Linux, iOS, Android)",
-        "browserRequirements": "Requiere JavaScript y navegador con soporte Web Crypto",
-        "inLanguage": "es-ES",
-        "description": description,
-        "isAccessibleForFree": true,
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "EUR"
-        }
-      })} />
-    )}
-    {breadcrumbItems.length > 1 && (
-      <script type="application/ld+json" set:html={JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        "itemListElement": breadcrumbItems.map((item, idx) => ({
-          "@type": "ListItem",
-          "position": idx + 1,
-          "name": item.name,
-          "item": item.url,
-        })),
-      })} />
-    )}
+    <!-- Structured Data: Unified @graph (Organization + WebApplication + BreadcrumbList) -->
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": schemaGraph,
+    })} />
   </head>
   <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col font-sans transition-colors duration-200">
     <!-- Top Navigation -->

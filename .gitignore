@@ -50,3 +50,8 @@ scripts/__pycache__/
 *.pyc
 
 
+
+# Keyword research and Ahrefs databases
+keywords.md
+*keyword*.md
+

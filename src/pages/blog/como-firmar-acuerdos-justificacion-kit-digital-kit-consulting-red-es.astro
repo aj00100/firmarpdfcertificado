@@ -111,16 +111,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Kit Digital y Kit Consulting (Red.es): Cómo Firmar Acuerdos y Justificaciones PDF",
     "description": "Cómo firmar y cofirmar acuerdos, memorias de justificación y actas de entrega del Kit Digital y Kit Consulting en la sede de Red.es sin errores de AutoFirma. Cofirma PAdES entre Beneficiario y Agente Digitalizador.",

@@ -108,16 +108,16 @@ const faqs = [
               Obligatorio para Sociedades (S.L. / S.A.) · Normativa VeriFactu
             </span>
             <h3 class="text-base sm:text-lg font-bold text-slate-900 mt-1">
-              Las sociedades mercantiles son las primeras obligadas a facturar con VeriFactu
+              Sociedades y autónomos deben adaptar su facturación a VeriFactu antes del 6 de octubre de 2028 (RDL 43/2026)
             </h3>
             <p class="text-xs sm:text-sm text-slate-700 mt-1 leading-relaxed">
-              Los contribuyentes del Impuesto sobre Sociedades encabezan el calendario de implantación obligatoria del Real Decreto 1007/2023. Evita sanciones de <strong>50.000 €</strong> gestionando tu facturación, contabilidad y conciliación bancaria en plataformas homologadas:
+              Aunque el Real Decreto-ley 43/2026 unifica la adaptación obligatoria de VeriFactu antes del 6 de octubre de 2028 (pendiente de convalidación parlamentaria), la factura electrónica B2B arranca el 6 de octubre de 2027 para empresas de más de 8 M€. Evita sanciones de <strong>50.000 €</strong> gestionando tu facturación, contabilidad y conciliación bancaria en plataformas homologadas:
             </p>
             <div class="mt-4 flex flex-wrap gap-3">
               <a
                 href="/r/holded/"
                 target="_blank"
-                rel="nofollow noopener"
+                rel="nofollow noopener sponsored"
                 class="px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg transition-colors"
               >
                 Probar ERP y Facturación Holded Gratis &rarr;
@@ -125,7 +125,7 @@ const faqs = [
               <a
                 href="/r/qonto/"
                 target="_blank"
-                rel="nofollow noopener"
+                rel="nofollow noopener sponsored"
                 class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors"
               >
                 Cuenta de Empresa Qonto con Facturación &rarr;
@@ -188,15 +188,5 @@ const faqs = [
       "@type": "WebPage",
       "@id": "https://firmarpdfcertificado.com/blog/certificado-camerfirma-representante-persona-juridica-apoderamiento-aeat/"
     }
-  })} />
-
-<script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
   })} />
 </Layout>

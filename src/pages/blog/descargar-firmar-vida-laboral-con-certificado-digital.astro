@@ -144,16 +144,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Cómo Descargar y Firmar el Informe de Vida Laboral con Certificado Digital",
     "description": "Guía oficial para descargar tu informe de Vida Laboral gratis en PDF en Import@ss con certificado digital FNMT o DNIe en 30 segundos, verificar su CEA y firmarlo.",

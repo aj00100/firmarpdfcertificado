@@ -157,16 +157,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Certificado de Nacimiento, Matrimonio, Defunción y Últimas Voluntades Online",
     "description": "Cómo solicitar y descargar gratis en PDF el certificado de nacimiento, matrimonio, defunción y últimas voluntades en la Sede del Ministerio de Justicia con certificado digital.",

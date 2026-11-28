@@ -178,16 +178,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Becas MEC 2026/2027: Cómo Firmar la Solicitud y Alegaciones en PDF con Certificado Digital",
     "description": "Guía completa sobre las Becas MEC 2026/2027 del Ministerio de Educación: plazos, requisitos de renta, resolución y cómo firmar alegaciones y contratos de alquiler en PDF.",

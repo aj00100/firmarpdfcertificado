@@ -92,7 +92,7 @@ def submit_sitemaps():
         except Exception as e:
             print(f"[ERROR] SubmitFeed {feed}: {e}")
 
-def submit_urls(force=False, dry_run=False):
+def submit_urls(force=False, dry_run=False, allow_bulk=False):
     print("\n=== Submitting URLs to Bing ===")
     if not os.path.exists(SITEMAP_FILE):
         print(f"[ERROR] Sitemap file not found at {SITEMAP_FILE}. Run 'npm run build' first.")
@@ -105,6 +105,10 @@ def submit_urls(force=False, dry_run=False):
     cache = load_cache()
 
     if force:
+        if not allow_bulk:
+            print("[GUARD BLOCKED] --force bulk resubmission is disabled during Bing serving quarantine (Nov 13 blackout).")
+            print("Pass --allow-bulk only after Bing Support confirms serving restoration.")
+            return
         urls_to_submit = all_urls
         print(f"[FORCE] Submitting all {len(urls_to_submit)} URLs regardless of cache.")
     else:
@@ -115,6 +119,11 @@ def submit_urls(force=False, dry_run=False):
 
     if not urls_to_submit:
         print("[SKIP] All URLs have already been submitted! Quota preserved (0 credits burned).")
+        return
+
+    if len(urls_to_submit) > 5 and not allow_bulk and not dry_run:
+        print(f"[GUARD BLOCKED] {len(urls_to_submit)} URLs exceed the <=5-URL burst cap during Bing recovery.")
+        print("Use --dry-run to inspect or pass --allow-bulk if explicitly approved post-recovery.")
         return
 
     if dry_run:
@@ -151,6 +160,7 @@ def main():
     parser.add_argument('--quota', action='store_true', help='Only check quota without submitting')
     parser.add_argument('--dry-run', action='store_true', help='Simulate submission without burning quota')
     parser.add_argument('--force', action='store_true', help='Force resubmission of all URLs')
+    parser.add_argument('--allow-bulk', action='store_true', help='Explicitly permit >5 URL batch / --force submission')
     parser.add_argument('--skip-sitemaps', action='store_true', help='Skip submitting sitemaps')
     args = parser.parse_args()
 
@@ -161,7 +171,7 @@ def main():
     check_quota()
     if not args.skip_sitemaps and not args.dry_run:
         submit_sitemaps()
-    submit_urls(force=args.force, dry_run=args.dry_run)
+    submit_urls(force=args.force, dry_run=args.dry_run, allow_bulk=args.allow_bulk)
     check_quota()
 
 if __name__ == '__main__':

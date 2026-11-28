@@ -17,14 +17,17 @@ Usage:
 """
 
 import os
+import re
 import sys
 import time
 import json
 import argparse
+import urllib.parse
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
 
+BING_JSON_BASE = "https://ssl.bing.com/webmaster/api.svc/json"
 DEFAULT_SITE_URL = "https://firmarpdfcertificado.com"
 TARGET_BING_KEY_FILE = "/data/data/com.termux/files/home/micro-tools/.bing_api_key_firmarpdfcertificado"
 REPO_BING_KEY_FILE = os.path.join(os.path.dirname(__file__), "..", ".bing_api_key")
@@ -100,15 +103,13 @@ def verify_bing_credentials(site_url, api_key):
         return False
 
 
-def parse_bing_date(date_str):
-    """Parses Microsoft /Date(1793318400000)/ timestamp format into readable date."""
-    if not date_str or not isinstance(date_str, str):
-        return ""
-    try:
-        ts_ms = int(date_str.strip("/Date()").split("+")[0].split("-")[0])
-        return datetime.fromtimestamp(ts_ms / 1000.0, timezone.utc).strftime("%Y-%m-%d")
-    except Exception:
-        return date_str
+def parse_bing_date(date_str: str) -> str:
+    """Parse Microsoft JSON date '/Date(1763020800000-0800)/' -> 'YYYY-MM-DD'."""
+    match = re.search(r"/Date\((\d+)", date_str or "")
+    if not match:
+        return str(date_str or "")
+    ms = int(match.group(1))
+    return datetime.fromtimestamp(ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
 
 
 def fetch_page_stats(site_url, api_key, filter_term=None):
@@ -211,35 +212,121 @@ def fetch_query_stats(site_url, api_key, filter_term=None, limit=25):
     print("=========================================================================================\n")
 
 
-def fetch_traffic_timeline(site_url, api_key):
-    """Fetches daily clicks & impressions timeline from GetRankAndTrafficStats."""
-    url = f"https://ssl.bing.com/webmaster/api.svc/json/GetRankAndTrafficStats?siteUrl={site_url}&apikey={api_key}"
-    records, status = make_request(url)
+def fetch_bing_daily_traffic(api_key: str, site_url: str) -> list[dict]:
+    """Fetch daily clicks & impressions from GetRankAndTrafficStats (JSON REST endpoint)."""
+    params = urllib.parse.urlencode({"siteUrl": site_url, "apikey": api_key})
+    url = f"{BING_JSON_BASE}/GetRankAndTrafficStats?{params}"
+    rows, status = make_request(url)
+    if status != 200 or not isinstance(rows, list):
+        return []
+    parsed = [
+        {
+            "date": parse_bing_date(r.get("Date", "")),
+            "impressions": int(r.get("Impressions", 0)),
+            "clicks": int(r.get("Clicks", 0)),
+        }
+        for r in rows
+        if r.get("Date")
+    ]
+    return sorted(parsed, key=lambda x: x["date"])
 
-    if status != 200 or not isinstance(records, list):
+
+def fetch_crawl_stats(site_url: str, api_key: str) -> tuple[int, list[dict]]:
+    """Fetch GetCrawlStats and return (latest InIndex, sorted daily crawl rows)."""
+    params = urllib.parse.urlencode({"siteUrl": site_url, "apikey": api_key})
+    url = f"{BING_JSON_BASE}/GetCrawlStats?{params}"
+    rows, status = make_request(url)
+    if status != 200 or not isinstance(rows, list) or not rows:
+        return 0, []
+
+    parsed = []
+    for r in rows:
+        parsed.append({
+            "date": parse_bing_date(r.get("Date", "")),
+            "crawled": int(r.get("CrawledPages", 0)),
+            "in_index": int(r.get("InIndex", 0)),
+            "crawl_errors": int(r.get("CrawlErrors", 0)),
+            "code_2xx": int(r.get("Code2xx", 0)),
+            "code_4xx": int(r.get("Code4xx", 0)),
+            "code_5xx": int(r.get("Code5xx", 0)),
+            "timeouts": int(r.get("ConnectionTimeout", 0)),
+            "robots": int(r.get("BlockedByRobotsTxt", 0)),
+        })
+    parsed.sort(key=lambda x: x["date"])
+    latest_in_index = parsed[-1]["in_index"] if parsed else 0
+
+    print("=========================================================================================")
+    print("🕷️  BING WEBMASTER — CRAWL & INDEX HEALTH (GetCrawlStats)")
+    print("=========================================================================================")
+    print(f"{'Date':^12} | {'Crawled':>7} | {'InIndex':>7} | {'Errs':>5} | {'2xx':>5} | {'4xx':>4} | {'5xx':>4} | {'Timeout':>7} | {'Robots':>6}")
+    print("-" * 89)
+    for row in parsed[-16:]:
+        print(
+            f"{row['date']:^12} | {row['crawled']:7,d} | {row['in_index']:7,d} | {row['crawl_errors']:5,d} | "
+            f"{row['code_2xx']:5,d} | {row['code_4xx']:4,d} | {row['code_5xx']:4,d} | {row['timeouts']:7,d} | {row['robots']:6,d}"
+        )
+    print("=========================================================================================\n")
+    return latest_in_index, parsed
+
+
+def fetch_feeds(site_url: str, api_key: str) -> None:
+    """Fetch registered sitemaps via GetFeeds."""
+    params = urllib.parse.urlencode({"siteUrl": site_url, "apikey": api_key})
+    url = f"{BING_JSON_BASE}/GetFeeds?{params}"
+    rows, status = make_request(url)
+    if status != 200 or not isinstance(rows, list):
         return
+    print("=========================================================================================")
+    print("🗺️  BING WEBMASTER — REGISTERED SITEMAPS (GetFeeds)")
+    print("=========================================================================================")
+    for r in rows:
+        print(
+            f"  [{r.get('Status', '?')}] {r.get('Type', '')}: {r.get('Url', '')} "
+            f"(URLs={r.get('UrlCount', 0)}, LastCrawled={parse_bing_date(r.get('LastCrawled', ''))})"
+        )
+    print("=========================================================================================\n")
+
+
+def print_bing_blackout_report(api_key: str, site_url: str, in_index: int = 0) -> None:
+    """Print trailing 14-day GetRankAndTrafficStats and alert on >=3 consecutive 0-impression days."""
+    daily = fetch_bing_daily_traffic(api_key, site_url)
+    if not daily:
+        return
+    total_impr = sum(r["impressions"] for r in daily)
+    total_clicks = sum(r["clicks"] for r in daily)
+    max_impr = max((r["impressions"] for r in daily), default=1)
 
     print("=========================================================================================")
-    print("📈 BING WEBMASTER — DAILY TRAFFIC TIMELINE")
+    print(f"📈 BING DAILY TRAFFIC (GetRankAndTrafficStats: {len(daily)} days)")
     print("=========================================================================================")
+    print(f"Totals: {total_impr:,d} Impressions | {total_clicks:,d} Clicks | Latest InIndex: {in_index}")
     print(f"{'Date':^12} | {'Impressions':>12} | {'Clicks':>8} | Visual Timeline")
     print("-" * 65)
+    for row in daily[-14:]:
+        impr = row["impressions"]
+        clicks = row["clicks"]
+        bar = "█" * max(1, int(impr / max(1, max_impr) * 20)) if impr > 0 else "· (0 impr)"
+        print(f"{row['date']:^12} | {impr:12,d} | {clicks:8,d} | {bar}")
 
-    timeline = []
-    for r in records:
-        date_formatted = parse_bing_date(r.get("Date"))
-        impr = r.get("Impressions", 0)
-        clicks = r.get("Clicks", 0)
-        if date_formatted:
-            timeline.append((date_formatted, impr, clicks))
+    zero_streak = 0
+    for row in reversed(daily):
+        if row["impressions"] == 0:
+            zero_streak += 1
+        else:
+            break
 
-    timeline = sorted(timeline, key=lambda x: x[0])
-    max_impr = max((t[1] for t in timeline), default=1)
-
-    for d, impr, clicks in timeline[-14:]:
-        bar = "█" * max(1, int(impr / max(1, max_impr) * 20)) if impr > 0 else "· (Pipeline Lag / 0)"
-        print(f"{d:^12} | {impr:12,d} | {clicks:8,d} | {bar}")
+    if zero_streak >= 3:
+        print(
+            f"\n[CRITICAL ALERT] BING SEARCH BLACKOUT DETECTED: "
+            f"{zero_streak} consecutive days with 0 impressions (InIndex={in_index}). "
+            f"Do NOT spam IndexNow; inspect Bing UI Sitemap/URL Inspection & support ticket."
+        )
     print("=========================================================================================\n")
+
+
+def fetch_traffic_timeline(site_url, api_key, in_index=0):
+    """Backward-compatible wrapper invoking print_bing_blackout_report."""
+    print_bing_blackout_report(api_key, site_url, in_index=in_index)
 
 
 def fetch_keyword_research(site_url, api_key, keyword):
@@ -291,6 +378,7 @@ def main():
     parser.add_argument("--site", type=str, default=DEFAULT_SITE_URL, help="Site URL")
     parser.add_argument("--pages", action="store_true", help="Display only page-level metrics")
     parser.add_argument("--queries", action="store_true", help="Display only query-level metrics")
+    parser.add_argument("--crawl", action="store_true", help="Display crawl stats, sitemap feeds, and daily blackout detector")
     parser.add_argument("--research", type=str, default=None, help="Query Bing Keyword Research volume for a keyword")
     parser.add_argument("--filter", type=str, default=None, help="Filter pages or queries by keyword")
     parser.add_argument("--limit", type=int, default=25, help="Number of queries to display (default: 25)")
@@ -313,7 +401,7 @@ def main():
         return
 
     # 3. Render requested sections
-    show_all = not (args.pages or args.queries)
+    show_all = not (args.pages or args.queries or args.crawl)
 
     if show_all or args.pages:
         fetch_page_stats(args.site, api_key, filter_term=args.filter)
@@ -321,8 +409,10 @@ def main():
     if show_all or args.queries:
         fetch_query_stats(args.site, api_key, filter_term=args.filter, limit=args.limit)
 
-    if show_all:
-        fetch_traffic_timeline(args.site, api_key)
+    if show_all or args.crawl:
+        in_index, _ = fetch_crawl_stats(args.site, api_key)
+        fetch_feeds(args.site, api_key)
+        print_bing_blackout_report(api_key, args.site, in_index=in_index)
 
 
 if __name__ == "__main__":

@@ -137,16 +137,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Cómo Pedir el Paro, Sellar el Paro (DARDE) y Descargar el Certificado de Empresa SEPE Online",
     "description": "Guía paso a paso para tramitar la prestación por desempleo en el SEPE dentro del plazo de 15 días, renovar la demanda de empleo online y verificar tu certificado de empresa.",

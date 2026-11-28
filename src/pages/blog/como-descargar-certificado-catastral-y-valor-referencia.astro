@@ -137,16 +137,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Certificado Catastral Telemático y Valor de Referencia Online",
     "description": "Cómo consultar el valor de referencia de inmuebles en Hacienda y descargar el certificado catastral descriptivo y gráfico en PDF con certificado digital.",

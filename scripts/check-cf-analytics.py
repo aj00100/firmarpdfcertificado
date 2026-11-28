@@ -112,9 +112,10 @@ def fetch_zone_analytics(headers, zone_id, days=7, all_paths=False):
     since_dt = end_dt - timedelta(days=days)
     since = since_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     until = end_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    post_fix_start = max(since, "2026-11-19T00:00:00Z")
 
     q = """
-    query GetCFAnalytics($zoneTag: String!, $since: String!, $until: String!) {
+    query GetCFAnalytics($zoneTag: String!, $since: String!, $until: String!, $postFixStart: String!) {
       viewer {
         zones(filter: {zoneTag: $zoneTag}) {
           daily: httpRequestsAdaptiveGroups(
@@ -126,8 +127,16 @@ def fetch_zone_analytics(headers, zone_id, days=7, all_paths=False):
             dimensions { date }
           }
           statusCodes: httpRequestsAdaptiveGroups(
-            limit: 8
+            limit: 12
             filter: { datetime_geq: $since, datetime_leq: $until }
+            orderBy: [count_DESC]
+          ) {
+            count
+            dimensions { edgeResponseStatus }
+          }
+          eyeballStatusCodes: httpRequestsAdaptiveGroups(
+            limit: 12
+            filter: { datetime_geq: $since, datetime_leq: $until, requestSource: "eyeball" }
             orderBy: [count_DESC]
           ) {
             count
@@ -149,6 +158,34 @@ def fetch_zone_analytics(headers, zone_id, days=7, all_paths=False):
             count
             dimensions { clientRequestPath }
           }
+          null404s: httpRequestsAdaptiveGroups(
+            limit: 20
+            filter: { datetime_geq: $since, datetime_leq: $until, edgeResponseStatus: 404, clientRequestPath_like: "%/null%" }
+            orderBy: [count_DESC]
+          ) {
+            count
+            dimensions { clientRequestPath clientCountryName userAgent }
+          }
+          postFix504Total: httpRequestsAdaptiveGroups(
+            limit: 1
+            filter: { datetime_geq: $postFixStart, datetime_leq: $until, edgeResponseStatus: 504 }
+          ) {
+            count
+          }
+          postFix504EyeballTotal: httpRequestsAdaptiveGroups(
+            limit: 1
+            filter: { datetime_geq: $postFixStart, datetime_leq: $until, edgeResponseStatus: 504, requestSource: "eyeball" }
+          ) {
+            count
+          }
+          postFix504: httpRequestsAdaptiveGroups(
+            limit: 50
+            filter: { datetime_geq: $postFixStart, datetime_leq: $until, edgeResponseStatus: 504 }
+            orderBy: [datetimeHour_DESC]
+          ) {
+            count
+            dimensions { datetimeHour clientRequestPath requestSource userAgent }
+          }
           topUserAgents: httpRequestsAdaptiveGroups(
             limit: 12
             filter: { datetime_geq: $since, datetime_leq: $until, edgeResponseStatus: 200 }
@@ -165,13 +202,39 @@ def fetch_zone_analytics(headers, zone_id, days=7, all_paths=False):
             count
             dimensions { clientCountryName }
           }
+          esTotal: httpRequestsAdaptiveGroups(
+            limit: 1
+            filter: { datetime_geq: $since, datetime_leq: $until, clientCountryName: "ES", requestSource: "eyeball", edgeResponseStatus: 200 }
+          ) {
+            count
+          }
           spainPaths: httpRequestsAdaptiveGroups(
-            limit: 10
-            filter: { datetime_geq: $since, datetime_leq: $until, clientCountryName: "ES", edgeResponseStatus: 200 }
+            limit: 25
+            filter: { datetime_geq: $since, datetime_leq: $until, clientCountryName: "ES", requestSource: "eyeball", edgeResponseStatus: 200 }
             orderBy: [count_DESC]
           ) {
             count
             dimensions { clientRequestPath }
+          }
+          aiRetrievalBots: httpRequestsAdaptiveGroups(
+            limit: 20
+            filter: {
+              datetime_geq: $since,
+              datetime_leq: $until,
+              requestSource: "eyeball",
+              OR: [
+                { userAgent_like: "%OAI-SearchBot%" },
+                { userAgent_like: "%PerplexityBot%" },
+                { userAgent_like: "%GPTBot%" },
+                { userAgent_like: "%ClaudeBot%" },
+                { userAgent_like: "%Googlebot%" },
+                { userAgent_like: "%bingbot%" }
+              ]
+            }
+            orderBy: [count_DESC]
+          ) {
+            count
+            dimensions { userAgent edgeResponseStatus }
           }
         }
       }
@@ -180,7 +243,7 @@ def fetch_zone_analytics(headers, zone_id, days=7, all_paths=False):
 
     payload = {
         "query": q,
-        "variables": {"zoneTag": zone_id, "since": since, "until": until}
+        "variables": {"zoneTag": zone_id, "since": since, "until": until, "postFixStart": post_fix_start}
     }
 
     res, status = make_request("https://api.cloudflare.com/client/v4/graphql", headers, payload, timeout=20)
@@ -190,20 +253,23 @@ def fetch_zone_analytics(headers, zone_id, days=7, all_paths=False):
 
     zone_data = res["data"]["viewer"]["zones"][0]
 
-    # 1. Total & Status Code Distribution
+    # 1. Total & Status Code Distribution (All Edge vs. Eyeball-only)
     status_list = zone_data.get("statusCodes", [])
+    eyeball_status_list = zone_data.get("eyeballStatusCodes", [])
     total_requests = sum(s["count"] for s in status_list)
+    total_eyeball = sum(s["count"] for s in eyeball_status_list)
+    eyeball_504 = sum(s["count"] for s in eyeball_status_list if s["dimensions"]["edgeResponseStatus"] == 504)
 
     print(f"\n========================================================")
     print(f"📊 CLOUDFLARE EDGE ANALYTICS — PAST {days} DAYS")
     print(f"========================================================")
-    print(f"Total Edge Requests: {total_requests:,}")
-    print("\n--- HTTP Status Code Breakdown ---")
+    print(f"Total Edge Requests: {total_requests:,} | Eyeball Requests: {total_eyeball:,} | Eyeball 504s: {eyeball_504:,}")
+    print("\n--- HTTP Status Code Breakdown (All Edge Sources) ---")
     for s in status_list:
         cnt = s["count"]
         pct = (cnt / total_requests * 100) if total_requests else 0
         st = s["dimensions"]["edgeResponseStatus"]
-        label = "Clean Hits" if st == 200 else ("Redirects" if st in (301, 302) else ("Bot Scanners" if st == 404 else "Other"))
+        label = "Clean Hits" if st == 200 else ("Redirects" if st in (301, 302) else ("Bot Scanners" if st == 404 else ("EarlyHintsCache" if st == 504 else "Other")))
         print(f"  HTTP {st}: {cnt:6,} ({pct:5.1f}%) [{label}]")
 
     # 2. Daily Traffic Volume (Chronological)
@@ -241,34 +307,72 @@ def fetch_zone_analytics(headers, zone_id, days=7, all_paths=False):
     print(f"\n--- Top User-Agents (AI Crawlers & Browsers) ---")
     for u in ua_list[:8]:
         ua = u["dimensions"]["userAgent"]
-        tag = "🤖 [AI Crawler]" if any(bot in ua for bot in ("GPTBot", "bingbot", "Googlebot", "ClaudeBot", "PerplexityBot")) else "👤 [Browser]"
+        tag = "🤖 [AI/Search Bot]" if any(bot in ua for bot in ("OAI-SearchBot", "GPTBot", "bingbot", "Googlebot", "ClaudeBot", "PerplexityBot")) else "👤 [Browser]"
         print(f"  {u['count']:4,} reqs {tag} -> {ua[:75]}")
 
-    # 6. Top Countries & Spain (ES) Activity
+    # 5b. Dedicated AI Retrieval vs. Training Bots (Free-Plan Eyeball Filter)
+    ai_bots = zone_data.get("aiRetrievalBots", [])
+    print(f"\n--- AI Retrieval vs. Training Bots (requestSource: eyeball) ---")
+    if not ai_bots:
+        print("  No AI/search crawler hits recorded in this window.")
+    else:
+        known_bots = ("OAI-SearchBot", "PerplexityBot", "GPTBot", "ClaudeBot", "Googlebot-Image", "Googlebot", "bingbot")
+        for b in ai_bots[:12]:
+            ua = b["dimensions"]["userAgent"]
+            st = b["dimensions"]["edgeResponseStatus"]
+            matched_bot = next((name for name in known_bots if name in ua), ua[:24])
+            if "OAI-SearchBot" in ua or "PerplexityBot" in ua:
+                role = "🔎 [AI Search]"
+            elif "GPTBot" in ua or "ClaudeBot" in ua:
+                role = "🧠 [AI Train ]"
+            else:
+                role = "🌐 [Core Bot ]"
+            warn = " ⚠️ BLOCKED!" if st in (403, 429) and ("OAI-SearchBot" in ua or "bingbot" in ua or "PerplexityBot" in ua) else ""
+            print(f"  {b['count']:4,} reqs | HTTP {st} | {role} | {matched_bot:<16s} -> {ua[-55:] if len(ua) > 55 else ua}{warn}")
+    print("  💡 Monitor AI referrals (chatgpt.com, perplexity.ai, copilot.microsoft.com) via scripts/check-ga4-analytics.py.")
+
+    # 6. Top Countries & Unified Spain (ES) Eyeball Activity
     countries_list = zone_data.get("topCountries", [])
     print(f"\n--- Top Countries by Traffic ---")
-    sp_count = 0
     for c in countries_list[:8]:
         cname = c["dimensions"]["clientCountryName"] or "Unknown"
-        cnt = c["count"]
-        if cname == "ES":
-            sp_count = cnt
-        print(f"  {cname:10s}: {cnt:5,} requests")
-    if sp_count == 0:
-        sp_entry = next((c for c in countries_list if c["dimensions"]["clientCountryName"] == "ES"), None)
-        if sp_entry:
-            sp_count = sp_entry["count"]
+        print(f"  {cname:10s}: {c['count']:5,} requests")
 
-    print(f"\n--- 🇪🇸 Spain (ES) Resident Activity ---")
-    print(f"Total Requests from Spain: {sp_count:,}")
+    es_total_rows = zone_data.get("esTotal", [])
     sp_paths = zone_data.get("spainPaths", [])
+    es_total = int(es_total_rows[0]["count"]) if es_total_rows else sum(int(r.get("count", 0)) for r in sp_paths)
+    print(f"\n--- 🇪🇸 Spain (ES) Resident Eyeball Activity (HTTP 200) ---")
+    print(f"Total Requests from Spain (ES): {es_total:,}")
     if sp_paths:
         print("Top Visited Pages from Spain:")
-        for sp in sp_paths[:6]:
+        shown = 0
+        for sp in sp_paths:
             path = sp["dimensions"]["clientRequestPath"]
             if not all_paths and any(path.endswith(ext) or path.startswith("/_astro/") for ext in ignored_exts):
                 continue
-            print(f"  {sp['count']:3,} reqs -> {path}")
+            print(f"  {sp['count']:4,} reqs -> {path}")
+            shown += 1
+            if shown >= 10:
+                break
+
+    # 7. Post-666d988 (Since 2026-11-19T00:00Z) 504 & '/null' 404 Diagnostics
+    post_504 = zone_data.get("postFix504", [])
+    post_504_total_rows = zone_data.get("postFix504Total", [])
+    post_504_eyeball_rows = zone_data.get("postFix504EyeballTotal", [])
+    total_post_504 = int(post_504_total_rows[0]["count"]) if post_504_total_rows else sum(int(r.get("count", 0)) for r in post_504)
+    eyeball_post_504 = int(post_504_eyeball_rows[0]["count"]) if post_504_eyeball_rows else sum(int(r.get("count", 0)) for r in post_504 if r["dimensions"].get("requestSource") == "eyeball")
+    print(f"\n--- Post-666d988 (Since 2026-11-19T00:00Z) HTTP 504 Check ---")
+    print(f"Total Post-Fix 504s: {total_post_504:,} (Eyeball: {eyeball_post_504:,} | earlyHintsCache: {total_post_504 - eyeball_post_504:,})")
+    for r in post_504[:8]:
+        d = r["dimensions"]
+        print(f"  {d['datetimeHour']} | {r['count']:3,}x | src={d.get('requestSource')} | ua={d.get('userAgent', '')[:24]} -> {d['clientRequestPath']}")
+
+    null_rows = zone_data.get("null404s", [])
+    total_null_404 = sum(int(r.get("count", 0)) for r in null_rows)
+    print(f"\n--- Broken '/null' 404 Audit ({total_null_404:,} hits) ---")
+    for r in null_rows[:10]:
+        d = r["dimensions"]
+        print(f"  {r['count']:3,}x {d['clientRequestPath']} | cc={d.get('clientCountryName')} | ua={d.get('userAgent', '')[:55]}")
     print(f"========================================================\n")
 
 

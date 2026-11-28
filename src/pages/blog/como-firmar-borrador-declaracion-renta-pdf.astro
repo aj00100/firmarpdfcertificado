@@ -148,16 +148,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Cómo Confirmar y Firmar el Borrador de la Declaración de la Renta 2026 en PDF",
     "description": "Aprende a consultar, revisar y firmar el borrador de la Renta 2026 en Renta WEB con certificado digital FNMT o DNIe, descargar el Modelo 100 en PDF y cofirmar autorizaciones.",

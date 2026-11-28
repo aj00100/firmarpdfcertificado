@@ -87,7 +87,7 @@ const faqs = [
               <a
                 href="/r/holded/"
                 target="_blank"
-                rel="nofollow noopener"
+                rel="nofollow noopener sponsored"
                 class="px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg transition-colors"
               >
                 Crear Facturas Rectificativas en Holded Gratis &rarr;
@@ -95,7 +95,7 @@ const faqs = [
               <a
                 href="/r/qonto/"
                 target="_blank"
-                rel="nofollow noopener"
+                rel="nofollow noopener sponsored"
                 class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors"
               >
                 Cuenta Empresa Qonto con Facturación &rarr;
@@ -190,15 +190,5 @@ const faqs = [
       "@type": "WebPage",
       "@id": "https://firmarpdfcertificado.com/blog/como-hacer-factura-rectificativa-requisitos-hacienda/"
     }
-  })} />
-
-<script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
   })} />
 </Layout>

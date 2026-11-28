@@ -132,7 +132,7 @@ const faqs = [
               <a
                 href="/r/holded/"
                 target="_blank"
-                rel="nofollow noopener"
+                rel="nofollow noopener sponsored"
                 class="px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg transition-colors"
               >
                 Probar Holded Gratis (Facturación Homologada AEAT) &rarr;
@@ -140,7 +140,7 @@ const faqs = [
               <a
                 href="/r/qonto/"
                 target="_blank"
-                rel="nofollow noopener"
+                rel="nofollow noopener sponsored"
                 class="px-4 py-2.5 bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 text-xs font-bold rounded-lg transition-colors"
               >
                 Abrir Cuenta Empresa Qonto &rarr;
@@ -180,16 +180,6 @@ const faqs = [
 
     </div>
   </article>
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",

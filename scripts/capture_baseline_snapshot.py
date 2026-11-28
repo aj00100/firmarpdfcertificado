@@ -7,9 +7,11 @@ Saves raw CSV and JSON artifacts to baselines/2026-11-18/.
 
 import os
 import sys
+import re
 import json
 import time
 import base64
+import argparse
 import tempfile
 import subprocess
 import urllib.request
@@ -18,27 +20,37 @@ from datetime import datetime, timedelta, timezone
 
 # Target Directories & Paths
 REPO_DIR = "/data/data/com.termux/files/home/firmarpdfcertificado"
-BASELINE_DIR = os.path.join(REPO_DIR, "baselines", "2026-11-18")
-os.makedirs(BASELINE_DIR, exist_ok=True)
 
 # Credentials & Constants
 GSC_CREDS_PATH = "/data/data/com.termux/files/home/micro-tools/.gsc_credentials.json"
 ALT_CREDS_PATH = "/sdcard/Download/gen-lang-client-0695474766-bd4b18ce3951.json"
 GA4_PROPERTY_ID = "561091170"
 BING_SITE_URL = "https://firmarpdfcertificado.com"
+TARGET_BING_KEY_FILE = "/data/data/com.termux/files/home/micro-tools/.bing_api_key_firmarpdfcertificado"
+REPO_BING_KEY_FILE = os.path.join(REPO_DIR, ".bing_api_key")
 BING_KEY_FILE = "/data/data/com.termux/files/home/micro-tools/.bing_api_key"
 CF_CREDS_FILE = "/data/data/com.termux/files/home/micro-tools/.cloudflare_credentials.json"
 
 def load_bing_key():
     if os.environ.get("BING_API_KEY"):
         return os.environ.get("BING_API_KEY").strip()
-    if os.path.exists(BING_KEY_FILE):
-        try:
-            with open(BING_KEY_FILE, "r", encoding="utf-8") as f:
-                return f.read().strip()
-        except Exception:
-            pass
+    for candidate in (TARGET_BING_KEY_FILE, REPO_BING_KEY_FILE, BING_KEY_FILE):
+        if os.path.exists(candidate):
+            try:
+                with open(candidate, "r", encoding="utf-8") as f:
+                    val = f.read().strip()
+                    if val:
+                        return val
+            except Exception:
+                pass
     return ""
+
+def parse_bing_date(date_str: str) -> str:
+    match = re.search(r"/Date\((\d+)", date_str or "")
+    if not match:
+        return str(date_str or "")
+    ms = int(match.group(1))
+    return datetime.fromtimestamp(ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
 
 def load_cf_creds():
     email = os.environ.get("CLOUDFLARE_EMAIL", "")
@@ -173,8 +185,8 @@ def query_cf(query, variables):
                 return {}
             time.sleep(2)
 
-def save_csv(filename, header, rows):
-    path = os.path.join(BASELINE_DIR, filename)
+def save_csv(baseline_dir, filename, header, rows):
+    path = os.path.join(baseline_dir, filename)
     with open(path, "w", encoding="utf-8") as f:
         f.write(",".join(header) + "\n")
         for r in rows:
@@ -182,24 +194,36 @@ def save_csv(filename, header, rows):
     return path
 
 def main():
-    print("🚀 Starting Automated Baseline Capture...")
-    snapshot = {"captured_at": datetime.now(timezone.utc).isoformat(), "sources": {}}
+    parser = argparse.ArgumentParser(description="Capture multi-engine telemetry baseline snapshot")
+    parser.add_argument(
+        "--date",
+        default=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        help="Snapshot folder date under baselines/ (default: today UTC YYYY-MM-DD)"
+    )
+    args = parser.parse_args()
+
+    baseline_dir = os.path.join(REPO_DIR, "baselines", args.date)
+    os.makedirs(baseline_dir, exist_ok=True)
+    print(f"🚀 Starting Automated Baseline Capture -> {baseline_dir}")
+    snapshot = {"captured_at": datetime.now(timezone.utc).isoformat(), "baseline_date": args.date, "sources": {}}
 
     # =========================================================================
-    # 1. Google Search Console (28-day window ending on latest available date)
+    # 1. Google Search Console (28-day & 7-day windows ending on latest available date)
     # =========================================================================
     print("▶ 1/4 Fetching GSC Data...")
     gsc_token = get_google_token("https://www.googleapis.com/auth/webmasters.readonly")
     today = datetime.now(timezone.utc).date()
     gsc_end = today - timedelta(days=2) # 2-day lag
     gsc_start = gsc_end - timedelta(days=27)
+    gsc_7d_start = gsc_end - timedelta(days=6)
     gsc_start_str = gsc_start.strftime("%Y-%m-%d")
+    gsc_7d_start_str = gsc_7d_start.strftime("%Y-%m-%d")
     gsc_end_str = gsc_end.strftime("%Y-%m-%d")
 
-    # Target pages
+    # Target pages (28d)
     gsc_pages_raw = query_gsc(gsc_token, {
         "startDate": gsc_start_str, "endDate": gsc_end_str,
-        "dimensions": ["page"], "rowLimit": 50
+        "dimensions": ["page"], "rowLimit": 100
     })
     target_pages_rows = []
     for r in gsc_pages_raw:
@@ -207,10 +231,30 @@ def main():
         target_pages_rows.append([
             path, r["impressions"], r["clicks"], f"{r['ctr']*100:.2f}", f"{r['position']:.1f}"
         ])
-    save_csv("gsc_all_pages.csv", ["page_path", "impressions", "clicks", "ctr_percent", "avg_position"], target_pages_rows)
+    save_csv(baseline_dir, "gsc_all_pages.csv", ["page_path", "impressions", "clicks", "ctr_percent", "avg_position"], target_pages_rows)
+
+    # 7-day pages
+    gsc_7d_raw = query_gsc(gsc_token, {
+        "startDate": gsc_7d_start_str, "endDate": gsc_end_str,
+        "dimensions": ["page"], "rowLimit": 100
+    })
+    gsc_7d_rows = []
+    for r in gsc_7d_raw:
+        path = r["keys"][0].replace("https://firmarpdfcertificado.com", "") or "/"
+        gsc_7d_rows.append([path, r["impressions"], r["clicks"], f"{r['ctr']*100:.2f}", f"{r['position']:.1f}"])
+    save_csv(baseline_dir, "gsc_7d_pages.csv", ["page_path", "impressions", "clicks", "ctr_percent", "avg_position"], gsc_7d_rows)
+
+    # Device & Country breakdowns (28d)
+    gsc_dev_raw = query_gsc(gsc_token, {"startDate": gsc_start_str, "endDate": gsc_end_str, "dimensions": ["device"], "rowLimit": 10})
+    gsc_dev_rows = [[r["keys"][0], r["impressions"], r["clicks"], f"{r['ctr']*100:.2f}", f"{r['position']:.1f}"] for r in gsc_dev_raw]
+    save_csv(baseline_dir, "gsc_devices.csv", ["device", "impressions", "clicks", "ctr_percent", "avg_position"], gsc_dev_rows)
+
+    gsc_country_raw = query_gsc(gsc_token, {"startDate": gsc_start_str, "endDate": gsc_end_str, "dimensions": ["country"], "rowLimit": 50})
+    gsc_country_rows = [[r["keys"][0], r["impressions"], r["clicks"], f"{r['ctr']*100:.2f}", f"{r['position']:.1f}"] for r in gsc_country_raw]
+    save_csv(baseline_dir, "gsc_countries.csv", ["country", "impressions", "clicks", "ctr_percent", "avg_position"], gsc_country_rows)
 
     target_3_pages = [r for r in target_pages_rows if r[0] in TARGET_PAGES]
-    save_csv("gsc_target_3_pages.csv", ["page_path", "impressions", "clicks", "ctr_percent", "avg_position"], target_3_pages)
+    save_csv(baseline_dir, "gsc_target_3_pages.csv", ["page_path", "impressions", "clicks", "ctr_percent", "avg_position"], target_3_pages)
 
     # Top 25 Queries Overall
     gsc_top25_raw = query_gsc(gsc_token, {
@@ -221,7 +265,7 @@ def main():
     for r in gsc_top25_raw:
         q = '"' + r["keys"][0].replace('"', '""') + '"'
         gsc_top25_rows.append([q, r["impressions"], r["clicks"], f"{r['ctr']*100:.2f}", f"{r['position']:.1f}"])
-    save_csv("gsc_top25_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], gsc_top25_rows)
+    save_csv(baseline_dir, "gsc_top25_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], gsc_top25_rows)
 
     # FNMT Post Queries (Top 10)
     fnmt_raw = query_gsc(gsc_token, {
@@ -236,7 +280,7 @@ def main():
     for r in fnmt_raw:
         q = '"' + r["keys"][0].replace('"', '""') + '"'
         fnmt_rows.append([q, r["impressions"], r["clicks"], f"{r['ctr']*100:.2f}", f"{r['position']:.1f}"])
-    save_csv("gsc_fnmt_top10_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], fnmt_rows)
+    save_csv(baseline_dir, "gsc_fnmt_top10_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], fnmt_rows)
 
     # iPhone Page Queries (Top 10)
     iphone_raw = query_gsc(gsc_token, {
@@ -251,10 +295,13 @@ def main():
     for r in iphone_raw:
         q = '"' + r["keys"][0].replace('"', '""') + '"'
         iphone_rows.append([q, r["impressions"], r["clicks"], f"{r['ctr']*100:.2f}", f"{r['position']:.1f}"])
-    save_csv("gsc_iphone_top10_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], iphone_rows)
+    save_csv(baseline_dir, "gsc_iphone_top10_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], iphone_rows)
 
     snapshot["sources"]["gsc"] = {
         "date_range": f"{gsc_start_str} to {gsc_end_str} (28 days)",
+        "date_range_7d": f"{gsc_7d_start_str} to {gsc_end_str} (7 days)",
+        "devices": gsc_dev_rows,
+        "countries": gsc_country_rows,
         "target_3_pages": target_3_pages,
         "top25_queries": gsc_top25_rows,
         "fnmt_top10_queries": fnmt_rows,
@@ -262,11 +309,13 @@ def main():
     }
 
     # =========================================================================
-    # 2. Bing Webmaster Tools (Rolling 30-day API window)
+    # 2. Bing Webmaster Tools (Rolling 30-day API window + Daily + Crawl Stats)
     # =========================================================================
     print("▶ 2/4 Fetching Bing WMT Data...")
     bing_pages_raw = query_bing("GetPageStats")
     bing_queries_raw = query_bing("GetQueryStats")
+    bing_daily_raw = query_bing("GetRankAndTrafficStats")
+    bing_crawl_raw = query_bing("GetCrawlStats")
 
     # Aggregate Bing pages
     bing_pages_agg = {}
@@ -288,7 +337,7 @@ def main():
         ctr = (clicks / impr * 100) if impr else 0.0
         pos = (s["pos_w"] / impr) if impr else 0.0
         bing_pages_rows.append([p, impr, clicks, f"{ctr:.2f}", f"{pos:.1f}"])
-    save_csv("bing_all_pages.csv", ["page_path", "impressions", "clicks", "ctr_percent", "avg_position"], bing_pages_rows)
+    save_csv(baseline_dir, "bing_all_pages.csv", ["page_path", "impressions", "clicks", "ctr_percent", "avg_position"], bing_pages_rows)
 
     # Bing Top 25 Queries
     bing_q_agg = {}
@@ -311,12 +360,35 @@ def main():
         pos = (s["pos_w"] / impr) if impr else 0.0
         q_fmt = '"' + q.replace('"', '""') + '"'
         bing_q_rows.append([q_fmt, impr, clicks, f"{ctr:.2f}", f"{pos:.1f}"])
-    save_csv("bing_top25_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], bing_q_rows)
+    save_csv(baseline_dir, "bing_top25_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], bing_q_rows)
+
+    bing_daily_rows = sorted(
+        [[parse_bing_date(r.get("Date", "")), int(r.get("Impressions", 0)), int(r.get("Clicks", 0))] for r in (bing_daily_raw or [])],
+        key=lambda x: x[0]
+    )
+    save_csv(baseline_dir, "bing_daily_traffic.csv", ["date", "impressions", "clicks"], bing_daily_rows)
+
+    bing_crawl_rows = sorted(
+        [
+            [
+                parse_bing_date(r.get("Date", "")),
+                int(r.get("CrawledPages", 0)),
+                int(r.get("CrawlErrors", 0)),
+                int(r.get("InIndex", 0)),
+                int(r.get("InLinks", 0)),
+            ]
+            for r in (bing_crawl_raw or [])
+        ],
+        key=lambda x: x[0]
+    )
+    save_csv(baseline_dir, "bing_crawl_stats.csv", ["date", "crawled_pages", "crawl_errors", "in_index", "in_links"], bing_crawl_rows)
 
     snapshot["sources"]["bing"] = {
         "date_range": "30-day rolling aggregate (latest available)",
         "pages": bing_pages_rows[:10],
-        "top25_queries": bing_q_rows
+        "top25_queries": bing_q_rows,
+        "daily_traffic_tail14": bing_daily_rows[-14:],
+        "crawl_stats_tail14": bing_crawl_rows[-14:],
     }
 
     # =========================================================================
@@ -339,7 +411,7 @@ def main():
         cnt = int(r["metricValues"][0]["value"])
         users = int(r["metricValues"][1]["value"])
         ga4_event_rows.append([ch, ev, cnt, users])
-    save_csv("ga4_events_by_channel.csv", ["channel_group", "event_name", "event_count", "total_users"], ga4_event_rows)
+    save_csv(baseline_dir, "ga4_events_by_channel.csv", ["channel_group", "event_name", "event_count", "total_users"], ga4_event_rows)
 
     # Direct traffic by country & landing page
     ga4_geo_res = query_ga4(ga4_token, {
@@ -360,7 +432,7 @@ def main():
         dur = float(r["metricValues"][2]["value"])
         avg_time = int(dur / max(1, users))
         ga4_geo_rows.append([country, lp, users, sess, f"{avg_time}s"])
-    save_csv("ga4_direct_geo_landing.csv", ["country", "landing_page", "active_users", "sessions", "avg_engagement_time"], ga4_geo_rows)
+    save_csv(baseline_dir, "ga4_direct_geo_landing.csv", ["country", "landing_page", "active_users", "sessions", "avg_engagement_time"], ga4_geo_rows)
 
     snapshot["sources"]["ga4"] = {
         "date_range": "Past 28 days (28daysAgo to today)",
@@ -407,7 +479,7 @@ def main():
         daily_list = sorted(cf_res.get("daily", []), key=lambda x: x["dimensions"]["date"])
         for d in daily_list:
             cf_daily_rows.append([d["dimensions"]["date"], d["count"]])
-    save_csv("cloudflare_daily_requests.csv", ["date", "requests"], cf_daily_rows)
+    save_csv(baseline_dir, "cloudflare_daily_requests.csv", ["date", "requests"], cf_daily_rows)
 
     cf_status_rows = []
     eh_504_count = 0
@@ -418,7 +490,7 @@ def main():
             if st == 504:
                 eh_504_count = cnt
             cf_status_rows.append([st, cnt])
-    save_csv("cloudflare_status_codes.csv", ["status_code", "count"], cf_status_rows)
+    save_csv(baseline_dir, "cloudflare_status_codes.csv", ["status_code", "count"], cf_status_rows)
 
     snapshot["sources"]["cloudflare"] = {
         "date_range": f"{cf_since[:10]} to {cf_until[:10]} (28 days)",
@@ -431,10 +503,10 @@ def main():
     # =========================================================================
     # Write Full Consolidated Snapshot JSON
     # =========================================================================
-    json_path = os.path.join(BASELINE_DIR, "baseline_full_snapshot.json")
+    json_path = os.path.join(baseline_dir, "baseline_full_snapshot.json")
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(snapshot, f, indent=2, ensure_ascii=False)
-    print(f"\n✅ All baseline files successfully written to: {BASELINE_DIR}")
+    print(f"\n✅ All baseline files successfully written to: {baseline_dir}")
 
 if __name__ == "__main__":
     main()

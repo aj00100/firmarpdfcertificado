@@ -178,16 +178,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Cómo Firmar la Inscripción a Oposiciones (IPS Modelo 790) con Certificado Digital",
     "description": "Aprende a realizar la inscripción a oposiciones del Estado (IPS), Correos, Justicia y Comunidades Autónomas con certificado digital y cómo firmar tus anexos de méritos en PDF.",

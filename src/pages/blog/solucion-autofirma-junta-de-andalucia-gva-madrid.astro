@@ -151,14 +151,4 @@ const faqs = [
       "@id": "https://firmarpdfcertificado.com/blog/solucion-autofirma-junta-de-andalucia-gva-madrid/"
     }
   })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
 </Layout>

@@ -173,16 +173,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Cómo Solicitar el Duplicado del Carnet de Conducir DGT Online con Certificado Digital",
     "description": "Aprende a pedir el duplicado del carnet de conducir online en la DGT por pérdida, robo o deterioro con certificado digital. Pago de la Tasa 4.4 y permiso provisional PDF inmediato.",

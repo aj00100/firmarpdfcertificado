@@ -184,16 +184,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Cómo Solicitar el Informe de Vehículo DGT con Certificado Digital (Gratis o Completo)",
     "description": "Guía oficial para solicitar el informe de vehículo por matrícula en la DGT con certificado digital. Diferencias entre el informe gratis y el completo (Tasa 4.1) y comprobación de embargos.",

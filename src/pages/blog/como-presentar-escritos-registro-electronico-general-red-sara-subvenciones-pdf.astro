@@ -109,16 +109,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Registro Electrónico General (Red SARA): Cómo Firmar y Presentar Escritos PDF",
     "description": "Cómo presentar instancias, alegaciones, recursos administrativos y solicitudes de subvenciones en el Registro Electrónico General (REG / Red SARA) con PDFs firmados digitalmente.",

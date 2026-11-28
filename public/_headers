@@ -13,6 +13,18 @@ https://firmarpdfcertificado.ajay2026kr.workers.dev/*
 https://www.firmarpdfcertificado.com/*
   X-Robots-Tag: noindex, nofollow
 
+/terms/
+  X-Robots-Tag: noindex, follow
+
+/terms/*
+  X-Robots-Tag: noindex, follow
+
+/privacy/
+  X-Robots-Tag: noindex, follow
+
+/privacy/*
+  X-Robots-Tag: noindex, follow
+
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN

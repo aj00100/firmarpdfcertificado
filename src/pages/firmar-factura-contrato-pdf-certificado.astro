@@ -76,7 +76,7 @@ const faqs = [
               <a
                 href="/r/holded/" 
                 target="_blank" 
-                rel="nofollow noopener"
+                rel="nofollow noopener sponsored"
                 class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg shadow transition-colors"
               >
                 Probar Software Homologado VeriFactu Gratis (Holded) &rarr;
@@ -84,7 +84,7 @@ const faqs = [
               <a
                 href="/r/qonto/" 
                 target="_blank" 
-                rel="nofollow noopener"
+                rel="nofollow noopener sponsored"
                 class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg shadow transition-colors"
               >
                 Cuenta Empresa + Facturación Homologada (Qonto) &rarr;
@@ -208,14 +208,4 @@ const faqs = [
 
     </div>
   </article>
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
 </Layout>

@@ -10,7 +10,7 @@ const faqs = [
   },
   {
     q: "¿Cuándo entra en vigor la obligatoriedad de VeriFactu para autónomos y pymes?",
-    a: "El calendario oficial establece la adaptación escalonada entre 2026 y 2027 diferenciando entre sociedades mercantiles (Impuesto sobre Sociedades) y trabajadores autónomos (IRPF). No obstante, todos los productores de software ya están obligados a comercializar únicamente sistemas certificados."
+    a: "Según el Real Decreto-ley 43/2026 (BOE núm. 293, BOE-A-2026-24701, publicado el 25 de noviembre de 2026 y en vigor desde el 26 de noviembre de 2026 — pendiente de convalidación parlamentaria en el plazo de 30 días), se unifica el calendario y tanto sociedades como autónomos deberán tener sus sistemas informáticos de facturación (SIF) adaptados antes del 6 de octubre de 2028, sustituyendo los plazos anteriores de enero y julio de 2027. Los productores de software siguen obligados desde el 29 de julio de 2025 a comercializar únicamente sistemas conformes con Declaración Responsable."
   },
   {
     q: "¿De cuánto es la multa por usar software no homologado por VeriFactu?",
@@ -24,8 +24,8 @@ const faqs = [
 ---
 
 <Layout
-  title="Normativa VeriFactu 2026: Multas de 50.000 € y Cómo Firmar Facturas PDF"
-  description="Todo sobre el sistema VeriFactu de la AEAT (Real Decreto 1007/2023): cuándo es obligatorio para autónomos, sanciones de 50.000 €, requisitos de facturas PDF y firma digital."
+  title="Normativa VeriFactu 2026–2028: Real Decreto-ley 43/2026, Multas de 50.000 € y Facturas PDF"
+  description="Actualizado al BOE (Real Decreto-ley 43/2026): nuevo plazo único VeriFactu antes del 6 de octubre de 2028, calendario B2B, especificaciones QR (Orden HAC/1177/2024) y firma PAdES."
   canonicalPath="/blog/normativa-verifactu-multas-facturas-pdf/"
 >
   <!-- Breadcrumb & Article Header -->
@@ -40,15 +40,15 @@ const faqs = [
       </nav>
 
       <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-900 rounded-full text-xs font-bold mb-3">
-        <span>⚖️</span> Cumplimiento Fiscal AEAT · Real Decreto 1007/2023
+        <span>⚖️</span> Actualizado BOE-A-2026-24701 · Real Decreto-ley 43/2026 &amp; RD 1007/2023
       </div>
 
       <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
-        Normativa VeriFactu 2026: Sanciones de hasta 50.000 € y Cómo Firmar Facturas PDF Legalmente
+        Normativa VeriFactu (RDL 43/2026): Plazo 6 de Octubre de 2028, Multas de 50.000 € y Facturas PDF
       </h1>
 
       <p class="text-sm sm:text-base text-slate-600 mt-3 leading-relaxed">
-        Descubre qué exige exactamente el reglamento antifraude de la Agencia Tributaria, cuándo entra en vigor para autónomos y sociedades, y cómo blindar la integridad de tus facturas en PDF mediante certificado digital cualificado.
+        Descubre el nuevo calendario unificado aprobado en el BOE del 25 de noviembre de 2026, los requisitos técnicos del código QR tributario (Orden HAC/1177/2024) y cómo blindar tus facturas en PDF mediante certificado digital cualificado.
       </p>
     </div>
   </header>
@@ -56,6 +56,58 @@ const faqs = [
   <!-- Main Long-Form Content + Embedded Tool -->
   <article class="py-10 bg-white">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-10 text-slate-700 text-sm sm:text-base leading-relaxed">
+
+      <!-- Real Decreto-ley 43/2026 Urgent BOE Banner -->
+      <div class="p-5 sm:p-6 bg-blue-50 border-2 border-blue-300 rounded-2xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-1 bg-blue-700 text-white rounded-md">
+            Última Hora BOE · 25 de noviembre de 2026
+          </span>
+          <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 bg-amber-100 text-amber-950 border border-amber-300 rounded-md">
+            Pendiente de convalidación parlamentaria (plazo 30 días)
+          </span>
+        </div>
+        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">
+          Real Decreto-ley 43/2026: VeriFactu se aplaza y unifica antes del 6 de octubre de 2028
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+          El <strong>Real Decreto-ley 43/2026, de 24 de noviembre</strong> (<em>BOE núm. 293, BOE-A-2026-24701</em>, en vigor desde el <strong>26 de noviembre de 2026</strong>) modifica la Disposición Final Cuarta del Real Decreto 1007/2023 para sustituir los antiguos plazos de enero y julio de 2027 (RDL 15/2025) por un <strong>único plazo antes del 6 de octubre de 2028</strong> para sociedades y autónomos. La obligación de los fabricantes de software de comercializar sistemas con Declaración Responsable sigue plenamente vigente desde el <strong>29 de julio de 2025</strong>, y los sistemas forales (TicketBAI) y sujetos al SII permanecen excluidos.
+        </p>
+
+        <div class="overflow-x-auto border border-blue-200 rounded-xl bg-white">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="p-3 font-bold">Hito Normativo</th>
+                <th class="p-3 font-bold">Fecha Límite Oficial</th>
+                <th class="p-3 font-bold">Sujetos Obligados / Regla</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr>
+                <td class="p-3 font-semibold text-slate-900">Fabricantes de Software (SIF)</td>
+                <td class="p-3 font-bold text-emerald-700">En vigor (desde 29 julio 2025)</td>
+                <td class="p-3 text-slate-600">Solo comercializar software adaptado a RD 1007/2023 con Declaración Responsable.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-semibold text-slate-900">Factura Electrónica B2B (&gt; 8M €)</td>
+                <td class="p-3 font-bold text-amber-700">6 de octubre de 2027</td>
+                <td class="p-3 text-slate-600">Empresas con facturación superior a 8 M€ (Ley Crea y Crece / RD 238/2026 / Orden HAC/1028/2026).</td>
+              </tr>
+              <tr class="bg-blue-50/50">
+                <td class="p-3 font-semibold text-slate-900">VeriFactu Unificado + B2B (&le; 8M €)</td>
+                <td class="p-3 font-bold text-blue-800">Antes del 6 de octubre de 2028</td>
+                <td class="p-3 text-slate-700">Sociedades y autónomos (SIF adaptado VeriFactu/No VeriFactu) + pymes B2B &le; 8 M€.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-semibold text-slate-900">Autónomos (estado de pago B2B)</td>
+                <td class="p-3 font-bold text-slate-800">6 de octubre de 2029</td>
+                <td class="p-3 text-slate-600">Comunicación de estado de pago en factura electrónica B2B para personas físicas.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       <!-- Intro & Core Problem -->
       <div class="space-y-4">
@@ -81,13 +133,13 @@ const faqs = [
           <span class="text-2xl">🚨</span>
           <div>
             <span class="text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 bg-amber-200 text-amber-950 rounded">
-              Sanción Art. 201 bis Ley General Tributaria: 50.000 € por ejercicio
+              Sanción Art. 201 bis LGT: 50.000 € por ejercicio (hasta 150.000 € software doble uso)
             </span>
             <h3 class="text-base sm:text-lg font-bold text-slate-900 mt-1">
-              ¿Cómo cumplir con VeriFactu sin complicaciones técnicas?
+              ¿Cómo planificar una única migración para VeriFactu y Factura Electrónica B2B (2027–2028)?
             </h3>
             <p class="text-xs sm:text-sm text-slate-700 mt-1 leading-relaxed">
-              Si tu empresa o actividad como autónomo utiliza un programa de facturación o ERP, asegúrate de que cuente con <strong>Declaración Responsable homologada por la AEAT</strong>. Estas son las dos soluciones líderes en España ya adaptadas al estándar VeriFactu:
+              Aprovecha la ventana hasta el <strong>6 de octubre de 2028</strong> para migrar de plantillas manuales a un programa con <strong>Declaración Responsable homologada por la AEAT</strong> que cubra en una sola transición tanto VeriFactu como la futura factura electrónica B2B:
             </p>
           </div>
         </div>
@@ -103,7 +155,7 @@ const faqs = [
             <a
               href="/r/holded/"
               target="_blank"
-              rel="nofollow noopener"
+              rel="nofollow noopener sponsored"
               class="mt-4 inline-flex items-center justify-center px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg transition-colors"
             >
               Probar Holded Gratis (Homologado VeriFactu) &rarr;
@@ -120,7 +172,7 @@ const faqs = [
             <a
               href="/r/qonto/"
               target="_blank"
-              rel="nofollow noopener"
+              rel="nofollow noopener sponsored"
               class="mt-4 inline-flex items-center justify-center px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors"
             >
               Ver Cuenta Empresa Qonto + Facturación &rarr;
@@ -187,6 +239,44 @@ const faqs = [
         <p class="text-xs sm:text-sm text-slate-600 mt-2">
           Para emitir o validar documentos en la modalidad no VeriFactu o ante clientes corporativos, recuerda que necesitarás un certificado cualificado exportable, ya que <a href="/blog/se-puede-firmar-pdf-con-clave-pin/" class="text-blue-700 hover:text-blue-900 font-semibold underline">no se puede firmar un PDF legalmente solo con Cl@ve PIN</a>.
         </p>
+      </div>
+
+      <!-- Orden HAC/1177/2024 Art. 21 QR Spec Table -->
+      <div class="space-y-4">
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
+          Requisitos técnicos del Código QR Tributario (Orden HAC/1177/2024, Art. 21)
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          Todas las facturas emitidas bajo sistemas VeriFactu y No VeriFactu (BOE-A-2024-22138) deben incluir un código QR legible conforme a las siguientes especificaciones obligatorias:
+        </p>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="p-3 font-bold">Parámetro Técnico</th>
+                <th class="p-3 font-bold">Especificación Oficial AEAT (Art. 21)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr>
+                <td class="p-3 font-semibold text-slate-900">Dimensiones físicas en PDF/papel</td>
+                <td class="p-3 text-slate-700">Entre <strong>30 × 30 mm</strong> y <strong>40 × 40 mm</strong> (zona de respeto libre &ge; 2 mm; recomendada 6 mm).</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-semibold text-slate-900">Estándar y corrección de errores</td>
+                <td class="p-3 text-slate-700">Norma <strong>ISO/IEC 18004</strong> con nivel de corrección de errores <strong>Nivel M</strong> (15%).</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-semibold text-slate-900">URL y 4 parámetros obligatorios</td>
+                <td class="p-3 text-slate-700">URL de cotejo en la sede de la AEAT + <code>nif</code>, <code>numserie</code> (serie+número), <code>fecha</code> de expedición e <code>importe</code> total.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-semibold text-slate-900">Leyenda superior e inferior</td>
+                <td class="p-3 text-slate-700">Cabecera <code>"QR tributario:"</code>. Pie <code>"VERI*FACTU"</code> o <code>"Factura verificable en la sede electrónica de la AEAT"</code> (omitido en modalidad <em>NO VERI*FACTU</em>).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <!-- FAQs -->
@@ -263,28 +353,20 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
-    "headline": 'Normativa VeriFactu 2026: Sanciones de 50.000 € y Cómo Firmar Facturas PDF Legalmente',
-    "description": 'Guía completa sobre el Reglamento VeriFactu (RD 1007/2023) y la Ley Antifraude. Cuándo es válido firmar facturas PDF con certificado digital y cómo evitar multas de Hacienda.',
+    "headline": 'Normativa VeriFactu (RDL 43/2026): Plazo 6 de Octubre de 2028, Multas de 50.000 € y Facturas PDF',
+    "description": 'Actualizado al BOE (Real Decreto-ley 43/2026): nuevo plazo único VeriFactu antes del 6 de octubre de 2028, calendario B2B, especificaciones QR (Orden HAC/1177/2024) y firma PAdES.',
     "datePublished": "2026-10-27",
-    "dateModified": "2026-10-27",
+    "dateModified": "2026-11-26",
     "author": {
       "@type": "Organization",
+      "@id": "https://firmarpdfcertificado.com/#organization",
       "name": "FirmarPDFCertificado",
       "url": "https://firmarpdfcertificado.com/"
     },
     "publisher": {
       "@type": "Organization",
+      "@id": "https://firmarpdfcertificado.com/#organization",
       "name": "FirmarPDFCertificado",
       "url": "https://firmarpdfcertificado.com/"
     },

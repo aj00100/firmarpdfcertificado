@@ -21,6 +21,7 @@ Usage:
 """
 
 import os
+import re
 import sys
 import time
 import json
@@ -31,6 +32,11 @@ import subprocess
 import urllib.request
 import urllib.parse
 from datetime import datetime, timedelta, timezone
+
+COMPLEX_QUERY_ES_RE = re.compile(
+    r"^(como|cómo|por qué|por que|que|qué|cuando|cuándo|donde|dónde|cual|cuál|puedo|se puede|error|solucion|solución|diferencia)\b",
+    re.IGNORECASE,
+)
 
 DEFAULT_SITE_URL = "sc-domain:firmarpdfcertificado.com"
 FALLBACK_SITE_URL = "https://firmarpdfcertificado.com/"
@@ -233,15 +239,28 @@ def display_pages_table(rows: list[dict], start_d: str, end_d: str):
     print("=========================================================================================\n")
 
 
-def display_queries_table(rows: list[dict], start_d: str, end_d: str, limit: int = 25):
+def display_queries_table(rows: list[dict], start_d: str, end_d: str, limit: int = 25, complex_only: bool = False):
     """Renders query-level performance table."""
+    total_count = len(rows)
+    complex_rows = [
+        r for r in rows
+        if len(r.get("keys", [""])[0].split()) >= 5
+        or COMPLEX_QUERY_ES_RE.match(r.get("keys", [""])[0].strip())
+    ]
+    display_rows = complex_rows if complex_only else rows
+    pct = (len(complex_rows) / total_count * 100) if total_count else 0.0
+
     print("=========================================================================================")
-    print(f"🔍 GOOGLE SEARCH CONSOLE — TOP SEARCH QUERIES ({start_d} to {end_d})")
+    if complex_only:
+        print(f"🔍 GOOGLE SEARCH CONSOLE — COMPLEX / QUESTION QUERIES ({start_d} to {end_d}) (Top {min(limit, len(display_rows))} of {len(complex_rows)})")
+        print(f"   Complex/Question Query Coverage: {len(complex_rows)}/{total_count} ({pct:.1f}%)")
+    else:
+        print(f"🔍 GOOGLE SEARCH CONSOLE — TOP SEARCH QUERIES ({start_d} to {end_d})")
     print("=========================================================================================")
     print(f"{'Impressions':>11} | {'Clicks':>6} | {'CTR':>7} | {'Avg Pos':>7} | Search Query")
     print("-" * 89)
 
-    for r in rows[:limit]:
+    for r in display_rows[:limit]:
         query_text = r.get("keys", [""])[0]
         impr = r.get("impressions", 0)
         clicks = r.get("clicks", 0)
@@ -249,9 +268,9 @@ def display_queries_table(rows: list[dict], start_d: str, end_d: str, limit: int
         pos = r.get("position", 0.0)
         print(f"{impr:11,d} | {clicks:6,d} | {ctr:6.2f}% | {pos:7.1f} | {query_text}")
 
-    remaining = len(rows) - limit
+    remaining = len(display_rows) - limit
     if remaining > 0:
-        print(f"... and {remaining} more long-tail queries (use --limit {len(rows)} to view all)")
+        print(f"... and {remaining} more long-tail queries (use --limit {len(display_rows)} to view all)")
     print("=========================================================================================\n")
 
 
@@ -423,6 +442,69 @@ def display_branded(token: str, site_url: str, start_d: str, end_d: str, filter_
     print("=========================================================================================\n")
 
 
+def display_ai_proxy_alerts(token: str, site_url: str, days: int, filter_groups: list = None):
+    """
+    Flags URLs exhibiting rising Web impressions paired with declining CTR vs. the prior
+    equal-length window -- a proxy signature for Google AI Overview / AI Mode citations
+    since searchanalytics.query does not yet expose aiOverview/aiMode dimensions.
+    """
+    today = datetime.now(timezone.utc).date()
+    end_dt = today - timedelta(days=2)
+    start_dt = end_dt - timedelta(days=days - 1)
+    prev_end_dt = start_dt - timedelta(days=1)
+    prev_start_dt = prev_end_dt - timedelta(days=days - 1)
+
+    cur_s, cur_e = start_dt.strftime("%Y-%m-%d"), end_dt.strftime("%Y-%m-%d")
+    prv_s, prv_e = prev_start_dt.strftime("%Y-%m-%d"), prev_end_dt.strftime("%Y-%m-%d")
+
+    def fetch_page_map(s_d: str, e_d: str) -> dict:
+        body = {"startDate": s_d, "endDate": e_d, "dimensions": ["page"], "rowLimit": 200}
+        if filter_groups:
+            body["dimensionFilterGroups"] = filter_groups
+        rows, status = query_search_analytics(token, site_url, body)
+        if status != 200 or not isinstance(rows, list):
+            return {}
+        return {
+            r.get("keys", [""])[0]: {
+                "impr": r.get("impressions", 0),
+                "clicks": r.get("clicks", 0),
+                "ctr": r.get("ctr", 0.0) * 100,
+                "pos": r.get("position", 0.0)
+            }
+            for r in rows if r.get("keys")
+        }
+
+    cur_map = fetch_page_map(cur_s, cur_e)
+    prv_map = fetch_page_map(prv_s, prv_e)
+
+    flagged = []
+    for url, cur in cur_map.items():
+        prv = prv_map.get(url)
+        if not prv:
+            continue
+        d_impr = cur["impr"] - prv["impr"]
+        d_ctr = cur["ctr"] - prv["ctr"]
+        if d_impr > 0 and d_ctr < 0:
+            flagged.append((d_impr, d_ctr, url, cur, prv))
+
+    flagged.sort(key=lambda x: x[0], reverse=True)
+    print("=========================================================================================")
+    print(f"🤖 GSC AI OVERVIEW PROXY ALERT: RISING IMPR + FALLING CTR ({cur_s}..{cur_e} vs {prv_s}..{prv_e})")
+    print("=========================================================================================")
+    if not flagged:
+        print("ℹ️ No URLs currently show rising Web impressions paired with declining CTR.")
+    else:
+        print(f"{'Δ Impr':>8} | {'Cur Impr':>8} | {'Cur CTR':>7} | {'Δ CTR':>7} | {'Pos':>5} | Page URL")
+        print("-" * 89)
+        for d_impr, d_ctr, url, cur, _ in flagged[:20]:
+            short_url = url.replace("https://firmarpdfcertificado.com", "") or "/ (Homepage)"
+            print(f"{d_impr:+8,d} | {cur['impr']:8,d} | {cur['ctr']:6.2f}% | {d_ctr:+6.2f}% | {cur['pos']:5.1f} | {short_url}")
+    print("-" * 89)
+    print("💡 Note: GSC searchanalytics.query does not expose aiOverview/aiMode dimensions yet.")
+    print("   Export the Generative AI Performance Report CSV from GSC UI monthly alongside baselines.")
+    print("=========================================================================================\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Google Search Console Analytics Monitor")
     parser.add_argument("--creds", type=str, default=DEFAULT_CREDS_PATH, help="Path to Service Account JSON key")
@@ -439,7 +521,16 @@ def main():
     parser.add_argument("--countries", type=str, default=None, help="Filter by comma-separated country codes e.g. esp,mex,col (Nov 2026 filterLists)")
     parser.add_argument("--multimodal", action="store_true", help="Display visual search metrics (Google Lens & Circle to Search)")
     parser.add_argument("--branded", action="store_true", help="Display Branded vs. Non-Branded search classification")
+    parser.add_argument("--ai-proxy", action="store_true", help="Flag URLs with rising Web impressions and declining CTR (AI Overview proxy)")
+    parser.add_argument("--complex-queries", action="store_true", help="Track 5+ word / question-form query share (Dec 2026 Core Update)")
     parser.add_argument("--filter-devices", type=str, default=None, help="Filter by comma-separated device types e.g. DESKTOP,MOBILE (Nov 2026 filterLists)")
+    parser.add_argument(
+        "--export-lab",
+        nargs="?",
+        const="AUTO",
+        default=None,
+        help="Export paginated GSC lab CSVs + anonymized_impr_share manifest (default: baselines/YYYY-MM-DD/lab_export)",
+    )
 
     args = parser.parse_args()
 
@@ -460,6 +551,21 @@ def main():
 
     if args.verify_only:
         sys.exit(0)
+
+    if args.export_lab is not None:
+        lib_dir = "/data/data/com.termux/files/home/micro-tools/scripts/lib"
+        if lib_dir not in sys.path:
+            sys.path.insert(0, lib_dir)
+        from gsc_lab_export import export_gsc_lab
+
+        if args.export_lab == "AUTO":
+            today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            out_dir = os.path.join("/data/data/com.termux/files/home/firmarpdfcertificado/baselines", today_str, "lab_export")
+        else:
+            out_dir = args.export_lab
+        export_gsc_lab(query_search_analytics, token, site_url, out_dir)
+        if not (args.pages or args.queries or args.complex_queries or args.devices or args.multimodal or args.branded or args.ai_proxy or args.page_queries):
+            return
 
     start_d, end_d = format_date_range(args.days)
 
@@ -492,17 +598,20 @@ def main():
     if args.branded:
         display_branded(token, site_url, start_d, end_d, dimension_filter_groups)
 
+    if args.ai_proxy:
+        display_ai_proxy_alerts(token, site_url, args.days, dimension_filter_groups)
+
     # 5. Page-specific deep dive
     if args.page_queries:
         display_page_queries(token, site_url, args.page_queries, start_d, end_d, limit=args.limit)
         return
 
     # 6. Standard reporting
-    is_targeted_view = args.pages or args.queries or args.devices or args.multimodal or args.branded
+    is_targeted_view = args.pages or args.queries or args.complex_queries or args.devices or args.multimodal or args.branded or args.ai_proxy
     show_all = not is_targeted_view and not args.countries
 
     # If --countries passed without --pages/--queries, show Country Breakdown
-    if args.countries and not (args.pages or args.queries):
+    if args.countries and not (args.pages or args.queries or args.complex_queries):
         body = {
             "startDate": start_d,
             "endDate": end_d,
@@ -527,18 +636,18 @@ def main():
         if status == 200 and isinstance(rows, list):
             display_pages_table(rows, start_d, end_d)
 
-    if show_all or args.queries:
+    if show_all or args.queries or args.complex_queries:
         body = {
             "startDate": start_d,
             "endDate": end_d,
             "dimensions": ["query"],
-            "rowLimit": args.limit
+            "rowLimit": max(args.limit, 500) if args.complex_queries else args.limit
         }
         if dimension_filter_groups:
             body["dimensionFilterGroups"] = dimension_filter_groups
         rows, status = query_search_analytics(token, site_url, body)
         if status == 200 and isinstance(rows, list):
-            display_queries_table(rows, start_d, end_d, limit=args.limit)
+            display_queries_table(rows, start_d, end_d, limit=args.limit, complex_only=args.complex_queries)
 
     if show_all or args.devices:
         display_devices(token, site_url, start_d, end_d)

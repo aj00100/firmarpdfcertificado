@@ -152,16 +152,6 @@ const faqs = [
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": faqs.map(f => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": { "@type": "Answer", "text": f.a }
-    }))
-  })} />
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Certificado de Retenciones IRPF: Cómo Descargarlo o Firmarlo para tus Empleados",
     "description": "Guía completa sobre el Certificado de Retenciones e Ingresos a Cuenta del IRPF (Art. 108 RIRPF). Cómo descargarlo con certificado digital y cómo firmarlo en PDF para empresas.",
