@@ -334,31 +334,4 @@ const faqs = [
       "acceptedAnswer": { "@type": "Answer", "text": f.a }
     }))
   })} />
-
-  <script>
-    const btnMac = document.getElementById('btn-switch-mac');
-    const btnIos = document.getElementById('btn-switch-ios');
-    const noticeMac = document.getElementById('notice-mac');
-    const noticeIos = document.getElementById('notice-ios');
-
-    btnMac?.addEventListener('click', () => {
-      btnMac.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
-      btnMac.classList.remove('text-slate-600', 'font-medium');
-      btnIos?.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
-      btnIos?.classList.add('text-slate-600', 'font-medium');
-
-      noticeMac?.classList.remove('hidden');
-      noticeIos?.classList.add('hidden');
-    });
-
-    btnIos?.addEventListener('click', () => {
-      btnIos.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
-      btnIos.classList.remove('text-slate-600', 'font-medium');
-      btnMac?.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
-      btnMac?.classList.add('text-slate-600', 'font-medium');
-
-      noticeIos?.classList.remove('hidden');
-      noticeMac?.classList.add('hidden');
-    });
-  </script>
 </ToolLayout>

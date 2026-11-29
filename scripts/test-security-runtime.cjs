@@ -353,4 +353,144 @@ for (const relDoc of [
   );
 }
 
+console.log('\n=== 6. Strict 1:1 CSP Hash Verification Across All 14 Protected Routes & Docs ===');
+{
+  const nodeCrypto = require('crypto');
+  const agentsMdPath = path.join(repoRoot, 'AGENTS.md');
+  assert(fs.existsSync(agentsMdPath), 'Repo-root AGENTS.md must exist');
+  const agentsMd = fs.readFileSync(agentsMdPath, 'utf8');
+  assert(
+    agentsMd.includes('## Mandatory CSP Hash Maintenance'),
+    'AGENTS.md must document Mandatory CSP Hash Maintenance'
+  );
+  const gitignoreTxt = fs.readFileSync(path.join(repoRoot, '.gitignore'), 'utf8');
+  assert(
+    /^\s*baselines\/\s*$/m.test(gitignoreTxt),
+    '.gitignore must exclude baselines/ from future commits'
+  );
+
+  const cspHeaderRules = [];
+  let curPattern = null;
+  let curHeaders = {};
+  for (const rawLine of headersTxt.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      if (curPattern) {
+        cspHeaderRules.push({ pattern: curPattern, headers: curHeaders });
+        curPattern = null;
+        curHeaders = {};
+      }
+      continue;
+    }
+    if (rawLine.startsWith(' ') || rawLine.startsWith('\t')) {
+      const colonIdx = trimmed.indexOf(':');
+      if (curPattern && colonIdx !== -1) {
+        const hk = trimmed.slice(0, colonIdx).trim().toLowerCase();
+        const hv = trimmed.slice(colonIdx + 1).trim();
+        curHeaders[hk] = hv;
+      }
+    } else {
+      if (curPattern) cspHeaderRules.push({ pattern: curPattern, headers: curHeaders });
+      curPattern = trimmed;
+      curHeaders = {};
+    }
+  }
+  if (curPattern) cspHeaderRules.push({ pattern: curPattern, headers: curHeaders });
+
+  const protectedToolRoutes = [
+    '/',
+    '/firmar-pdf-sin-autofirma/',
+    '/firmar-pdf-certificado-online-gratis/',
+    '/firmar-pdf-certificado-mac-iphone/',
+    '/firmar-pdf-certificado-android/',
+    '/firmar-pdf-certificado-sin-adobe/',
+    '/firmar-pdf-con-dnie/',
+    '/firmar-factura-contrato-pdf-certificado/',
+    '/cofirmar-pdf-dos-firmas/',
+    '/poner-sello-firma-digital-pdf/',
+    '/comprobar-validez-certificado-digital/',
+    '/validar-firma-digital-pdf/',
+    '/quitar-firma-digital-pdf/',
+    '/verificador-qr-verifactu/',
+  ];
+
+  const reportOnlyRules = cspHeaderRules.filter(
+    (r) => !r.pattern.startsWith('http') && r.headers['content-security-policy-report-only']
+  );
+  const ruleSeenScriptHashes = new Map(reportOnlyRules.map((r) => [r.pattern, new Set()]));
+  const ruleSeenStyleHashes = new Map(reportOnlyRules.map((r) => [r.pattern, new Set()]));
+
+  const parseDirectives = (policy) => {
+    const map = {};
+    for (const part of policy.split(';')) {
+      const p = part.trim();
+      if (!p) continue;
+      const tokens = p.split(/\s+/);
+      map[tokens[0].toLowerCase()] = tokens.slice(1);
+    }
+    return map;
+  };
+
+  for (const route of protectedToolRoutes) {
+    const htmlPath = path.join(
+      distDir,
+      route === '/' ? 'index.html' : route.replace(/^\/|\/$/g, '') + '/index.html'
+    );
+    const html = fs.readFileSync(htmlPath, 'utf8');
+
+    const matches = reportOnlyRules.filter((r) =>
+      r.pattern.endsWith('*') ? route.startsWith(r.pattern.slice(0, -1)) : r.pattern === route
+    );
+    assert(matches.length === 1, `${route}: expected exactly 1 Report-Only header rule, found ${matches.length}`);
+    const rule = matches[0];
+    const policy = rule.headers['content-security-policy-report-only'];
+    assert(!/'unsafe-inline'|'unsafe-eval'/i.test(policy), `${route}: Report-Only CSP must NEVER allow unsafe-inline or unsafe-eval`);
+
+    const dirs = parseDirectives(policy);
+    const scriptTokens = dirs['script-src'] || [];
+    const styleTokens = dirs['style-src'] || [];
+    assert(scriptTokens.includes("'self'") && scriptTokens.includes("'wasm-unsafe-eval'"), `${route}: Report-Only script-src must enforce 'self' 'wasm-unsafe-eval'`);
+    assert(styleTokens.includes("'self'"), `${route}: Report-Only style-src must include 'self'`);
+    assert((dirs['object-src'] || []).includes("'none'") && (dirs['base-uri'] || []).includes("'self'"), `${route}: Report-Only must set object-src 'none' and base-uri 'self'`);
+
+    const scriptHashes = new Set();
+    const sRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+    let m;
+    while ((m = sRe.exec(html)) !== null) {
+      const attrs = m[1] || '';
+      const body = m[2] || '';
+      if (/\bsrc\s*=/.test(attrs)) continue;
+      if (/type\s*=\s*["']application\/ld\+json["']/i.test(attrs)) continue;
+      const h = `'sha256-${nodeCrypto.createHash('sha256').update(body, 'utf8').digest('base64')}'`;
+      scriptHashes.add(h);
+      ruleSeenScriptHashes.get(rule.pattern).add(h);
+      assert(scriptTokens.includes(h), `${route}: Report-Only script-src missing emitted inline script hash ${h}`);
+    }
+
+    const stRe = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+    while ((m = stRe.exec(html)) !== null) {
+      const h = `'sha256-${nodeCrypto.createHash('sha256').update(m[1] || '', 'utf8').digest('base64')}'`;
+      ruleSeenStyleHashes.get(rule.pattern).add(h);
+      assert(styleTokens.includes(h), `${route}: Report-Only style-src missing emitted inline style hash ${h}`);
+    }
+    assert(!/\sstyle\s*=\s*("[^"]*"|'[^']*')/i.test(html), `${route}: emitted HTML must contain zero inline style attributes`);
+  }
+
+  for (const rule of reportOnlyRules) {
+    const dirs = parseDirectives(rule.headers['content-security-policy-report-only']);
+    const headerScriptHashes = (dirs['script-src'] || []).filter((t) => t.startsWith("'sha256-"));
+    const headerStyleHashes = (dirs['style-src'] || []).filter((t) => t.startsWith("'sha256-"));
+    const seenScripts = ruleSeenScriptHashes.get(rule.pattern);
+    const seenStyles = ruleSeenStyleHashes.get(rule.pattern);
+    assert(headerScriptHashes.length > 0, `${rule.pattern}: expected emitted inline script hashes`);
+    for (const h of headerScriptHashes) {
+      assert(seenScripts.has(h), `${rule.pattern}: stale inline script hash ${h} no longer emitted in dist/`);
+    }
+    for (const h of headerStyleHashes) {
+      assert(seenStyles.has(h), `${rule.pattern}: stale inline style hash ${h} no longer emitted in dist/`);
+    }
+  }
+  console.log(`  ✅ Exact 1:1 Report-Only CSP hashes verified across all ${protectedToolRoutes.length} protected tool routes (0 missing, 0 stale, 0 unsafe-inline).`);
+}
+
 console.log(`\n✅ ALL SECURITY REGRESSION CHECKS PASSED: ${passed}/${passed} assertions (100%)`);

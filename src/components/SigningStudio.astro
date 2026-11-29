@@ -645,4 +645,27 @@ const resolvedSubtitle =
       diagAnswerBox.classList.remove('hidden');
     });
   });
+
+  // Apple ecosystem Mac/iOS switcher (externalized into SigningStudio bundle for strict CSP)
+  (function initAppleEcosystemToggle() {
+    const btnMac = document.getElementById('btn-switch-mac');
+    const btnIos = document.getElementById('btn-switch-ios');
+    const noticeMac = document.getElementById('notice-mac');
+    const noticeIos = document.getElementById('notice-ios');
+    if (!btnMac || !btnIos) return;
+
+    const setActive = (target: 'mac' | 'ios') => {
+      const activeBtn = target === 'mac' ? btnMac : btnIos;
+      const idleBtn = target === 'mac' ? btnIos : btnMac;
+      activeBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
+      activeBtn.classList.remove('text-slate-600', 'font-medium');
+      idleBtn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
+      idleBtn.classList.add('text-slate-600', 'font-medium');
+      noticeMac?.classList.toggle('hidden', target !== 'mac');
+      noticeIos?.classList.toggle('hidden', target !== 'ios');
+    };
+
+    btnMac.addEventListener('click', () => setActive('mac'));
+    btnIos.addEventListener('click', () => setActive('ios'));
+  })();
 </script>
