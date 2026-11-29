@@ -10,7 +10,7 @@ const faqs = [
   },
   {
     q: "¿Es seguro cargar mi certificado digital (.p12 / .pfx) en esta página web?",
-    a: "La aplicación está diseñada para procesar tu archivo PDF, tu certificado .p12/.pfx y tu contraseña exclusivamente en la memoria local de tu navegador mediante Web Crypto API y Web Workers, sin subir archivos a servidores, sin Google Analytics ni telemetría en la herramienta. Puedes verificar el código fuente público en GitHub y comprobar en DevTools (F12 → Red) que no se envían peticiones salientes durante la firma, teniendo presente que el proyecto aún no cuenta con una auditoría de seguridad externa independiente."
+    a: "Tu archivo PDF, tu certificado digital (.p12/.pfx) y tu contraseña se procesan localmente en tu navegador y la aplicación de firma no los sube a ningún servidor, sin Google Analytics ni telemetría en la herramienta. Ten en cuenta que al cargar la página web se realizan peticiones HTTP normales para descargar HTML, CSS y scripts estáticos (donde la infraestructura de alojamiento puede registrar datos estándar de acceso como la IP). Puedes revisar el código fuente público en GitHub y comprobar en DevTools (F12 → Red) que no se envían tus documentos ni claves durante la firma, teniendo presente que el proyecto aún no cuenta con auditoría externa independiente."
   },
   {
     q: "¿Cómo consigo el archivo .p12 o .pfx si mi certificado ya está instalado en el navegador?",

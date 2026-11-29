@@ -204,7 +204,7 @@ const resolvedSubtitle =
         <div class="text-xs text-emerald-950 leading-relaxed space-y-1.5">
           <p>
             <strong class="font-bold text-emerald-900">Cómo verificarlo tú mismo (<kbd class="px-1 py-0.5 bg-white border border-emerald-300 rounded font-mono text-[10px]">F12 → Red</kbd>):</strong>
-            Esta herramienta está diseñada para procesar tu PDF y tu <code>.p12</code> localmente en el navegador sin subir archivos, sin Google Analytics y sin telemetría de errores. Abre la pestaña <strong>Red / Network</strong> antes de pulsar firmar y comprueba que no se produce ninguna petición saliente con tus datos. <em>Nota: código verificable públicamente, todavía sin auditoría externa independiente.</em>
+            Tu PDF, tu certificado digital y tu contraseña se procesan localmente en tu navegador y la aplicación de firma no los sube a ningún servidor, sin Google Analytics ni telemetría de errores. Ten en cuenta que al abrir cualquier web se realizan peticiones HTTP normales para descargar la página y su código estático (los proveedores de infraestructura pueden tratar metadatos de conexión como tu dirección IP). Abre <strong>Red / Network</strong> antes de pulsar firmar y comprueba que la aplicación no envía tus archivos ni claves. <em>Nota: código fuente público y verificable, todavía sin auditoría externa independiente.</em>
           </p>
           <p class="text-[11px] text-emerald-900">
             <strong>Protección anti-phishing y de tu <code>.p12</code>:</strong> Comprueba siempre que la URL sea <code>https://firmarpdfcertificado.com</code>, exporta tu certificado con contraseña robusta y revócalo ante tu autoridad de certificación si alguna vez sospechas un uso indebido.
