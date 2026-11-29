@@ -1,6 +1,6 @@
 ---
 // src/pages/index.astro
-import Layout from '../layouts/Layout.astro';
+import ToolLayout from '../layouts/ToolLayout.astro';
 import SigningStudio from '../components/SigningStudio.astro';
 
 const faqs = [
@@ -10,7 +10,7 @@ const faqs = [
   },
   {
     q: "¿Es seguro cargar mi certificado digital (.p12 / .pfx) en esta página web?",
-    a: "Es 100% seguro y confidencial porque ni tu archivo PDF, ni tu certificado digital .p12/.pfx, ni tu contraseña salen jamás de tu ordenador o teléfono móvil. A diferencia de otras plataformas online que suben tus archivos a un servidor externo, nuestro motor criptográfico utiliza la tecnología nativa Web Crypto API y Web Workers de tu propio navegador para firmar en tu memoria RAM local. Incluso puedes desconectar el Wi-Fi o los datos móviles una vez abierta la página y comprobarás que la firma funciona exactamente igual."
+    a: "La aplicación está diseñada para procesar tu archivo PDF, tu certificado .p12/.pfx y tu contraseña exclusivamente en la memoria local de tu navegador mediante Web Crypto API y Web Workers, sin subir archivos a servidores, sin Google Analytics ni telemetría en la herramienta. Puedes verificar el código fuente público en GitHub y comprobar en DevTools (F12 → Red) que no se envían peticiones salientes durante la firma, teniendo presente que el proyecto aún no cuenta con una auditoría de seguridad externa independiente."
   },
   {
     q: "¿Cómo consigo el archivo .p12 o .pfx si mi certificado ya está instalado en el navegador?",
@@ -47,7 +47,7 @@ const faqs = [
 ];
 ---
 
-<Layout
+<ToolLayout
   title="Firmar PDF con Certificado Digital Online Gratis (Sin Subir Archivos)"
   description="Firma PDF con certificado FNMT (.p12/.pfx) o DNIe 100% en tu navegador. PAdES válido en AEAT, Seguridad Social y LexNET. Sin AutoFirma ni Java."
   canonicalPath="/"
@@ -68,7 +68,15 @@ const faqs = [
       <!-- Desktop & Mobile Trust Strip -->
       <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
         <span class="px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full">✓ PAdES-B-B / ISO 32000-1</span>
-        <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔒 0 Bytes Subidos (Solo RAM)</span>
+        <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔒 Diseñado para no subir archivos (Solo RAM)</span>
+        <a
+          href="https://github.com/aj00100/firmarpdfcertificado"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-3 py-1 bg-slate-900 text-white hover:bg-slate-800 border border-slate-700 rounded-full transition-colors"
+        >
+          💻 Código fuente público en GitHub ↗
+        </a>
         <span class="px-3 py-1 bg-slate-100 text-slate-800 border border-slate-200 rounded-full">💻 Windows 11 / macOS / iOS</span>
       </div>
 
@@ -200,7 +208,7 @@ const faqs = [
             <tbody class="divide-y divide-slate-200 bg-white">
               <tr>
                 <td class="p-4 font-semibold text-slate-900">Privacidad de tus documentos (RGPD)</td>
-                <td class="p-4 text-emerald-700 font-bold">✅ 100% Local en RAM (Cero subida a servidores)</td>
+                <td class="p-4 text-emerald-700 font-bold">✅ Diseñado para procesar en RAM local sin subir archivos</td>
                 <td class="p-4 text-slate-700">✅ Local en tu disco duro</td>
                 <td class="p-4 text-rose-600 font-semibold">❌ Suben tus contratos y certificados a servidores externos</td>
               </tr>
@@ -498,4 +506,4 @@ const faqs = [
       }
     }))
   })} />
-</Layout>
+</ToolLayout>

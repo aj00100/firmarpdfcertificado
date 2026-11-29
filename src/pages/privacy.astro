@@ -12,40 +12,40 @@ import Layout from '../layouts/Layout.astro';
   <article class="py-12 bg-white">
     <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-6 text-sm text-slate-700 leading-relaxed">
       <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">Política de Privacidad y Protección de Datos (RGPD)</h1>
-      <p class="text-xs text-slate-500">Última actualización: 27 de octubre de 2026</p>
+      <p class="text-xs text-slate-500">Última actualización: 29 de noviembre de 2026</p>
 
-      <h2 class="text-lg font-bold text-slate-900 pt-4">1. Procesamiento 100% Local (Arquitectura Cero-Servidor)</h2>
+      <h2 class="text-lg font-bold text-slate-900 pt-4">1. Procesamiento Local en el Navegador (Arquitectura Sin Servidor)</h2>
       <p>
-        En <strong>FirmarPDFCertificado.com</strong> hemos diseñado nuestra herramienta bajo el principio de <em>Privacidad desde el Diseño</em> (Artículo 25 del Reglamento General de Protección de Datos - RGPD UE 2016/679 y Ley Orgánica 3/2018 LOPDGDD).
+        En <strong>FirmarPDFCertificado.com</strong> hemos diseñado nuestras herramientas bajo el principio de <em>Privacidad desde el Diseño</em> (Artículo 25 del Reglamento General de Protección de Datos - RGPD UE 2016/679 y Ley Orgánica 3/2018 LOPDGDD).
       </p>
       <p>
-        <strong>Ningún archivo PDF, certificado digital (.p12 / .pfx) ni contraseña abandona jamás tu dispositivo.</strong> Todo el procesamiento criptográfico (lectura del contenedor PKCS#12, cálculo de hash SHA-256 y empaquetado de la firma PAdES-B-B) se ejecuta exclusivamente en la memoria RAM local de tu navegador web mediante las APIs nativas <code>Web Crypto API</code> y <code>Web Workers</code>.
+        La aplicación está <strong>diseñada para no subir tus archivos PDF, certificados (.p12 / .pfx) ni contraseñas</strong> a ningún servidor. Todo el procesamiento criptográfico (lectura del contenedor PKCS#12, cálculo de hash SHA-256 y empaquetado de la firma PAdES-B-B) se ejecuta en la memoria local de tu navegador web mediante <code>Web Crypto API</code>, <code>pdf-lib</code> y librerías PKCS#12 en cliente. Puedes inspeccionar el código fuente público en <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-medium">github.com/aj00100/firmarpdfcertificado</a> y comprobar durante la firma en las Herramientas para Desarrolladores (<code>F12 → Red / Network</code>) que no se realiza ninguna petición de subida. Ten en cuenta que, aunque el código sea público y verificable, el proyecto no ha sido sometido por el momento a una auditoría de seguridad externa independiente ni ha formalizado todavía su licencia definitiva.
       </p>
 
       <h2 class="text-lg font-bold text-slate-900 pt-4">2. Datos que NO recopilamos</h2>
       <ul class="list-disc pl-5 space-y-2">
-        <li>No subimos ni almacenamos copias de los documentos PDF que firmas, auditas o desbloqueas.</li>
+        <li>Las herramientas de firma, sellado, validación y comprobación no suben ni almacenan copias de los documentos PDF.</li>
         <li>No transmitimos ni almacenamos tus certificados electrónicos de la FNMT, DNIe, ACCV ni de ninguna otra autoridad.</li>
-        <li>No tenemos acceso técnico a tu clave privada ni a la contraseña de tu certificado.</li>
+        <li>No enviamos ni registramos tu clave privada ni la contraseña de tu certificado.</li>
       </ul>
 
-      <h2 class="text-lg font-bold text-slate-900 pt-4">3. Cookies Publicitarias (Google AdSense y Cookie DART) y Analítica</h2>
+      <h2 class="text-lg font-bold text-slate-900 pt-4">3. Analítica sin Rastreo en Herramientas y Consentimiento Editorial</h2>
       <p>
-        Para mantener esta herramienta 100% gratuita para todos los usuarios, utilizamos servicios de analítica agregada (Google Analytics) y publicidad gestionada por <strong>Google AdSense</strong>:
+        Para reforzar el aislamiento de datos en las rutas sensibles, <strong>las herramientas de firma, comprobación de certificados, validación y desbloqueo de PDF cargan sin scripts de Google Analytics ni cookies analíticas</strong> (y su política CSP en cabecera HTTP bloquea conexiones salientes de analítica).
+      </p>
+      <p>
+        Únicamente en las guías informativas y artículos del blog (<code>/blog/</code>, <code>/sobre-nosotros/</code> y páginas legales) se utiliza analítica agregada mediante <strong>Google Analytics con Consent Mode v2 Basic</strong>, que permanece totalmente bloqueado hasta que el usuario pulsa «Aceptar analíticas». De forma futura o en secciones editoriales compatibles podría mostrarse publicidad gestionada por <strong>Google AdSense</strong> sujeta al consentimiento correspondiente:
       </p>
       <ul class="list-disc pl-5 space-y-2">
         <li>
-          <strong>Proveedores terceros, incluido Google:</strong> Utilizan cookies para mostrar anuncios relevantes basados en las visitas anteriores del usuario a este sitio web o a otros sitios de Internet.
+          <strong>Proveedores terceros, incluido Google:</strong> Solo cuando el usuario otorga consentimiento en páginas editoriales, pueden emplearse cookies analíticas o publicitarias para medir tráfico agregado o mostrar anuncios relevantes.
         </li>
         <li>
-          <strong>Cookie DART de DoubleClick:</strong> El uso de cookies publicitarias por parte de Google le permite a él y a sus socios mostrar anuncios basados en su visita a <code>firmarpdfcertificado.com</code> y/o a otros sitios de Internet.
-        </li>
-        <li>
-          <strong>Gestión del Consentimiento (CMP Europeo) e Inhabilitación:</strong> Al acceder desde la Unión Europea o el Espacio Económico Europeo, puedes aceptar, rechazar o personalizar el uso de cookies publicitarias mediante nuestro panel de gestión de consentimiento certificado por IAB TCF. Asimismo, los usuarios pueden inhabilitar la publicidad personalizada en cualquier momento visitando la página oficial de <a href="https://www.google.com/settings/ads" target="_blank" rel="nofollow noopener" class="text-blue-600 underline">Configuración de anuncios de Google</a> o a través de <a href="https://www.aboutads.info" target="_blank" rel="nofollow noopener" class="text-blue-600 underline">www.aboutads.info</a>.
+          <strong>Gestión del Consentimiento e Inhabilitación:</strong> Puedes aceptar o rechazar las analíticas desde el banner inferior de las guías, o inhabilitar la personalización de anuncios de Google en <a href="https://www.google.com/settings/ads" target="_blank" rel="nofollow noopener" class="text-blue-600 underline">Configuración de anuncios de Google</a> y <a href="https://www.aboutads.info" target="_blank" rel="nofollow noopener" class="text-blue-600 underline">www.aboutads.info</a>.
         </li>
       </ul>
       <p>
-        Ningún script analítico o publicitario tiene acceso al contenido de los archivos locales procesados dentro del Web Worker criptográfico.
+        En las páginas de herramientas no se cargan scripts analíticos; además, publicamos un fichero estándar de divulgación de vulnerabilidades en <a href="/.well-known/security.txt" class="text-blue-600 underline">/.well-known/security.txt</a>.
       </p>
 
       <h2 class="text-lg font-bold text-slate-900 pt-4">4. Enlaces de Afiliación y Recomendaciones B2B</h2>

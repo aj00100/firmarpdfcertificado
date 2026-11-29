@@ -68,11 +68,7 @@ const {
 </div>
 
 <script>
-  import { trackEvent, type TelemetryEvent } from '../utils/telemetry';
-
   document.querySelectorAll('[data-feedback-bar]').forEach((wrapper) => {
-    const toolName = wrapper.getAttribute('data-tool-name') || 'unknown';
-    const eventName = (wrapper.getAttribute('data-event-name') || 'post_tool_feedback') as TelemetryEvent;
     const msgBox = wrapper.querySelector('.tool-feedback-msg') as HTMLElement | null;
     const pills = wrapper.querySelectorAll('.tool-feedback-pill');
 
@@ -104,8 +100,6 @@ const {
           msgBox.appendChild(p);
           msgBox.classList.remove('hidden');
         }
-
-        trackEvent(eventName, { outcome, tool_name: toolName });
       });
     });
   });

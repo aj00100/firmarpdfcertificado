@@ -1,6 +1,10 @@
 ---
 // src/layouts/Layout.astro
+// Editorial, help, and legal layout with Consent Mode v2 Basic Google Analytics.
 import '../styles/global.css';
+import BaseHead from '../components/BaseHead.astro';
+import SiteShell from '../components/SiteShell.astro';
+import { buildPageSeoMeta, REPO_URL } from '../utils/seo-meta';
 
 interface Props {
   title: string;
@@ -12,176 +16,33 @@ interface Props {
 
 const {
   title,
-  description = "Firma documentos PDF con tu certificado digital FNMT o DNIe gratis en tu navegador. Sin instalar AutoFirma, sin Java y 100% privado en tu equipo.",
+  description = 'Guías oficiales y soporte técnico sobre firma digital PAdES, certificados FNMT, DNIe y normativa eIDAS en España.',
   canonicalPath,
   noindex = false,
   isToolPage,
 } = Astro.props;
 
-const siteUrl = "https://firmarpdfcertificado.com";
-const rawPath = canonicalPath ?? Astro.url.pathname;
-const normalizedPath = rawPath.replace(/^\/+|\/+$/g, '');
-const canonicalUrl = `${siteUrl}${normalizedPath ? `/${normalizedPath}/` : '/'}`;
-
-// Smart Title Suffix Rule: only append brand suffix if title is <= 45 chars and doesn't already include 'FirmarPDF'
-const computedTitle =
-  title.includes('FirmarPDF') || title.length > 45
-    ? title
-    : `${title} — FirmarPDFCertificado`;
-
-const ogImageUrl = `${siteUrl}/og-image.png`;
-
-// BreadcrumbList Schema (3-Tier Hierarchical for SERP Snippets)
-const pathSegments = normalizedPath ? normalizedPath.split('/') : [];
-const pageCleanName = title.split('—')[0].trim();
-
-// Determine if this is an interactive tool/app page (exclude blog, help, info, legal, errors)
-const nonToolPaths = ['blog', 'ayuda', 'contacto', 'sobre-nosotros', 'terms', 'privacy', '404', '500'];
-const isApp = isToolPage ?? (!noindex && (pathSegments.length === 0 || !nonToolPaths.includes(pathSegments[0])));
-
-const breadcrumbItems: { name: string; url: string }[] = [
-  { name: 'Inicio', url: `${siteUrl}/` },
-];
-
-if (pathSegments.length > 0) {
-  if (pathSegments[0] === 'blog') {
-    breadcrumbItems.push({ name: 'Blog y Guías', url: `${siteUrl}/blog/` });
-    if (pathSegments.length > 1) {
-      breadcrumbItems.push({ name: pageCleanName, url: canonicalUrl });
-    }
-  } else if (pathSegments[0] === 'ayuda') {
-    breadcrumbItems.push({ name: 'Centro de Ayuda', url: `${siteUrl}/ayuda/error-saf-45/` });
-    if (pathSegments.length > 1) {
-      breadcrumbItems.push({ name: pageCleanName, url: canonicalUrl });
-    }
-  } else {
-    breadcrumbItems.push({ name: pageCleanName, url: canonicalUrl });
-  }
-}
-
-const orgId = `${siteUrl}/#organization`;
-const schemaGraph: Record<string, unknown>[] = [
-  {
-    "@type": "Organization",
-    "@id": orgId,
-    "name": "FirmarPDFCertificado",
-    "url": `${siteUrl}/`,
-    "logo": `${siteUrl}/android-chrome-512x512.png`,
-    "areaServed": "ES",
-    "publishingPrinciples": `${siteUrl}/sobre-nosotros/`,
-    "contactPoint": {
-      "@type": "ContactPoint",
-      "contactType": "customer support",
-      "email": "contacto@firmarpdfcertificado.com",
-      "url": `${siteUrl}/contacto/`,
-      "availableLanguage": ["es-ES", "es"],
-    },
-  },
-];
-
-if (isApp) {
-  schemaGraph.push({
-    "@type": "WebApplication",
-    "@id": `${canonicalUrl}#webapp`,
-    "name": "FirmarPDFCertificado",
-    "url": canonicalUrl,
-    "applicationCategory": "BusinessApplication",
-    "operatingSystem": "Cualquier navegador moderno (Windows, macOS, Linux, iOS, Android)",
-    "browserRequirements": "Requiere JavaScript y navegador con soporte Web Crypto",
-    "inLanguage": "es-ES",
-    "description": description,
-    "isAccessibleForFree": true,
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "EUR",
-      "areaServed": "ES",
-    },
-    "publisher": { "@id": orgId },
-  });
-}
-
-if (breadcrumbItems.length > 1) {
-  schemaGraph.push({
-    "@type": "BreadcrumbList",
-    "itemListElement": breadcrumbItems.map((item, idx) => ({
-      "@type": "ListItem",
-      "position": idx + 1,
-      "name": item.name,
-      "item": item.url,
-    })),
-  });
-}
+const seo = buildPageSeoMeta({
+  title,
+  description,
+  canonicalPath,
+  pathname: Astro.url.pathname,
+  noindex,
+  isToolPage,
+});
 ---
 
 <!doctype html>
 <html lang="es-ES" class="scroll-smooth">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{computedTitle}</title>
-    <meta name="description" content={description} />
-    <link rel="canonical" href={canonicalUrl} />
-    {noindex && <meta name="robots" content="noindex, follow" />}
-
-    <!-- Canonical Domain Guard: Immediately redirect staging/dev domains to canonical firmarpdfcertificado.com -->
-    <script is:inline>
-      (function () {
-        const host = window.location.hostname;
-        if (
-          host.endsWith('.workers.dev') ||
-          host.endsWith('.pages.dev') ||
-          host === 'www.firmarpdfcertificado.com'
-        ) {
-          window.location.replace('https://firmarpdfcertificado.com' + window.location.pathname + window.location.search + window.location.hash);
-        }
-      })();
-    </script>
-
-    <!-- Hreflang Internationalization Tags (Spain & Global Spanish) -->
-    <link rel="alternate" hreflang="es" href={canonicalUrl} />
-    <link rel="alternate" hreflang="es-ES" href={canonicalUrl} />
-    <link rel="alternate" hreflang="x-default" href={canonicalUrl} />
-
-    <!-- Open Graph -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="FirmarPDFCertificado" />
-    <meta property="og:locale" content="es_ES" />
-    <meta property="og:title" content={computedTitle} />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:image" content={ogImageUrl} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={computedTitle} />
-    <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={ogImageUrl} />
-
-    <!-- Favicon Suite & Manifest -->
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#1e3a8a" />
-
-    <!-- Dark Mode Persistence Script (Runs before paint to prevent FOUC) -->
-    <script is:inline>
-      (function () {
-        try {
-          const savedTheme = localStorage.getItem('theme');
-          if (savedTheme === 'dark') {
-            document.documentElement.classList.add('dark');
-          }
-        } catch (_) {}
-      })();
-    </script>
+    <BaseHead
+      computedTitle={seo.computedTitle}
+      description={description}
+      canonicalUrl={seo.canonicalUrl}
+      ogImageUrl={seo.ogImageUrl}
+      noindex={noindex}
+      schemaGraph={seo.schemaGraph}
+    />
 
     <!-- Developer / Internal Traffic Exclusion Flag (Runs before GA4 tag) -->
     <script is:inline>
@@ -233,170 +94,20 @@ if (breadcrumbItems.length > 1) {
         }
       } catch (_) {}
     </script>
-
-    <!-- Structured Data: Unified @graph (Organization + WebApplication + BreadcrumbList) -->
-    <script type="application/ld+json" set:html={JSON.stringify({
-      "@context": "https://schema.org",
-      "@graph": schemaGraph,
-    })} />
   </head>
   <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col font-sans transition-colors duration-200">
-    <!-- Top Navigation -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
-        <a href="/" class="flex items-center space-x-2.5 shrink-0">
-          <span class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
-            ✍️
-          </span>
-          <span class="font-extrabold text-slate-900 text-base sm:text-lg tracking-tight">
-            Firmar<span class="text-blue-600">PDF</span>Certificado
-          </span>
-        </a>
-
-        <nav class="hidden lg:flex items-center space-x-4 text-xs font-semibold text-slate-600">
-          <a href="/firmar-pdf-sin-autofirma/" class="hover:text-blue-600 transition-colors">Sin AutoFirma</a>
-          <a href="/firmar-pdf-con-dnie/" class="hover:text-blue-600 transition-colors">Con DNIe</a>
-          <a href="/cofirmar-pdf-dos-firmas/" class="hover:text-blue-600 transition-colors">Cofirmar</a>
-          <a href="/poner-sello-firma-digital-pdf/" class="hover:text-blue-600 transition-colors">Sello Digital</a>
-          <a href="/comprobar-validez-certificado-digital/" class="hover:text-blue-600 transition-colors">¿Caducado?</a>
-          <a href="/validar-firma-digital-pdf/" class="hover:text-blue-600 transition-colors">Comprobar Firma</a>
-          <a href="/blog/" class="text-blue-600 hover:text-blue-800 font-bold transition-colors">Guías / Blog</a>
-
-          <!-- Visible AdSense Compliance Dropdown in Header -->
-          <details class="relative nav-dropdown">
-            <summary class="cursor-pointer list-none hover:text-blue-600 transition-colors flex items-center gap-1">
-              <span>Info / Legal</span>
-              <span class="text-[10px]">▾</span>
-            </summary>
-            <div class="absolute right-0 mt-3 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-2 px-3 flex flex-col gap-2 z-50">
-              <a href="/sobre-nosotros/" class="hover:text-blue-600 py-1">Sobre Nosotros</a>
-              <a href="/contacto/" class="hover:text-blue-600 py-1">Contacto y Soporte</a>
-              <a href="/privacy/" class="hover:text-blue-600 py-1">Política de Privacidad</a>
-              <a href="/terms/" class="hover:text-blue-600 py-1">Términos y Condiciones</a>
-            </div>
-          </details>
-        </nav>
-
-        <div class="flex items-center gap-2">
-          <!-- Dark Mode Toggle Button (Also supports pressing 'D') -->
-          <button
-            id="theme-toggle-btn"
-            type="button"
-            title="Cambiar modo oscuro / claro (Atajo: tecla D)"
-            aria-label="Cambiar tema oscuro o claro"
-            class="p-2 rounded-lg border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-300 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            🌓
-          </button>
-
-          <!-- Mobile Menu Dropdown -->
-          <details class="lg:hidden relative nav-dropdown">
-            <summary class="px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer list-none">
-              Menú ▾
-            </summary>
-            <div class="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-xl p-3 flex flex-col gap-2 text-xs font-semibold z-50">
-              <a href="/firmar-pdf-sin-autofirma/" class="py-1 hover:text-blue-600">Firmar sin AutoFirma</a>
-              <a href="/firmar-pdf-con-dnie/" class="py-1 hover:text-blue-600">Firmar con DNIe</a>
-              <a href="/cofirmar-pdf-dos-firmas/" class="py-1 hover:text-blue-600">Cofirmar PDF (2 Firmas)</a>
-              <a href="/poner-sello-firma-digital-pdf/" class="py-1 hover:text-blue-600">Sello Digital en PDF</a>
-              <a href="/comprobar-validez-certificado-digital/" class="py-1 hover:text-blue-600">¿Certificado Caducado?</a>
-              <a href="/validar-firma-digital-pdf/" class="py-1 hover:text-blue-600">Comprobar Firma PDF</a>
-              <a href="/blog/" class="py-1 text-blue-600 font-bold">Guías y Blog</a>
-              <hr class="border-slate-200 my-1" />
-              <a href="/sobre-nosotros/" class="py-1 text-slate-600 hover:text-blue-600">Sobre Nosotros</a>
-              <a href="/contacto/" class="py-1 text-slate-600 hover:text-blue-600">Contacto</a>
-              <a href="/privacy/" class="py-1 text-slate-600 hover:text-blue-600">Política de Privacidad</a>
-              <a href="/terms/" class="py-1 text-slate-600 hover:text-blue-600">Términos de Uso</a>
-            </div>
-          </details>
-
-          <a href="/#firmar" class="hidden sm:inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors">
-            Firmar PDF Ahora
-          </a>
-        </div>
-      </div>
-    </header>
-
-    <!-- Main Content Slot -->
-    <main class="flex-1">
+    <SiteShell
+      showCookieSettings={true}
+      gitShortSha={seo.gitShortSha}
+      commitUrl={seo.commitUrl}
+      repoUrl={REPO_URL}
+    >
       <slot />
-    </main>
-
-    <!-- Footer -->
-    <footer class="bg-slate-900 text-slate-400 py-12 border-t border-slate-800 text-sm">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-          <div>
-            <span class="font-bold text-white text-base">FirmarPDFCertificado.com</span>
-            <p class="text-xs text-slate-400 mt-2 leading-relaxed">
-              Herramienta web para firmar y comprobar documentos PDF con certificado digital en el navegador. Procesamiento local en memoria RAM.
-            </p>
-            <p class="text-[11px] text-slate-500 mt-3">
-              🔒 <strong>Procesamiento en memoria local:</strong> El PDF y la clave criptográfica se procesan en la memoria de tu dispositivo sin enviarse a servidores externos.
-            </p>
-            <p class="text-[11px] text-slate-400 mt-2">
-              ✉️ Contacto oficial: <a href="mailto:contacto@firmarpdfcertificado.com" class="text-blue-400 hover:underline">contacto@firmarpdfcertificado.com</a>
-            </p>
-          </div>
-
-          <div>
-            <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-3">Herramientas de Firma</h4>
-            <ul class="space-y-2 text-xs">
-              <li><a href="/" class="hover:text-white">Firmar PDF con Certificado</a></li>
-              <li><a href="/firmar-pdf-certificado-online-gratis/" class="hover:text-white">Firmar PDF Online Gratis</a></li>
-              <li><a href="/firmar-pdf-sin-autofirma/" class="hover:text-white">Firmar sin AutoFirma</a></li>
-              <li><a href="/firmar-pdf-con-dnie/" class="hover:text-white">Firmar PDF con DNIe</a></li>
-              <li><a href="/poner-sello-firma-digital-pdf/" class="hover:text-white">Crear Sello Digital en PDF</a></li>
-              <li><a href="/cofirmar-pdf-dos-firmas/" class="hover:text-white">Cofirmar PDF (2 Firmas)</a></li>
-              <li><a href="/firmar-factura-contrato-pdf-certificado/" class="hover:text-white">Firmar Facturas y Contratos</a></li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-3">Verificación y Dispositivos</h4>
-            <ul class="space-y-2 text-xs">
-              <li><a href="/validar-firma-digital-pdf/" class="hover:text-white">Comprobar Firma Digital PDF</a></li>
-              <li><a href="/comprobar-validez-certificado-digital/" class="hover:text-white">Comprobar Certificado Caducado</a></li>
-              <li><a href="/verificador-qr-verifactu/" class="hover:text-white">Verificador QR VeriFactu 2028</a></li>
-              <li><a href="/quitar-firma-digital-pdf/" class="hover:text-white">Quitar Firma Digital de PDF</a></li>
-              <li><a href="/firmar-pdf-certificado-android/" class="hover:text-white">Firmar en Android</a></li>
-              <li><a href="/firmar-pdf-certificado-mac-iphone/" class="hover:text-white">Firmar en Mac y iPhone</a></li>
-              <li><a href="/firmar-pdf-certificado-sin-adobe/" class="hover:text-white">Firmar sin Adobe Reader</a></li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-3">Guías, Soporte y Legal</h4>
-            <ul class="space-y-2 text-xs">
-              <li><a href="/blog/" class="hover:text-white font-medium text-blue-300">Blog y Normativa</a></li>
-              <li><a href="/blog/se-puede-firmar-pdf-con-midni-dnie-app-fnmt/" class="hover:text-white">¿Firmar con MiDNI o App FNMT?</a></li>
-              <li><a href="/ayuda/exportar-certificado-fnmt/" class="hover:text-white">Exportar Certificado FNMT</a></li>
-              <li><a href="/ayuda/error-saf-45/" class="hover:text-white">Solución Error SAF_45</a></li>
-              <li><a href="/sobre-nosotros/" class="hover:text-white">Sobre Nosotros</a></li>
-              <li><a href="/contacto/" class="hover:text-white">Contacto</a></li>
-              <li><a href="/privacy/" class="hover:text-white">Política de Privacidad</a></li>
-              <li><a href="/terms/" class="hover:text-white">Términos y Condiciones</a></li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="border-t border-slate-800 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
-          <p>© 2026 FirmarPDFCertificado.com · Desarrollado para Autónomos, Pymes y Ciudadanos en España.</p>
-          <div class="flex flex-wrap items-center gap-4">
-            <a href="/sobre-nosotros/" class="hover:text-slate-300">Sobre Nosotros</a>
-            <a href="/contacto/" class="hover:text-slate-300">Contacto</a>
-            <a href="/privacy/" class="hover:text-slate-300">Privacidad</a>
-            <button id="open-cookie-settings-btn" type="button" class="hover:text-slate-300 cursor-pointer underline">
-              Ajustes de cookies
-            </button>
-            <a href="/terms/" class="hover:text-slate-300">Términos</a>
-            <a href="/llms.txt" class="hover:text-slate-300 text-xs">llms.txt</a>
-          </div>
-        </div>
-      </div>
-    </footer>
+    </SiteShell>
 
     <script>
+      import { trackEvent } from '../utils/telemetry';
+
       const themeBtn = document.getElementById('theme-toggle-btn');
       function toggleTheme() {
         const isDark = document.documentElement.classList.toggle('dark');
@@ -406,7 +117,6 @@ if (breadcrumbItems.length > 1) {
       }
       themeBtn?.addEventListener('click', toggleTheme);
 
-      // Keyboard shortcut 'D' for Dark Mode (when not typing in an input)
       document.addEventListener('keydown', (e) => {
         const tag = (e.target as HTMLElement)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -415,7 +125,6 @@ if (breadcrumbItems.length > 1) {
         }
       });
 
-      // Close nav dropdowns when clicking outside
       document.addEventListener('click', (e) => {
         document.querySelectorAll('details.nav-dropdown[open]').forEach((el) => {
           if (!el.contains(e.target as Node)) {
@@ -424,37 +133,30 @@ if (breadcrumbItems.length > 1) {
         });
       });
 
-      // Telemetry: Consent-Gated Outbound Affiliate & Blog-to-Tool Link Tracking
+      // Editorial-only outbound affiliate & blog-to-tool CTA tracking (strictly allowlisted properties)
       document.addEventListener('click', (e) => {
         const target = (e.target as HTMLElement)?.closest('a');
         if (!target) return;
         const href = target.getAttribute('href');
         if (!href) return;
 
-        const win = window as any;
-        const canTrack = Boolean(win.__firmarGaLoaded && typeof win.gtag === 'function');
         const currentPath = window.location.pathname;
-
-        // Track originating affiliate click before redirect page opens
         const affMatch = href.match(/^\/r\/([a-z0-9-]+)\/?$/i);
         if (affMatch) {
-          if (canTrack) {
-            win.gtag('event', 'affiliate_click', {
-              partner: affMatch[1].toLowerCase(),
-              source_path: currentPath,
-              destination: href,
-              transport_type: 'beacon'
-            });
-          }
+          trackEvent('affiliate_click', {
+            partner: affMatch[1].toLowerCase(),
+            source_path: currentPath,
+            destination: href,
+            transport_type: 'beacon',
+          });
           return;
         }
 
-        if (!currentPath.startsWith('/blog/') || !canTrack) return;
-        const blogSlug = currentPath.replace(/^\/blog\//, '').replace(/\/$/, '');
+        if (!currentPath.startsWith('/blog/') && !currentPath.startsWith('/ayuda/')) return;
+        const blogSlug = currentPath.replace(/^\/(blog|ayuda)\//, '').replace(/\/$/, '') || 'index';
 
-        // Map destination paths to registered tool_name parameter
         let toolName = '';
-        if (href === '/' || href === 'https://firmarpdfcertificado.com' || href === 'https://firmarpdfcertificado.com/') {
+        if (href === '/' || href === '/#firmar' || href === '/#signing-studio' || href === 'https://firmarpdfcertificado.com' || href === 'https://firmarpdfcertificado.com/') {
           toolName = 'firmador_pdf';
         } else if (href.includes('/validar-firma-digital-pdf')) {
           toolName = 'validador_pdf';
@@ -479,12 +181,12 @@ if (breadcrumbItems.length > 1) {
         }
 
         if (toolName) {
-          win.gtag('event', 'blog_tool_click', {
+          trackEvent('blog_tool_click', {
             blog_slug: blogSlug,
             tool_name: toolName,
             source_path: currentPath,
             destination: href,
-            transport_type: 'beacon'
+            transport_type: 'beacon',
           });
         }
       });
@@ -523,7 +225,7 @@ if (breadcrumbItems.length > 1) {
             win['ga-disable-G-C7E9VCD0XB'] = true;
             if (win.__firmarGaLoaded && typeof win.gtag === 'function') {
               win.gtag('consent', 'update', {
-                'analytics_storage': 'denied'
+                analytics_storage: 'denied',
               });
             }
           });
@@ -531,7 +233,7 @@ if (breadcrumbItems.length > 1) {
       })();
     </script>
 
-    <!-- Cookie Consent Banner (AEPD / RGPD Compliant) -->
+    <!-- Cookie Consent Banner (AEPD / RGPD Compliant — Editorial Pages Only) -->
     <div
       id="cookie-consent-banner"
       role="region"
@@ -541,7 +243,7 @@ if (breadcrumbItems.length > 1) {
       <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
         <div class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-3xl">
           <p>
-            Utilizamos <strong>cookies analíticas</strong> de Google Analytics para medir de forma agregada el tráfico y mejorar la web. Tus documentos PDF y certificados se procesan localmente en tu navegador y nunca se transmiten a ningún servidor. Puedes aceptar o rechazar las analíticas libremente.
+            Utilizamos <strong>cookies analíticas</strong> de Google Analytics únicamente en guías y artículos editoriales para medir el tráfico de forma agregada. Las herramientas de firma y validación operan sin analíticas ni cookies de seguimiento.
             <a href="/privacy/" class="text-blue-600 dark:text-blue-400 underline hover:text-blue-800 font-medium ml-1">Más información en nuestra Política de Privacidad</a>.
           </p>
         </div>

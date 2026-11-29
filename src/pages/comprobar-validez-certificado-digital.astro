@@ -1,6 +1,6 @@
 ---
 // src/pages/comprobar-validez-certificado-digital.astro
-import Layout from '../layouts/Layout.astro';
+import ToolLayout from '../layouts/ToolLayout.astro';
 import ToolFeedbackBar from '../components/ToolFeedbackBar.astro';
 
 const faqs = [
@@ -18,12 +18,12 @@ const faqs = [
   },
   {
     q: "¿Es seguro comprobar mi archivo .p12 en esta herramienta?",
-    a: "Totalmente seguro. La auditoría de fechas y campos X.509 se ejecuta exclusivamente en la memoria RAM de tu navegador web mediante JavaScript local. Tu archivo .p12 y tu contraseña jamás se envían a ningún servidor."
+    a: "La herramienta está diseñada para leer fechas y campos X.509 localmente en tu navegador sin subir archivos, sin Google Analytics ni telemetría de errores, y su código es verificable en repositorio público (aunque todavía sin auditoría externa independiente)."
   }
 ];
 ---
 
-<Layout
+<ToolLayout
   title="Comprobar Validez y Caducidad Certificado Digital (.p12/.pfx)"
   description="Verifica gratis cuándo caduca tu certificado FNMT o DNIe, número de serie, emisor y cifrado Windows 11/OpenSSL 3 al instante en local."
   canonicalPath="/comprobar-validez-certificado-digital/"
@@ -62,11 +62,16 @@ const faqs = [
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs bg-slate-800 border border-slate-700 text-slate-200 px-3 py-1 rounded-full font-medium">
-              PKCS #12 · RFC 9879 / PBMAC1
-            </span>
+            <a
+              href="https://github.com/aj00100/firmarpdfcertificado"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-xs bg-slate-800 border border-slate-600 hover:border-slate-400 text-slate-200 px-3 py-1 rounded-full font-medium underline decoration-slate-500"
+            >
+              Código fuente público
+            </a>
             <span class="text-xs bg-emerald-950 border border-emerald-700 text-emerald-300 px-3 py-1 rounded-full font-medium">
-              Cero Subida a Servidores
+              Diseñado para no subir archivos
             </span>
           </div>
         </div>
@@ -337,14 +342,11 @@ const faqs = [
       "acceptedAnswer": { "@type": "Answer", "text": f.a }
     }))
   })} />
-</Layout>
+</ToolLayout>
 
 <script>
   import forge from 'node-forge';
   import { inspectPkcs12CipherProfile, parseUniversalPkcs12 } from '../utils/pkcs12-universal';
-  import { trackEvent } from '../utils/telemetry';
-
-  trackEvent('tool_view', { studio: 'cert_checker' });
 
   const fileInput = document.getElementById('cert-check-input') as HTMLInputElement;
   const dropzone = document.getElementById('cert-check-dropzone') as HTMLElement;
@@ -392,7 +394,6 @@ const faqs = [
     titleEl.textContent = `✅ ${file.name}`;
     subEl.textContent = `${(file.size / 1024).toFixed(1)} KB · Introduce tu contraseña y pulsa Comprobar`;
     dropzone.classList.add('border-emerald-500', 'bg-emerald-50/30');
-    trackEvent('cert_check_loaded', { size_kb: Math.round(file.size / 1024) });
   }
 
   fileInput?.addEventListener('change', () => {
@@ -420,7 +421,6 @@ const faqs = [
 
     resultBox.classList.add('hidden');
     showMsg('⏳ Analizando estructura X.509 localmente...', false);
-    trackEvent('cert_check_attempt');
 
     try {
       const buf = await selectedFile.arrayBuffer();
@@ -459,14 +459,6 @@ const faqs = [
       const diffMs = notAfter.getTime() - now.getTime();
       const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
       const certSerialHex = String(signerCert.serialNumber || '—').toUpperCase();
-
-      trackEvent('cert_check_success', {
-        days_remaining: diffDays,
-        is_expired: diffDays <= 0,
-        has_private_key: hasPrivateKey,
-        cipher_modern: cipherProfile.windows11Modern,
-        engine,
-      });
 
       statusBox.classList.add('hidden');
       resultBox.classList.remove('hidden');
@@ -520,10 +512,6 @@ const faqs = [
         bannerBadge.textContent = 'ACTIVO · VÁLIDO';
       }
     } catch (err: any) {
-      const isWrongPass = /contraseña|password/i.test(err?.message || '');
-      const errCode = isWrongPass ? 'cert_err_wrong_pass' : 'cert_err_format';
-      trackEvent('cert_check_error', { error_code: errCode, error_msg: String(err?.message || '') });
-      trackEvent(errCode as any);
       showMsg(`❌ ${err?.message || 'Contraseña incorrecta o archivo .p12/.pfx dañado. Verifica tu clave de exportación.'}`, true);
     }
   });

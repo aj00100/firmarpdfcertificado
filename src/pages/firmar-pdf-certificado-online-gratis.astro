@@ -1,6 +1,6 @@
 ---
 // src/pages/firmar-pdf-certificado-online-gratis.astro
-import Layout from '../layouts/Layout.astro';
+import ToolLayout from '../layouts/ToolLayout.astro';
 import SigningStudio from '../components/SigningStudio.astro';
 
 const faqs = [
@@ -14,7 +14,7 @@ const faqs = [
   },
   {
     q: "¿Se almacenan mis archivos PDF o mis certificados en alguna base de datos externa?",
-    a: "No. En ningún momento se suben ni transmiten a ningún servidor externo. El archivo PDF, tu certificado .p12 o .pfx y tu contraseña se procesan exclusivamente en la memoria volátil de tu navegador mediante Web Workers. En cuanto cierras la pestaña o recargas la página, toda la información se elimina por completo de la memoria RAM."
+    a: "La aplicación está diseñada para procesar tu archivo PDF, tu certificado .p12/.pfx y tu contraseña en la memoria local de tu navegador sin subirlos a servidores ni cargar Google Analytics en las rutas de firma. El código cliente es verificable en el repositorio público de GitHub y desde DevTools (F12 → Red), aunque todavía no cuenta con una auditoría de seguridad externa independiente."
   },
   {
     q: "¿Es necesario registrarse, crear una cuenta o introducir una tarjeta de crédito?",
@@ -27,9 +27,9 @@ const faqs = [
 ];
 ---
 
-<Layout
+<ToolLayout
   title="Firmar PDF Online Gratis y Sin Registro — Programa en el Navegador"
-  description="Firma documentos PDF online gratis y sin registro en tu navegador. Sin límites, sin marcas de agua y 100% privado en memoria RAM. Alternativa a programas de pago."
+  description="Firma documentos PDF online gratis y sin registro en tu navegador. Código fuente público, sin límites y diseñado para ejecutarse localmente sin subir archivos."
   canonicalPath="/firmar-pdf-certificado-online-gratis/"
 >
   <!-- Hero Section -->
@@ -37,19 +37,29 @@ const faqs = [
     <div class="max-w-5xl mx-auto px-4 sm:px-6">
       <div class="text-center max-w-3xl mx-auto mb-6">
         <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold mb-3">
-          <span>✨</span> 100% Online y Gratis · Sin Registro ni Tarjeta de Crédito
+          <span>✨</span> Código fuente público · Sin Registro ni Tarjeta de Crédito
         </span>
         <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-          Firmar PDF Online Gratis: Sin Registro, Sin Límites y 100% Privado
+          Firmar PDF Online Gratis: Sin Registro, Sin Límites y Local
         </h1>
         <p class="text-sm sm:text-base text-slate-600 mt-2.5 leading-relaxed">
-          La herramienta web gratuita para firmar tus documentos PDF directamente en el navegador. Olvídate de programas de pago o suscripciones mensuales: firma ilimitada con tu certificado FNMT o DNIe en memoria RAM local.
+          Herramienta web gratuita y verificable en repositorio público para firmar tus documentos PDF directamente en el navegador con tu certificado FNMT o DNIe, diseñada para operar en memoria RAM local sin subir archivos.
         </p>
+        <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
+          <a
+            href="https://github.com/aj00100/firmarpdfcertificado"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3 py-1 bg-slate-900 text-white hover:bg-slate-800 rounded-full transition-colors"
+          >
+            💻 Código fuente público en GitHub ↗
+          </a>
+        </div>
       </div>
 
       <SigningStudio
         headline="Programa para Firmar PDF Online Gratis (Sin Registro)"
-        subheadline="Sin cuentas de usuario, sin marcas de agua y sin subir tus archivos a la nube. Firma en 3 segundos en tu memoria RAM local con total privacidad."
+        subheadline="Sin cuentas de usuario, sin analíticas en la herramienta y diseñado para ejecutarse localmente en tu navegador sin subir archivos."
       />
     </div>
   </section>
@@ -221,4 +231,4 @@ const faqs = [
       </div>
     </div>
   </section>
-</Layout>
+</ToolLayout>

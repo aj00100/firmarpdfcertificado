@@ -1,0 +1,68 @@
+---
+// src/components/SignerCtaCard.astro
+// Safe editorial CTA card linking to the isolated, zero-analytics signing page (replaces inline signing widgets on blog/help pages).
+interface Props {
+  title?: string;
+  subtitle?: string;
+  headline?: string;
+  subheadline?: string;
+  showStampCustomizer?: boolean;
+  ctaHref?: string;
+  ctaLabel?: string;
+}
+
+const {
+  title,
+  subtitle,
+  headline,
+  subheadline,
+  showStampCustomizer = false,
+  ctaHref,
+  ctaLabel,
+} = Astro.props;
+
+const resolvedTitle = title || headline || 'Firmar PDF con Certificado Digital (FNMT / DNIe)';
+const resolvedSubtitle =
+  subtitle ||
+  subheadline ||
+  'Abre el firmador web en nuestra herramienta principal sin analíticas de seguimiento y diseñado para procesar tu PDF y .p12 localmente.';
+const resolvedHref = ctaHref || (showStampCustomizer ? '/poner-sello-firma-digital-pdf/' : '/#signing-studio');
+const resolvedLabel = ctaLabel || (showStampCustomizer ? 'Personalizar Sello y Firmar PDF →' : 'Firmar PDF en Herramienta Segura →');
+const isValidatorCta = resolvedHref.includes('validar-firma');
+---
+
+<section class="w-full max-w-4xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-md overflow-hidden my-6 not-prose">
+  <div class="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h3 class="text-lg font-bold tracking-tight flex items-center gap-2">
+        <span>{isValidatorCta ? '🛡️' : '✍️'}</span> {resolvedTitle}
+      </h3>
+      <p class="text-xs text-slate-300 mt-0.5">{resolvedSubtitle}</p>
+    </div>
+    <span class="text-xs bg-emerald-950/90 border border-emerald-700 text-emerald-300 px-3 py-1 rounded-full font-medium">
+      Sin analíticas en herramienta
+    </span>
+  </div>
+
+  <div class="p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 bg-gradient-to-br from-blue-50/60 to-white">
+    <div class="space-y-2 text-xs text-slate-700 leading-relaxed max-w-xl">
+      <p>
+        Por aislamiento de seguridad y privacidad, el selector e inspector local de {isValidatorCta ? 'documentos PDF firmados' : <>archivos PDF y tu certificado <code>.p12 / .pfx</code></>} operan únicamente en la página dedicada de la herramienta — separada de los artículos informativos y <strong>sin scripts de Google Analytics ni cookies de seguimiento</strong>.
+      </p>
+      <div class="flex flex-wrap gap-2 text-[11px] font-medium text-slate-600">
+        <span class="px-2 py-0.5 bg-white border border-slate-200 rounded">✓ Estándar ETSI PAdES-B-B</span>
+        <span class="px-2 py-0.5 bg-white border border-slate-200 rounded">🔍 Verificable en F12 → Red</span>
+        <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-slate-400 underline">
+          💻 Código fuente público
+        </a>
+      </div>
+    </div>
+
+    <a
+      href={resolvedHref}
+      class="shrink-0 w-full sm:w-auto text-center px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-md transition-colors"
+    >
+      {resolvedLabel}
+    </a>
+  </div>
+</section>

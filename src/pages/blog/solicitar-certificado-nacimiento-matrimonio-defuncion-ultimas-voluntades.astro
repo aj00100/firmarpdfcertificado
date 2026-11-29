@@ -2,7 +2,7 @@
 // blog-drafts/solicitar-certificado-nacimiento-matrimonio-defuncion-ultimas-voluntades.astro
 // (Move to src/pages/blog/ on Day 10)
 import Layout from '../../layouts/Layout.astro';
-import ValidatorStudio from '../../components/ValidatorStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 
 const faqs = [
   {
@@ -133,7 +133,9 @@ const faqs = [
           ¿Has descargado tu documento oficial y necesitas <a href="/validar-firma-digital-pdf/" class="text-blue-600 font-bold underline">comprobar la firma digital del Registro Civil en tu certificado literal en PDF</a> antes de presentarlo ante una notaría o consulado? Puedes auditarlo aquí de forma instantánea (y si la sede electrónica te da error de acceso, te recomendamos <a href="/comprobar-validez-certificado-digital/" class="text-blue-600 font-bold underline">verificar si tu certificado digital sigue vigente</a>):
         </p>
 
-        <ValidatorStudio
+        <SignerCtaCard
+          ctaHref="/validar-firma-digital-pdf/"
+          ctaLabel="Validar Firma PDF en Herramienta Segura →"
           title="Verificador de Certificados del Registro Civil y Últimas Voluntades (PDF)"
           subtitle="Comprueba la firma digital eIDAS y la integridad SHA-256 del documento 100% en tu navegador."
         />

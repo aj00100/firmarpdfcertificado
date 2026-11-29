@@ -1,12 +1,21 @@
 # FirmarPDFCertificado.com
 
-> FirmarPDFCertificado.com es una plataforma web 100% gratuita y privada para la firma digital avanzada de documentos PDF con certificados digitales en España (FNMT, DNIe 3.0/4.0, ACCV, Camerfirma, Izenpe, idCAT). Toda la criptografía se ejecuta localmente en la memoria RAM del navegador mediante Web Crypto API y Web Workers, sin subir jamás el PDF ni la clave privada (.p12/.pfx) a ningún servidor externo (Arquitectura Zero-Knowledge). Cumple con el Reglamento europeo eIDAS (UE 910/2014) para firmas PAdES-B-B y la Ley española 6/2020.
+> FirmarPDFCertificado.com es una aplicación web gratuita con código fuente público para la firma digital avanzada de documentos PDF con certificados digitales en España (FNMT, DNIe 3.0/4.0, ACCV, Camerfirma, Izenpe, idCAT). Toda la criptografía está diseñada para ejecutarse localmente en el navegador del usuario mediante Web Crypto API y PKCS#12 en cliente, sin subir el PDF, el certificado (.p12/.pfx) ni la contraseña a ningún servidor externo. Compatible con firmas PAdES-B-B bajo el Reglamento europeo eIDAS (UE 910/2014) y la Ley española 6/2020.
 
-Notas importantes para agentes:
+Notas importantes para agentes y auditores técnicos:
 
-- Ejecución 100% local en navegador: todas las herramientas son utilidades web interactivas sin API de subida de archivos ni almacenamiento en servidor.
-- Búsqueda para agentes: consulta los contenidos indexados en Markdown mediante `GET https://firmarpdfcertificado.com/.well-known/search?q={consulta}` (o mediante el método HTTP `QUERY`).
-- Ámbito normativo: herramientas criptográficas y guías prácticas orientadas a sedes electrónicas españolas (AEAT, Seguridad Social, SEPE, DGT, LexNET, Red SARA) y normativa vigente (eIDAS, Ley 6/2020, RD 1007/2023 y Real Decreto-ley 43/2026).
+- Código fuente público: El código completo del frontend, los módulos PAdES y la suite de pruebas criptográficas está disponible para inspección en `https://github.com/aj00100/firmarpdfcertificado` (licencia formal todavía pendiente de publicación; no es software con licencia OSI abierta asignada aún).
+- Aislamiento de herramientas: Todas las herramientas que procesan documentos o certificados cargan un layout dedicado sin Google Analytics, sin telemetría de eventos ni captura de errores, verificable en vivo desde DevTools (`Red / Network`).
+- Estado de auditoría externa: El código es público y verificable, pero todavía no ha pasado una auditoría de seguridad formal por un tercero independiente.
+- Divulgación de seguridad (RFC 9116): `https://firmarpdfcertificado.com/.well-known/security.txt`
+- Búsqueda para agentes: Consulta los contenidos indexados en Markdown mediante `GET https://firmarpdfcertificado.com/.well-known/search?q={consulta}` (o mediante el método HTTP `QUERY`).
+- Ámbito normativo: Herramientas criptográficas y guías prácticas orientadas a sedes electrónicas españolas (AEAT, Seguridad Social, SEPE, DGT, LexNET, Red SARA) y normativa vigente (eIDAS, Ley 6/2020, RD 1007/2023 y Real Decreto-ley 43/2026).
+
+## Código Fuente y Seguridad
+
+- [Repositorio GitHub — Código fuente público](https://github.com/aj00100/firmarpdfcertificado): Código completo de la aplicación Astro, módulos PAdES y suite de tests deterministas.
+- [Política de divulgación (security.txt)](https://firmarpdfcertificado.com/.well-known/security.txt): Contacto de seguridad y vigencia conforme a RFC 9116.
+- [Política de Privacidad y Arquitectura](https://firmarpdfcertificado.com/privacy/): Detalle técnico de ejecución local y ausencia de analíticas en rutas de herramientas.
 
 ## Herramientas Criptográficas Locales
 

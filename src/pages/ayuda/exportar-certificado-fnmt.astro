@@ -1,7 +1,7 @@
 ---
 // src/pages/ayuda/exportar-certificado-fnmt.astro
 import Layout from '../../layouts/Layout.astro';
-import SigningStudio from '../../components/SigningStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 ---
 
 <Layout
@@ -31,7 +31,7 @@ import SigningStudio from '../../components/SigningStudio.astro';
         <h2 class="text-xl font-bold text-slate-900">¿Ya tienes tu archivo .p12 o .pfx listo?</h2>
         <p class="text-xs text-slate-500 mt-1">Firma tu documento PDF aquí mismo en 3 segundos sin subir ningún archivo a servidores externos.</p>
       </div>
-      <SigningStudio
+      <SignerCtaCard
         title="Firmador Criptográfico PDF con Certificado .p12"
         subtitle="Arrastra tu PDF y el archivo .p12 que acabas de exportar. 100% privado en tu navegador."
       />

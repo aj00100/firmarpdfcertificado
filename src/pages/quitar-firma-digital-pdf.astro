@@ -1,6 +1,6 @@
 ---
 // src/pages/quitar-firma-digital-pdf.astro
-import Layout from '../layouts/Layout.astro';
+import ToolLayout from '../layouts/ToolLayout.astro';
 import ToolFeedbackBar from '../components/ToolFeedbackBar.astro';
 
 const faqs = [
@@ -18,7 +18,7 @@ const faqs = [
   },
   {
     q: "¿Mis documentos confidenciales se suben a algún servidor en internet?",
-    a: "Bajo ninguna circunstancia. La eliminación de firmas digitales y el desbloqueo del archivo se realizan al 100% dentro de la memoria RAM de tu navegador mediante JavaScript y WebAssembly. Ni el texto del documento, ni tus datos personales abandonan jamás tu ordenador o teléfono móvil, garantizando el cumplimiento estricto del RGPD."
+    a: "La herramienta está diseñada para eliminar los diccionarios de firma localmente en la memoria de tu navegador sin subir el documento a servidores, sin Google Analytics y sin telemetría de errores. Puedes comprobarlo en la pestaña Red (F12); el código es verificable en el repositorio público aunque no cuenta aún con una auditoría de seguridad externa independiente."
   },
   {
     q: "¿Qué ocurre con los sellos visuales (rúbricas) colocados en las páginas del PDF?",
@@ -31,7 +31,7 @@ const faqs = [
 ];
 ---
 
-<Layout
+<ToolLayout
   title="Quitar Firma Digital de un PDF Online Gratis — Desbloquear PDF Firmado"
   description="Elimina firmas digitales PAdES y sellos criptográficos de cualquier archivo PDF gratis en tu navegador. Desbloquea documentos firmados por error para editarlos y volver a firmar."
   canonicalPath="/quitar-firma-digital-pdf/"
@@ -252,13 +252,10 @@ const faqs = [
       </section>
     </div>
   </article>
-</Layout>
+</ToolLayout>
 
 <script>
   import { PDFDocument, PDFName, PDFDict, PDFArray } from 'pdf-lib';
-  import { trackEvent } from '../utils/telemetry';
-
-  trackEvent('tool_view', { studio: 'signature_remover' });
 
   const fileInput = document.getElementById('rm-pdf-input') as HTMLInputElement;
   const dropzone = document.getElementById('rm-pdf-dropzone') as HTMLElement;
@@ -287,7 +284,6 @@ const faqs = [
     subEl.textContent = `${(file.size / 1024).toFixed(1)} KB · Limpiando firmas criptográficas...`;
     resultBox.classList.add('hidden');
     showStatus('⏳ Inspeccionando estructura /AcroForm y eliminando diccionarios /Sig...', false);
-    trackEvent('remove_pdf_loaded', { size_kb: Math.round(file.size / 1024) });
 
     try {
       const buffer = await file.arrayBuffer();
@@ -361,9 +357,7 @@ const faqs = [
           ? `Se han eliminado ${removedCount} firma(s) digital(es) y sus sellos visuales asociados. El documento está desbloqueado.`
           : `Se ha generado una copia limpia y desbloqueada del PDF sin restricciones de firma.`;
       resultBox.classList.remove('hidden');
-      trackEvent('remove_success', { removed_count: removedCount });
     } catch (err: any) {
-      trackEvent('remove_error', { error_code: 'remove_err_parse', error_msg: String(err?.message || '') });
       showStatus(`❌ Error al procesar el archivo PDF: ${err?.message || 'Formato no soportado.'}`, true);
     }
   }

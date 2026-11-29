@@ -2,7 +2,7 @@
 // blog-drafts/certificados-digitales-regionales-idcat-mobil-chave-365-accv-izenpe.astro
 // (Move to src/pages/blog/ on Day 16)
 import Layout from '../../layouts/Layout.astro';
-import SigningStudio from '../../components/SigningStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 
 const faqs = [
   {
@@ -153,7 +153,7 @@ const faqs = [
           Carga tu documento PDF y cualquier certificado digital en formato <code>.p12</code> o <code>.pfx</code> para firmarlo en local <a href="/firmar-pdf-sin-autofirma/" class="text-blue-600 font-bold underline">sin instalar AutoFirma</a> (y comprueba cualquier documento firmado en nuestro <a href="/validar-firma-digital-pdf/" class="text-blue-600 font-bold underline">validador eIDAS</a>):
         </p>
 
-        <SigningStudio
+        <SignerCtaCard
           title="Firmar PDF con Certificado FNMT, ACCV, idCAT, Izenpe o Camerfirma"
           subtitle="Compatible con todas las Autoridades de Certificación reconocidas en la Lista de Confianza Europea (TSL)."
           showStampCustomizer={true}

@@ -2,7 +2,7 @@
 // blog-drafts/se-puede-firmar-pdf-con-clave-pin.astro
 // (Move to src/pages/blog/ on Day 3)
 import Layout from '../../layouts/Layout.astro';
-import SigningStudio from '../../components/SigningStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 
 const faqs = [
   {
@@ -119,7 +119,7 @@ const faqs = [
           Si además de Cl@ve dispones de tu certificado digital exportado (o lo acabas de descargar de la FNMT), selecciona tu documento PDF y fírmalo ahora mismo sin instalar AutoFirma:
         </p>
 
-        <SigningStudio
+        <SignerCtaCard
           title="Firmar Documento PDF con Certificado Digital (Alternativa a Cl@ve)"
           subtitle="Genera una firma criptográfica PAdES válida para cualquier registro electrónico de España."
         />

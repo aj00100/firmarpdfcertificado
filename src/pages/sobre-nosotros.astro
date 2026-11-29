@@ -72,29 +72,32 @@ const profileSchema = {
       </section>
 
       <section class="space-y-4">
-        <h2 class="text-2xl font-bold text-slate-900">2. Nuestra Arquitectura "Cero-Servidor" (100% Client-Side RAM)</h2>
+        <h2 class="text-2xl font-bold text-slate-900">2. Arquitectura Local en Navegador y Código Fuente Público</h2>
         <p>
-          A diferencia de cualquier convertidor o firmador online convencional, nuestra plataforma opera bajo un paradigma estricto de <strong>ejecución 100% local en el navegador</strong>:
+          A diferencia de cualquier convertidor o firmador online convencional, nuestra plataforma está diseñada para operar bajo un modelo de <strong>ejecución local en el navegador</strong>, sin subir tus archivos ni certificados a servidores propios:
         </p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
           <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
-            <h3 class="font-bold text-slate-900 text-sm mb-2">🔐 Web Crypto API + PKI.js</h3>
+            <h3 class="font-bold text-slate-900 text-sm mb-2">💻 Código Fuente Público</h3>
             <p class="text-xs text-slate-600 leading-relaxed">
-              El desencriptado de tu contenedor PKCS#12 (<code>.p12</code> o <code>.pfx</code>) y la generación de la firma RSA/SHA-256 ocurren dentro de un hilo aislado (Web Worker) en la memoria RAM de tu propio dispositivo.
+              El código del cliente web y de los módulos de firma está publicado para inspección técnica en <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">github.com/aj00100/firmarpdfcertificado</a> (licencia formal pendiente de publicación; consulta los términos de uso del repositorio).
             </p>
           </div>
           <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
             <h3 class="font-bold text-slate-900 text-sm mb-2">📜 Estándar ETSI PAdES-B-B</h3>
             <p class="text-xs text-slate-600 leading-relaxed">
-              Inyectamos estructuras criptográficas CMS / PKCS#7 con el atributo obligatorio <code>signingCertificateV2</code> (OID <code>1.2.840.113549.1.9.16.2.47</code>) conforme a la norma europea ETSI EN 319 142-1.
+              Inyectamos estructuras criptográficas CMS / PKCS#7 con el atributo obligatorio <code>signingCertificateV2</code> (OID <code>1.2.840.113549.1.9.16.2.47</code>) conforme a la norma europea ETSI EN 319 142-1, contrastadas en pruebas automatizadas frente a pyHanko.
             </p>
           </div>
           <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
-            <h3 class="font-bold text-slate-900 text-sm mb-2">🛡️ Cumplimiento RGPD Nativo</h3>
+            <h3 class="font-bold text-slate-900 text-sm mb-2">🛡️ Verificación en Directo y Sin Analíticas en Herramientas</h3>
             <p class="text-xs text-slate-600 leading-relaxed">
-              Como ningún byte de tu PDF ni tu contraseña viajan por la red hacia nuestros servidores, garantizamos por diseño técnico el secreto profesional de abogados, gestorías y empresas.
+              Las herramientas de firma, comprobación de certificados, validación y desbloqueo de PDF cargan en un layout aislado sin scripts de Google Analytics, sin telemetría de errores y sin cookies de rastreo. Puedes comprobar en la pestaña <strong>Red / Network (F12)</strong> que no se realizan peticiones salientes con tus datos.
             </p>
           </div>
+        </div>
+        <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950 leading-relaxed">
+          <strong>Nota de transparencia y alcance:</strong> Aunque el código fuente es público y verificable en el navegador, el proyecto <strong>no ha sido sometido todavía a una auditoría de seguridad externa independiente</strong>. Usa esta herramienta únicamente en el dominio oficial <code>firmarpdfcertificado.com</code>, protege siempre tu <code>.p12</code> con una contraseña robusta y revoca el certificado si sospechas un uso indebido. Para reportar vulnerabilidades, consulta nuestro <a href="/.well-known/security.txt" class="font-semibold underline text-amber-900">security.txt</a>.
         </div>
       </section>
 
@@ -108,10 +111,10 @@ const profileSchema = {
       <section class="space-y-4">
         <h2 class="text-2xl font-bold text-slate-900">4. Compromiso de Gratuidad y Transparencia</h2>
         <p>
-          El uso de todas nuestras herramientas (Firmador PAdES, Cofirmador de múltiples firmas, Personalizador de sello administrativo, Verificador de firmas PDF, Comprobador de caducidad X.509 y Verificador QR VeriFactu) es <strong>100% gratuito y sin límites de uso</strong>. El proyecto se mantiene gracias a espacios publicitarios no intrusivos (Google AdSense) y recomendaciones de software de facturación homologado para autónomos y pymes debidamente identificadas conforme al Art. 20 de la LSSI.
+          El uso de todas nuestras herramientas (Firmador PAdES, Cofirmador de múltiples firmas, Personalizador de sello administrativo, Verificador de firmas PDF, Comprobador de caducidad X.509 y Verificador QR VeriFactu) es <strong>gratuito y sin límites de uso</strong>. El proyecto se sostiene editorialmente mediante guías informativas y recomendaciones de software de facturación homologado para autónomos y pymes debidamente identificadas conforme al Art. 20 de la LSSI.
         </p>
         <p>
-          ¿Tienes alguna sugerencia técnica, has detectado un caso de uso especial con algún colegio profesional o deseas contactar con nosotros? Visita nuestra <a href="/contacto/" class="text-blue-600 font-bold underline">página de Contacto y Soporte</a> o escríbenos directamente a <a href="mailto:contacto@firmarpdfcertificado.com" class="text-blue-600 font-bold underline">contacto@firmarpdfcertificado.com</a>.
+          ¿Tienes alguna sugerencia técnica, deseas revisar el código fuente o reportar una vulnerabilidad? Visita el repositorio <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="text-blue-600 font-bold underline">Código fuente público en GitHub</a>, consulta <a href="/.well-known/security.txt" class="text-blue-600 font-bold underline">security.txt</a>, entra en nuestra <a href="/contacto/" class="text-blue-600 font-bold underline">página de Contacto y Soporte</a> o escríbenos a <a href="mailto:contacto@firmarpdfcertificado.com" class="text-blue-600 font-bold underline">contacto@firmarpdfcertificado.com</a>.
         </p>
       </section>
 

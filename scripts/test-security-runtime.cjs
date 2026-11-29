@@ -1,0 +1,289 @@
+#!/usr/bin/env node
+/**
+ * Compiled-HTML, Bundle-Graph, _headers, & Cross-Page Consent Security Regression Suite
+ *
+ * Verifies Stage 1 invariants directly against the built dist/ output:
+ * 1. Protected tool routes (all 14 routes) contain zero GA, zero cookie banner, zero telemetry bundles/calls, and zero third-party scripts.
+ * 2. Every linked _astro/*.js module & Worker spawned from protected pages contains zero trackEvent / error_msg / raw error telemetry.
+ * 3. Editorial & help routes (/blog/*, /ayuda/*) retain Consent Mode v2 GA4 and contain zero file/password uploaders.
+ * 4. Existing SEO metadata, canonical URLs, JSON-LD @graph, and _headers CSP + Report-Only rules remain intact.
+ * 5. JSDOM simulation verifies fresh profile AND pre-consented localStorage.cookie_consent='granted' profile trigger zero GA loads on /.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { JSDOM } = require('jsdom');
+const esbuild = require('esbuild');
+
+const distDir = path.join(__dirname, '../dist');
+const protectedRoutes = [
+  '/',
+  '/firmar-pdf-sin-autofirma/',
+  '/firmar-pdf-certificado-online-gratis/',
+  '/firmar-pdf-certificado-mac-iphone/',
+  '/firmar-pdf-certificado-android/',
+  '/firmar-pdf-certificado-sin-adobe/',
+  '/firmar-pdf-con-dnie/',
+  '/firmar-factura-contrato-pdf-certificado/',
+  '/cofirmar-pdf-dos-firmas/',
+  '/poner-sello-firma-digital-pdf/',
+  '/comprobar-validez-certificado-digital/',
+  '/validar-firma-digital-pdf/',
+  '/quitar-firma-digital-pdf/',
+  '/verificador-qr-verifactu/',
+];
+
+const editorialSampleRoutes = [
+  '/blog/',
+  '/blog/normativa-verifactu-multas-facturas-pdf/',
+  '/blog/solucion-autofirma-junta-de-andalucia-gva-madrid/',
+  '/blog/se-puede-firmar-pdf-con-midni-dnie-app-fnmt/',
+  '/ayuda/error-saf-45/',
+  '/ayuda/exportar-certificado-fnmt/',
+  '/sobre-nosotros/',
+];
+
+let passed = 0;
+function assert(cond, msg) {
+  if (!cond) {
+    console.error(`❌ SECURITY ASSERTION FAILED: ${msg}`);
+    process.exit(1);
+  }
+  passed++;
+}
+
+function routeToHtmlPath(route) {
+  const clean = route.replace(/^\/+|\/+$/g, '');
+  return clean ? path.join(distDir, clean, 'index.html') : path.join(distDir, 'index.html');
+}
+
+function collectJsAssets(html) {
+  const srcs = [];
+  const srcRe = /<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi;
+  let m;
+  while ((m = srcRe.exec(html)) !== null) {
+    srcs.push(m[1]);
+  }
+  return srcs;
+}
+
+function resolveImports(entryRelPath, visited = new Set()) {
+  const normalized = entryRelPath.replace(/^\//, '');
+  if (visited.has(normalized)) return [];
+  visited.add(normalized);
+
+  const absPath = path.join(distDir, normalized);
+  assert(fs.existsSync(absPath), `Referenced script exists in dist/: ${normalized}`);
+  const code = fs.readFileSync(absPath, 'utf8');
+  const results = [{ file: normalized, code }];
+
+  const baseDir = path.dirname(normalized);
+  const impRe = /(?:from\s*|import\s*\(\s*|new Worker\([^)]*new URL\()["']([^"']+\.js)["']/g;
+  let m;
+  while ((m = impRe.exec(code)) !== null) {
+    const dep = m[1].startsWith('/')
+      ? m[1].slice(1)
+      : path.posix.normalize(path.posix.join(baseDir, m[1]));
+    if (fs.existsSync(path.join(distDir, dep))) {
+      results.push(...resolveImports(dep, visited));
+    }
+  }
+
+  // Also detect Vite compiled worker asset references inside bundle string literals
+  const workerRe = /\/_astro\/signer\.worker-[A-Za-z0-9_-]+\.js/g;
+  while ((m = workerRe.exec(code)) !== null) {
+    const workerRel = m[0].slice(1);
+    if (fs.existsSync(path.join(distDir, workerRel))) {
+      results.push(...resolveImports(workerRel, visited));
+    }
+  }
+
+  return results;
+}
+
+console.log('=== 1. Auditing Protected Tool Routes (Compiled HTML + Linked JS + Workers) ===');
+for (const route of protectedRoutes) {
+  const htmlPath = routeToHtmlPath(route);
+  assert(fs.existsSync(htmlPath), `Built HTML exists for ${route}`);
+  const html = fs.readFileSync(htmlPath, 'utf8');
+
+  // SEO metadata & canonical integrity
+  const expectedCanonical = `https://firmarpdfcertificado.com${route}`;
+  assert(html.includes('<html lang="es-ES"'), `${route}: lang="es-ES" intact`);
+  assert(html.includes(`<link rel="canonical" href="${expectedCanonical}"`), `${route}: canonical matches ${expectedCanonical}`);
+  assert(/<title>[^<]+<\/title>/.test(html), `${route}: <title> present`);
+  assert(/<meta name="description" content="[^"]+"/.test(html), `${route}: meta description present`);
+  assert(html.includes('"SoftwareSourceCode"'), `${route}: SoftwareSourceCode schema present`);
+
+  // Forbidden analytics/telemetry strings in HTML
+  const forbiddenHtmlPatterns = [
+    /googletagmanager\.com/i,
+    /google-analytics\.com/i,
+    /G-C7E9VCD0XB/,
+    /__loadFirmarGA/,
+    /__firmarGaLoaded/,
+    /cookie-consent-banner/,
+    /open-cookie-settings-btn/,
+    /blog_tool_click/,
+    /affiliate_click/,
+    /trackEvent/,
+    /código abierto/i,
+    /licencia mit/i,
+  ];
+  for (const pat of forbiddenHtmlPatterns) {
+    assert(!pat.test(html), `${route}: compiled HTML must NOT match ${pat}`);
+  }
+
+  // Verify zero external executable <script src="http...">
+  const scriptSrcs = collectJsAssets(html);
+  for (const src of scriptSrcs) {
+    assert(src.startsWith('/_astro/'), `${route}: script src "${src}" must be local /_astro/ bundle only`);
+    assert(!/telemetry/i.test(src), `${route}: must NOT reference telemetry bundle (${src})`);
+  }
+
+  // Verify every reachable JS module + Worker bundle contains zero telemetry
+  for (const src of scriptSrcs) {
+    const graph = resolveImports(src);
+    for (const mod of graph) {
+      const forbiddenBundlePatterns = [
+        /googletagmanager/,
+        /google-analytics/,
+        /G-C7E9VCD0XB/,
+        /__loadFirmarGA/,
+        /__firmarGaLoaded/,
+        /trackEvent/,
+        /blog_tool_click/,
+        /affiliate_click/,
+        /pdf_loaded/,
+        /p12_loaded/,
+        /sign_attempt/,
+        /sign_success/,
+        /sign_error/,
+        /cert_check_error/,
+        /validator_error/,
+        /remove_error/,
+        /error_msg/,
+      ];
+      for (const pat of forbiddenBundlePatterns) {
+        assert(!pat.test(mod.code), `${route} -> ${mod.file}: bundle must NOT contain ${pat}`);
+      }
+    }
+  }
+  console.log(`  ✅ ${route} (${scriptSrcs.length} script(s) verified clean + canonical intact)`);
+}
+
+console.log('\n=== 2. Auditing All Editorial & Help Routes (Zero File Uploaders + Consent GA Intact) ===');
+function walkHtml(dir) {
+  let out = [];
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, ent.name);
+    if (ent.isDirectory()) out.push(...walkHtml(p));
+    else if (ent.name === 'index.html') out.push(p);
+  }
+  return out;
+}
+
+const blogHelpHtmls = [
+  ...walkHtml(path.join(distDir, 'blog')),
+  ...walkHtml(path.join(distDir, 'ayuda')),
+];
+assert(blogHelpHtmls.length >= 35, `Found all ${blogHelpHtmls.length} blog/ayuda HTML files`);
+for (const file of blogHelpHtmls) {
+  const html = fs.readFileSync(file, 'utf8');
+  const rel = path.relative(distDir, file);
+  assert(!/<input[^>]*type=["']file["']/i.test(html), `${rel}: editorial/help must NOT contain <input type="file">`);
+  assert(!/cert-password/i.test(html), `${rel}: editorial/help must NOT contain certificate password input`);
+  assert(!/signer\.worker/i.test(html), `${rel}: editorial/help must NOT reference signer.worker`);
+  assert(html.includes('__loadFirmarGA'), `${rel}: editorial/help must retain Consent Mode GA4 stub`);
+}
+for (const route of editorialSampleRoutes) {
+  const html = fs.readFileSync(routeToHtmlPath(route), 'utf8');
+  assert(html.includes('cookie-consent-banner'), `${route}: retains cookie consent banner`);
+}
+console.log(`  ✅ All ${blogHelpHtmls.length} blog/ayuda pages verified free of file/password uploaders & retain GA consent.`);
+
+console.log('\n=== 3. Checking dist/_headers & telemetry.ts Allowlist ===');
+const headersTxt = fs.readFileSync(path.join(distDir, '_headers'), 'utf8');
+assert(headersTxt.includes('Content-Security-Policy:'), 'dist/_headers retains existing enforced CSP');
+for (const prefix of ['/', '/firmar-*', '/cofirmar-*', '/poner-sello-*', '/validar-firma-*', '/comprobar-validez-*', '/quitar-firma-*', '/verificador-qr-*']) {
+  const idx = headersTxt.indexOf(`\n${prefix}\n  Content-Security-Policy-Report-Only:`);
+  assert(idx !== -1, `dist/_headers includes Content-Security-Policy-Report-Only for ${prefix}`);
+}
+assert(fs.existsSync(path.join(distDir, '.well-known/security.txt')), 'dist/.well-known/security.txt exists');
+
+// Verify telemetry.ts allowlist drops error_msg / error / arbitrary keys cleanly
+const telemSrc = fs.readFileSync(path.join(__dirname, '../src/utils/telemetry.ts'), 'utf8');
+const telemCjs = esbuild.transformSync(telemSrc, { loader: 'ts', format: 'cjs' }).code;
+const telemMod = { exports: {} };
+new Function('exports', 'module', telemCjs)(telemMod.exports, telemMod);
+const sentEvents = [];
+global.window = {
+  __firmarGaLoaded: true,
+  gtag: (cmd, name, params) => sentEvents.push({ cmd, name, params }),
+};
+telemMod.exports.trackEvent('sign_error', { error_code: 'x', error_msg: 'SECRET_PASSWORD' });
+telemMod.exports.trackEvent('blog_tool_click', {
+  blog_slug: 'test',
+  tool_name: 'firmador_pdf',
+  error_msg: 'LEAK',
+  error: 'LEAK2',
+  filename: 'secret.pdf',
+});
+assert(sentEvents.length === 1, 'Allowlist rejected unknown event sign_error');
+assert(!('error_msg' in sentEvents[0].params) && !('error' in sentEvents[0].params) && !('filename' in sentEvents[0].params), 'Allowlist stripped error_msg, error, filename');
+delete global.window;
+console.log('  ✅ _headers Report-Only policies + telemetry allowlist passed.');
+
+console.log('\n=== 4. JSDOM Cross-Page Consent & Fresh Profile Network Simulation ===');
+function runInlineHeadScripts(route, preGrantConsent) {
+  const html = fs.readFileSync(routeToHtmlPath(route), 'utf8');
+  const injectedScripts = [];
+  const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', {
+    url: `https://firmarpdfcertificado.com${route}`,
+    runScripts: 'outside-only',
+  });
+  const { window } = dom;
+  if (preGrantConsent) {
+    window.localStorage.setItem('cookie_consent', 'granted');
+  }
+  const origAppend = window.document.head.appendChild.bind(window.document.head);
+  window.document.head.appendChild = (node) => {
+    if (node.tagName === 'SCRIPT' && node.src) injectedScripts.push(node.src);
+    return origAppend(node);
+  };
+
+  // Extract inline non-LD+JSON head scripts from built HTML
+  const headMatch = html.match(/<head>([\s\S]*?)<\/head>/i);
+  const vmCtx = dom.getInternalVMContext();
+  const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = scriptRe.exec(headMatch[1])) !== null) {
+    if (/application\/ld\+json/i.test(m[1]) || /src=/i.test(m[1])) continue;
+    vm.runInContext(m[2], vmCtx);
+  }
+  return { window, injectedScripts };
+}
+
+// Fresh profile on /
+const freshHome = runInlineHeadScripts('/', false);
+assert(freshHome.injectedScripts.length === 0, 'Fresh profile on / injects 0 external scripts');
+assert(typeof freshHome.window.__loadFirmarGA === 'undefined', 'Fresh profile on / has no __loadFirmarGA');
+
+// Pre-consented profile (consent granted on /blog/) then navigating to /
+const consentedBlog = runInlineHeadScripts('/blog/', true);
+assert(consentedBlog.injectedScripts.some((s) => s.includes('googletagmanager.com/gtag/js')), 'Consented /blog/ loads gtag.js');
+
+const consentedHome = runInlineHeadScripts('/', true);
+assert(consentedHome.injectedScripts.length === 0, 'Pre-consented profile navigating to / STILL injects 0 GA scripts');
+assert(typeof consentedHome.window.gtag === 'undefined', 'Pre-consented profile navigating to / has undefined window.gtag');
+assert(typeof consentedHome.window.__loadFirmarGA === 'undefined', 'Pre-consented profile navigating to / has undefined __loadFirmarGA');
+
+for (const protectedRoute of ['/firmar-pdf-certificado-mac-iphone/', '/firmar-pdf-certificado-android/', '/comprobar-validez-certificado-digital/', '/validar-firma-digital-pdf/', '/quitar-firma-digital-pdf/']) {
+  const sim = runInlineHeadScripts(protectedRoute, true);
+  assert(sim.injectedScripts.length === 0, `Pre-consented profile on ${protectedRoute} injects 0 external scripts`);
+  assert(typeof sim.window.gtag === 'undefined', `Pre-consented profile on ${protectedRoute} has undefined window.gtag`);
+}
+console.log('  ✅ JSDOM fresh & pre-consented localStorage profiles verified across all target routes.');
+
+console.log(`\n✅ ALL SECURITY REGRESSION CHECKS PASSED: ${passed}/${passed} assertions (100%)`);
