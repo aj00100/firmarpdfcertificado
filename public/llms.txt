@@ -1,6 +1,6 @@
 # FirmarPDFCertificado.com
 
-> FirmarPDFCertificado.com es una aplicación web gratuita con código fuente público para la firma digital avanzada de documentos PDF con certificados digitales en España (FNMT, DNIe 3.0/4.0, ACCV, Camerfirma, Izenpe, idCAT). Tu documento PDF, tu certificado digital (.p12/.pfx) y tu contraseña se procesan localmente en tu navegador mediante Web Crypto API y librerías cliente, y la aplicación no los sube a ningún servidor. Al cargar la web, el navegador realiza peticiones HTTP estándar para descargar la página y sus recursos estáticos (donde la infraestructura de alojamiento puede registrar metadatos estándar como la dirección IP). Compatible con firmas PAdES-B-B bajo el Reglamento europeo eIDAS (UE 910/2014) y la Ley española 6/2020.
+> FirmarPDFCertificado.com es una aplicación web gratuita con código fuente público para la firma digital avanzada de documentos PDF con certificados digitales en España (FNMT, DNIe 3.0/4.0, ACCV, Camerfirma, Izenpe, idCAT). Sin backend propio de procesamiento: la aplicación se sirve como sitio estático desde Cloudflare Pages, y los documentos, certificados y contraseñas se procesan localmente en el navegador mediante Web Crypto API y librerías cliente (al cargar la web, el navegador realiza peticiones HTTP estándar para descargar los recursos estáticos ante Cloudflare Pages, donde pueden tratarse metadatos de red como la dirección IP). Compatible con firmas PAdES-B-B bajo el Reglamento europeo eIDAS (UE 910/2014) y la Ley española 6/2020.
 
 Notas importantes para agentes y auditores técnicos:
 
@@ -79,6 +79,6 @@ Notas importantes para agentes y auditores técnicos:
 ## Optional
 
 - [Índice del Blog y Guías Oficiales](https://firmarpdfcertificado.com/blog/): Listado completo de artículos sobre certificado digital FNMT, DNIe, firma de facturas VeriFactu y sedes electrónicas.
-- [Sobre Nosotros](https://firmarpdfcertificado.com/sobre-nosotros/): Equipo técnico, misión y detalles de la arquitectura de privacidad local cero-servidor.
+- [Sobre Nosotros](https://firmarpdfcertificado.com/sobre-nosotros/): Equipo técnico, misión y arquitectura sin backend propio de procesamiento (sitio estático en Cloudflare Pages con ejecución local en el navegador).
 - [Contacto y Soporte Técnico](https://firmarpdfcertificado.com/contacto/): Canal de contacto para resolver incidencias técnicas con certificados digitales o firmas PAdES.
 - [Mapa del Sitio XML](https://firmarpdfcertificado.com/sitemap-index.xml): Índice XML de todas las URLs canónicas destinadas a buscadores web.

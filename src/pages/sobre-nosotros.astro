@@ -40,7 +40,7 @@ const profileSchema = {
 
 <Layout
   title="Sobre Nosotros — Arquitectura Criptográfica Local y Misión"
-  description="Conoce el equipo técnico y la arquitectura de privacidad cero-servidor detrás de FirmarPDFCertificado.com, el firmador PAdES-B-B en el navegador para España."
+  description="Conoce el equipo técnico y la arquitectura sin backend propio de procesamiento (sitio estático en Cloudflare Pages con ejecución local en el navegador) de FirmarPDFCertificado.com."
   canonicalPath="/sobre-nosotros/"
 >
   <script type="application/ld+json" set:html={JSON.stringify(profileSchema)} />
@@ -74,7 +74,7 @@ const profileSchema = {
       <section class="space-y-4">
         <h2 class="text-2xl font-bold text-slate-900">2. Arquitectura Local en Navegador y Código Fuente Público</h2>
         <p>
-          A diferencia de cualquier convertidor o firmador online convencional, nuestra plataforma está diseñada para operar bajo un modelo de <strong>ejecución local en el navegador</strong>, sin subir tus archivos ni certificados a servidores propios:
+          <strong>Sin backend propio de procesamiento.</strong> La aplicación se sirve como sitio estático desde Cloudflare Pages. Los documentos, certificados y contraseñas se procesan localmente en el navegador:
         </p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
           <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">

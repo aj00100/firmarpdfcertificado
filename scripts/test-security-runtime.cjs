@@ -290,4 +290,67 @@ for (const protectedRoute of ['/firmar-pdf-certificado-mac-iphone/', '/firmar-pd
 }
 console.log('  ✅ JSDOM fresh & pre-consented localStorage profiles verified across all target routes.');
 
+console.log('\n=== 5. Checking Release SHA Resolution, Validator DOM-XSS Hardening & Architecture Claims ===');
+const repoRoot = path.resolve(__dirname, '..');
+const seoMetaSrc = fs.readFileSync(path.join(repoRoot, 'src/utils/seo-meta.ts'), 'utf8');
+assert(
+  seoMetaSrc.includes('CF_PAGES_COMMIT_SHA') &&
+  seoMetaSrc.includes('GITHUB_SHA') &&
+  seoMetaSrc.indexOf('CF_PAGES_COMMIT_SHA') < seoMetaSrc.indexOf('GITHUB_SHA'),
+  'seo-meta.ts must prioritize CF_PAGES_COMMIT_SHA over GITHUB_SHA'
+);
+{
+  const esbuild = require(path.join(repoRoot, 'node_modules/esbuild'));
+  const seoMetaCjs = esbuild.transformSync(seoMetaSrc, { loader: 'ts', format: 'cjs' }).code;
+  const runGetGitShortSha = (envOverrides) => {
+    const mod = { exports: {} };
+    const saved = { CF_PAGES_COMMIT_SHA: process.env.CF_PAGES_COMMIT_SHA, GITHUB_SHA: process.env.GITHUB_SHA };
+    try {
+      delete process.env.CF_PAGES_COMMIT_SHA;
+      delete process.env.GITHUB_SHA;
+      Object.assign(process.env, envOverrides);
+      new Function('module', 'exports', 'require', 'process', seoMetaCjs)(mod, mod.exports, require, process);
+      return mod.exports.getGitShortSha();
+    } finally {
+      if (saved.CF_PAGES_COMMIT_SHA === undefined) delete process.env.CF_PAGES_COMMIT_SHA;
+      else process.env.CF_PAGES_COMMIT_SHA = saved.CF_PAGES_COMMIT_SHA;
+      if (saved.GITHUB_SHA === undefined) delete process.env.GITHUB_SHA;
+      else process.env.GITHUB_SHA = saved.GITHUB_SHA;
+    }
+  };
+  assert(
+    runGetGitShortSha({ CF_PAGES_COMMIT_SHA: '1234567abcdef999', GITHUB_SHA: 'deadbeef1234567' }) === '1234567',
+    'getGitShortSha() must return 7-char CF_PAGES_COMMIT_SHA ahead of GITHUB_SHA'
+  );
+  assert(
+    runGetGitShortSha({ GITHUB_SHA: 'cafe9876543210' }) === 'cafe987',
+    'getGitShortSha() must fall back to GITHUB_SHA when CF_PAGES_COMMIT_SHA is unset'
+  );
+}
+
+const validatorSrc = fs.readFileSync(path.join(repoRoot, 'src/components/ValidatorStudio.astro'), 'utf8');
+assert(
+  !/\.(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(/.test(validatorSrc),
+  'ValidatorStudio.astro must NOT use innerHTML, outerHTML, or insertAdjacentHTML anywhere'
+);
+assert(
+  validatorSrc.includes('textContent') && validatorSrc.includes('document.createElement'),
+  'ValidatorStudio.astro must render certificate/signature cards via createElement + textContent'
+);
+
+for (const relDoc of [
+  'src/pages/privacy.astro',
+  'src/pages/sobre-nosotros.astro',
+  'src/pages/firmar-pdf-certificado-online-gratis.astro',
+  'src/pages/firmar-pdf-certificado-mac-iphone.astro',
+  'src/components/SiteShell.astro',
+  'public/llms.txt',
+]) {
+  const txt = fs.readFileSync(path.join(repoRoot, relDoc), 'utf8');
+  assert(
+    !/cero[- ]servidor|servidor cero|zero[- ]server|arquitectura sin servidor|Cero servidores/i.test(txt),
+    `${relDoc}: must NOT contain overbroad zero-server / sin-servidor phrasing`
+  );
+}
+
 console.log(`\n✅ ALL SECURITY REGRESSION CHECKS PASSED: ${passed}/${passed} assertions (100%)`);

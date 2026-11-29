@@ -168,6 +168,201 @@ async function main() {
   await testDomForFile('/tmp/negative_test_pdfs/dss_out_of_byterange.pdf', 'ALERT_TAMPERED', 'EU DSS Out-of-ByteRange Modification');
   await testDomForFile('/tmp/negative_test_pdfs/afirma_shadow_attack.pdf', 'ALERT_TRAILING_DATA', 'Spanish Gov Shadow Attack Revision');
 
+  // 4. Adversarial DOM-XSS Regression Test (untrusted HTML/JS payloads inside X.509 RDN fields & filename)
+  await (async function runAdversarialXssTest() {
+    const assertXss = require('assert');
+    const fsXss = require('fs');
+    const pathXss = require('path');
+    const cryptoXss = require('crypto');
+    const { JSDOM: JSDOMXss } = require('jsdom');
+    const esbuildXss = require('../node_modules/esbuild');
+    const forgeXss = require('../node_modules/node-forge');
+    const { PDFDocument, PDFName, PDFNumber, PDFString, PDFHexString } = require('../node_modules/pdf-lib');
+
+    console.log('\n---------------------------------------------------------------');
+    console.log('[DOM XSS TEST] Adversarial HTML/JS Payload in X.509 Cert + Filename');
+    console.log('---------------------------------------------------------------');
+
+    const { privateKey: pemPriv } = cryptoXss.generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+    });
+    const privKey = forgeXss.pki.privateKeyFromPem(pemPriv);
+    const pubKey = forgeXss.pki.setRsaPublicKey(privKey.n, privKey.e);
+
+    const xssCn = 'Ana <img src=x onerror="window.__validatorXss=1"> Gomez';
+    const xssO = 'Org <svg onload="window.__validatorXss=2"> S.A.';
+    const xssOu = 'Dept <script>window.__validatorXss=3</script>';
+    const xssSerial = 'NIF-<iframe srcdoc="x" onload="window.__validatorXss=4">12345678Z';
+    const cert = forgeXss.pki.createCertificate();
+    cert.publicKey = pubKey;
+    cert.serialNumber = '01deadbeef';
+    const now = new Date();
+    cert.validity.notBefore = new Date(now.getTime() - 3600 * 1000);
+    cert.validity.notAfter = new Date(now.getTime() + 365 * 24 * 3600 * 1000);
+    const attrs = [
+      { name: 'commonName', value: xssCn, valueTagClass: forgeXss.asn1.Type.UTF8 },
+      { name: 'organizationName', value: xssO, valueTagClass: forgeXss.asn1.Type.UTF8 },
+      { shortName: 'OU', value: xssOu, valueTagClass: forgeXss.asn1.Type.UTF8 },
+      { type: '2.5.4.5', value: xssSerial, valueTagClass: forgeXss.asn1.Type.UTF8 },
+      { name: 'countryName', value: 'ES' },
+    ];
+    cert.setSubject(attrs);
+    cert.setIssuer(attrs);
+    cert.sign(privKey, forgeXss.md.sha256.create());
+
+    const SENTINEL = 1000000000;
+    const SIG_CAP = 16384;
+    const pdfDoc = await PDFDocument.create();
+    const page = pdfDoc.addPage([595, 842]);
+    const sigDict = pdfDoc.context.obj({
+      Type: 'Sig',
+      Filter: 'Adobe.PPKLite',
+      SubFilter: 'ETSI.CAdES.detached',
+      ByteRange: [PDFNumber.of(0), PDFNumber.of(SENTINEL), PDFNumber.of(SENTINEL), PDFNumber.of(SENTINEL)],
+      Contents: PDFHexString.of('0'.repeat(SIG_CAP)),
+      Reason: PDFString.of('<img src=x onerror="window.__validatorXss=5">'),
+      Location: PDFString.of('<svg onload="window.__validatorXss=6">'),
+      M: PDFString.of("D:20261129120000+00'00'"),
+      Name: PDFString.of(xssCn),
+    });
+    const sigRef = pdfDoc.context.register(sigDict);
+    const widgetRef = pdfDoc.context.register(pdfDoc.context.obj({
+      Type: 'Annot', Subtype: 'Widget', FT: 'Sig', Rect: [50, 50, 250, 120],
+      V: sigRef, T: PDFString.of('Signature_XSS_Test'), F: 132, P: page.ref,
+    }));
+    page.node.addAnnot(widgetRef);
+    pdfDoc.catalog.set(PDFName.of('AcroForm'), pdfDoc.context.register(pdfDoc.context.obj({
+      Fields: pdfDoc.context.obj([widgetRef]), SigFlags: 3,
+    })));
+    const prepBytes = await pdfDoc.save({ useObjectStreams: false });
+    const pdfStr = new TextDecoder('latin1').decode(prepBytes);
+    const brPat = '/ByteRange [ 0 1000000000 1000000000 1000000000 ]';
+    const altBrPat = '/ByteRange [0 1000000000 1000000000 1000000000]';
+    let brIdx = pdfStr.lastIndexOf(brPat);
+    let actPat = brPat;
+    if (brIdx === -1) { brIdx = pdfStr.lastIndexOf(altBrPat); actPat = altBrPat; }
+    const cStart = pdfStr.indexOf(`<${'0'.repeat(SIG_CAP)}>`, brIdx);
+    const cEnd = cStart + SIG_CAP + 2;
+    const len2 = prepBytes.length - cEnd;
+    prepBytes.set(new TextEncoder().encode(`/ByteRange [0 ${cStart} ${cEnd} ${len2}]`.padEnd(actPat.length, ' ')), brIdx);
+
+    const p7 = forgeXss.pkcs7.createSignedData();
+    p7.content = forgeXss.util.createBuffer();
+    p7.content.putBytes(forgeXss.util.createBuffer(prepBytes.subarray(0, cStart)).getBytes());
+    p7.content.putBytes(forgeXss.util.createBuffer(prepBytes.subarray(cEnd)).getBytes());
+    p7.addCertificate(cert);
+    const cMd = forgeXss.md.sha256.create();
+    cMd.update(forgeXss.asn1.toDer(forgeXss.pki.certificateToAsn1(cert)).getBytes(), 'raw');
+    const scv2 = forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.SEQUENCE, true, [
+      forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.OID, false, forgeXss.asn1.oidToDer('1.2.840.113549.1.9.16.2.47').getBytes()),
+      forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.SET, true, [
+        forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.SEQUENCE, true, [
+          forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.SEQUENCE, true, [
+            forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.SEQUENCE, true, [
+              forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.OCTETSTRING, false, cMd.digest().getBytes()),
+            ]),
+          ]),
+        ]),
+      ]),
+    ]);
+    p7.addSigner({
+      key: privKey,
+      certificate: cert,
+      digestAlgorithm: forgeXss.pki.oids.sha256,
+      authenticatedAttributes: [{ type: forgeXss.pki.oids.contentType, value: forgeXss.pki.oids.data }, { type: forgeXss.pki.oids.messageDigest }],
+    });
+    p7.sign({ detached: true });
+    const signer = p7.signers[0];
+    signer.authenticatedAttributesAsn1.value.push(scv2);
+    signer.authenticatedAttributesAsn1.value.sort((a, b) => {
+      const da = forgeXss.asn1.toDer(a).getBytes();
+      const db = forgeXss.asn1.toDer(b).getBytes();
+      return da < db ? -1 : da > db ? 1 : 0;
+    });
+    const attrsDer = forgeXss.asn1.toDer(forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.SET, true, signer.authenticatedAttributesAsn1.value)).getBytes();
+    const sMd = forgeXss.md.sha256.create();
+    sMd.update(attrsDer, 'raw');
+    signer.signature = privKey.sign(sMd);
+    p7.signerInfos = [
+      forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.SEQUENCE, true, [
+        forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.INTEGER, false, forgeXss.asn1.integerToDer(signer.version).getBytes()),
+        forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.SEQUENCE, true, [
+          forgeXss.pki.distinguishedNameToAsn1({ attributes: signer.issuer }),
+          forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.INTEGER, false, forgeXss.util.hexToBytes(signer.serialNumber)),
+        ]),
+        forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.SEQUENCE, true, [
+          forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.OID, false, forgeXss.asn1.oidToDer(signer.digestAlgorithm).getBytes()),
+          forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.NULL, false, ''),
+        ]),
+        signer.authenticatedAttributesAsn1,
+        forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.SEQUENCE, true, [
+          forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.OID, false, forgeXss.asn1.oidToDer(signer.signatureAlgorithm).getBytes()),
+          forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.NULL, false, ''),
+        ]),
+        forgeXss.asn1.create(forgeXss.asn1.Class.UNIVERSAL, forgeXss.asn1.Type.OCTETSTRING, false, signer.signature),
+      ]),
+    ];
+    const cmsHex = forgeXss.asn1.toDer(p7.toAsn1()).toHex().toUpperCase();
+    prepBytes.set(new TextEncoder().encode(cmsHex.padEnd(SIG_CAP, '0')), cStart + 1);
+
+    fsXss.mkdirSync('/tmp/pades_e2e_test', { recursive: true });
+    const xssPdfPath = '/tmp/pades_e2e_test/xss_cert_payload.pdf';
+    fsXss.writeFileSync(xssPdfPath, prepBytes);
+
+    const astroSrc = fsXss.readFileSync(pathXss.join(__dirname, '../src/components/ValidatorStudio.astro'), 'utf8');
+    const withoutFm = astroSrc.replace(/^---[\s\S]*?---\s*/, '');
+    const scriptMatch = withoutFm.match(/<script>([\s\S]*?)<\/script>/);
+    assertXss.ok(scriptMatch, 'ValidatorStudio.astro must contain <script>');
+    const htmlOnly = withoutFm.replace(/<script>[\s\S]*?<\/script>/, '');
+    const jsCode = esbuildXss.transformSync(scriptMatch[1], { loader: 'ts', format: 'iife' }).code;
+
+    const xssDom = new JSDOMXss(`<!DOCTYPE html><html><body>${htmlOnly}</body></html>`, {
+      runScripts: 'dangerously',
+      url: 'https://firmarpdfcertificado.com/validar-firma-digital-pdf/',
+    });
+    Object.defineProperty(xssDom.window, 'crypto', { value: cryptoXss.webcrypto, configurable: true });
+    xssDom.window.TextEncoder = TextEncoder;
+    xssDom.window.TextDecoder = TextDecoder;
+    xssDom.window.alert = () => {};
+    xssDom.window.eval(jsCode);
+
+    const fileInput = xssDom.window.document.getElementById('pdf-audit-input');
+    const mockFile = {
+      name: 'contrato_<img src=x onerror="window.__validatorXss=9">.pdf',
+      size: prepBytes.length,
+      type: 'application/pdf',
+      arrayBuffer: async () => prepBytes.buffer.slice(prepBytes.byteOffset, prepBytes.byteOffset + prepBytes.byteLength),
+    };
+    Object.defineProperty(fileInput, 'files', { value: [mockFile], configurable: true });
+    fileInput.dispatchEvent(new xssDom.window.Event('change'));
+
+    const deadline = Date.now() + 5000;
+    const resultsPanel = xssDom.window.document.getElementById('audit-results-panel');
+    const sigList = xssDom.window.document.getElementById('signatures-list');
+    while (Date.now() < deadline) {
+      if (!resultsPanel.classList.contains('hidden') && sigList.children.length > 0 && sigList.textContent.includes('Integridad')) {
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    assertXss.strictEqual(xssDom.window.__validatorXss, undefined, 'XSS payload must NEVER execute in JSDOM window');
+    assertXss.strictEqual(sigList.querySelectorAll('img, svg, script, iframe, object, embed').length, 0, 'signatures-list must contain zero injected HTML/SVG/script/iframe nodes');
+    assertXss.strictEqual(xssDom.window.document.getElementById('audit-filename').querySelectorAll('img, svg, script, iframe').length, 0, 'audit-filename must contain zero injected HTML nodes');
+    assertXss.ok(sigList.textContent.includes(xssCn), 'rendered textContent must preserve escaped CN payload as harmless literal text');
+    assertXss.ok(sigList.textContent.includes(xssO) || sigList.textContent.includes(xssSerial), 'rendered textContent must preserve escaped Org/Serial payload as harmless literal text');
+    assertXss.ok(sigList.textContent.includes('Integridad Matemática Comprobada'), 'synthetic adversarial-cert PDF must verify mathematically cleanly');
+    assertXss.ok(xssDom.window.document.getElementById('audit-status-banner').className.includes('bg-slate-100'), 'synthetic adversarial-cert PDF must render neutral verified slate banner');
+
+    console.log('  ✅ Adversarial XSS cert fixture written to /tmp/pades_e2e_test/xss_cert_payload.pdf');
+    console.log('  ✅ window.__validatorXss stayed undefined (zero script execution)');
+    console.log('  ✅ #signatures-list & #audit-filename contain zero img/svg/script/iframe elements');
+    console.log('  ✅ Escaped literal <img...>/<svg...> text preserved safely via textContent');
+    console.log('  ✅ Adversarial-cert PDF still verified mathematically with neutral slate banner');
+  })();
+
   console.log('\n=====================================================================');
   console.log(`=== ALL DOM ASSERTIONS PASSED: ${passedDomAssertions}/${totalDomAssertions} SUCCEEDED (100%) ===`);
   console.log('=====================================================================');

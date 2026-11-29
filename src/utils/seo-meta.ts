@@ -5,10 +5,10 @@ export const REPO_URL = 'https://github.com/aj00100/firmarpdfcertificado';
 
 let cachedGitShortSha: string | null = null;
 
-/** Resolve the release/build git short SHA dynamically (CI GITHUB_SHA or local HEAD) with safe fallback. */
+/** Resolve the release/build git short SHA dynamically (Cloudflare Pages, GitHub Actions, or local HEAD) with safe fallback. */
 export function getGitShortSha(): string {
   if (cachedGitShortSha) return cachedGitShortSha;
-  const ciSha = process.env.GITHUB_SHA?.trim();
+  const ciSha = process.env.CF_PAGES_COMMIT_SHA?.trim() || process.env.GITHUB_SHA?.trim();
   if (ciSha && /^[0-9a-f]{7,40}$/i.test(ciSha)) {
     cachedGitShortSha = ciSha.slice(0, 7);
     return cachedGitShortSha;
