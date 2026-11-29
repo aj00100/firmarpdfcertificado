@@ -195,13 +195,17 @@ for (const file of blogHelpHtmls) {
   assert(!/<input[^>]*type=["']file["']/i.test(html), `${rel}: editorial/help must NOT contain <input type="file">`);
   assert(!/cert-password/i.test(html), `${rel}: editorial/help must NOT contain certificate password input`);
   assert(!/signer\.worker/i.test(html), `${rel}: editorial/help must NOT reference signer.worker`);
+  assert(!/arrastra tu pdf|arrastra tu documento aquí|aquí mismo en 3 segundos|en esta misma página/i.test(html), `${rel}: editorial/help must NOT keep outdated drag-and-drop/inline uploader UI copy`);
   assert(html.includes('__loadFirmarGA'), `${rel}: editorial/help must retain Consent Mode GA4 stub`);
 }
 for (const route of editorialSampleRoutes) {
   const html = fs.readFileSync(routeToHtmlPath(route), 'utf8');
   assert(html.includes('cookie-consent-banner'), `${route}: retains cookie consent banner`);
 }
-console.log(`  ✅ All ${blogHelpHtmls.length} blog/ayuda pages verified free of file/password uploaders & retain GA consent.`);
+const privacyHtml = fs.readFileSync(path.join(distDir, 'privacy/index.html'), 'utf8');
+assert(!/CSP en cabecera HTTP bloquea/i.test(privacyHtml), 'privacy.html must NOT falsely claim enforced CSP blocks analytics');
+assert(privacyHtml.includes('/contacto/') && privacyHtml.includes('/ayuda/*'), 'privacy.html must disclose /contacto/ and /ayuda/* Consent Mode routes');
+console.log(`  ✅ All ${blogHelpHtmls.length} blog/ayuda pages + privacy disclosure verified clean & accurate.`);
 
 console.log('\n=== 3. Checking dist/_headers & telemetry.ts Allowlist ===');
 const headersTxt = fs.readFileSync(path.join(distDir, '_headers'), 'utf8');

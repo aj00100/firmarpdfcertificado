@@ -31,10 +31,10 @@ import Layout from '../layouts/Layout.astro';
 
       <h2 class="text-lg font-bold text-slate-900 pt-4">3. Analítica sin Rastreo en Herramientas y Consentimiento Editorial</h2>
       <p>
-        Para reforzar el aislamiento de datos en las rutas sensibles, <strong>las herramientas de firma, comprobación de certificados, validación y desbloqueo de PDF cargan sin scripts de Google Analytics ni cookies analíticas</strong> (y su política CSP en cabecera HTTP bloquea conexiones salientes de analítica).
+        Para aislar las rutas sensibles que procesan documentos o certificados, <strong>las herramientas de firma, comprobación de certificados, validación y desbloqueo de PDF utilizan un layout dedicado (<code>ToolLayout</code>) que no carga scripts de Google Analytics, telemetría de eventos ni cookies analíticas</strong>. La cabecera HTTP <code>Content-Security-Policy</code> vigente en el sitio todavía incluye dominios heredados mientras evaluamos una política más estricta mediante <code>Content-Security-Policy-Report-Only</code> en las rutas de herramientas antes de aplicarla de forma coercitiva.
       </p>
       <p>
-        Únicamente en las guías informativas y artículos del blog (<code>/blog/</code>, <code>/sobre-nosotros/</code> y páginas legales) se utiliza analítica agregada mediante <strong>Google Analytics con Consent Mode v2 Basic</strong>, que permanece totalmente bloqueado hasta que el usuario pulsa «Aceptar analíticas». De forma futura o en secciones editoriales compatibles podría mostrarse publicidad gestionada por <strong>Google AdSense</strong> sujeta al consentimiento correspondiente:
+        Únicamente en las páginas editoriales, de ayuda, de contacto y legales (<code>/blog/*</code>, <code>/ayuda/*</code>, <code>/sobre-nosotros/</code>, <code>/contacto/</code>, <code>/privacy/</code>, <code>/terms/</code> y páginas de error <code>404</code> / <code>500</code>) se utiliza analítica agregada mediante <strong>Google Analytics con Consent Mode v2 Basic</strong>, que permanece bloqueada hasta que el usuario pulsa «Aceptar analíticas». Además, incluso si aceptas cookies en una guía del blog y luego navegas hacia una herramienta de firma o validación, esa ruta protegida sigue sin cargar Google Analytics ni el gestor de cookies. De forma futura o en secciones editoriales compatibles podría mostrarse publicidad gestionada por <strong>Google AdSense</strong> sujeta al consentimiento correspondiente:
       </p>
       <ul class="list-disc pl-5 space-y-2">
         <li>
