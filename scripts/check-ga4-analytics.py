@@ -209,6 +209,72 @@ def display_pages_report(token: str, property_id: str, days: int, limit: int = 2
     print("=========================================================================================\n")
 
 
+EVENT_INTENT_TAGS = {
+    "sign_success": "🏆 [CONVERSION: PDF Signed!]",
+    "validator_success": "✅ [CONVERSION: PDF Validated!]",
+    "cert_check_success": "✅ [CONVERSION: Cert Checked!]",
+    "remove_success": "✅ [CONVERSION: Signature Removed!]",
+    "affiliate_click": "💸 [CONVERSION: Affiliate CTA!]",
+    "blog_tool_click": "🔗 [Blog -> Tool CTA]",
+    "post_sign_feedback": "💬 [Post-Sign Feedback Pill]",
+    "post_tool_feedback": "💬 [Post-Tool Feedback Pill]",
+    "diagnostic_helper_select": "🩺 [Diagnostic Helper Chip]",
+    "sign_attempt": "⚡ [User Clicked Sign]",
+    "cert_check_attempt": "⚡ [User Clicked Cert Check]",
+    "tool_view": "🛠️ [Tool Studio Viewed]",
+    "pdf_loaded": "📄 [File Selected]",
+    "validator_pdf_loaded": "📄 [Validator PDF Selected]",
+    "cert_check_loaded": "📄 [Cert Selected]",
+    "remove_pdf_loaded": "📄 [Remover PDF Selected]",
+    "p12_loaded": "🔐 [Cert Loaded]",
+}
+
+
+def _tag_event_intent(name: str) -> str:
+    if name in EVENT_INTENT_TAGS:
+        return EVENT_INTENT_TAGS[name]
+    if "_error" in name or "_err_" in name:
+        return "⚠️ [Tool Error / Dropoff]"
+    return ""
+
+
+def _render_custom_breakdown(
+    token: str,
+    property_id: str,
+    days: int,
+    label: str,
+    event_names: list[str],
+    dimensions: list[str],
+):
+    """Queries optional EVENT-scoped custom dimensions with graceful 400 fallback."""
+    body = {
+        "dateRanges": [{"startDate": f"{days}daysAgo", "endDate": "today"}],
+        "dimensions": [{"name": d} for d in dimensions],
+        "dimensionFilter": {
+            "filter": {
+                "fieldName": "eventName",
+                "inListFilter": {"values": event_names},
+            }
+        },
+        "metrics": [{"name": "eventCount"}, {"name": "totalUsers"}],
+        "limit": 25,
+    }
+    res, status = run_ga4_report(token, property_id, body)
+    if status == 400:
+        print(f"   ℹ️ {label}: custom dimension(s) {dimensions[1:]} not yet registered (run configure-ga4-seo.py).")
+        return
+    if status != 200 or not res.get("rows"):
+        return
+
+    print(f"\n   • {label}:")
+    rows = sorted(res["rows"], key=lambda r: int(r["metricValues"][0]["value"]), reverse=True)
+    for r in rows:
+        vals = [dv.get("value", "(not set)") for dv in r.get("dimensionValues", [])]
+        cnt = int(r["metricValues"][0]["value"])
+        users = int(r["metricValues"][1]["value"])
+        print(f"     {cnt:6,d} events ({users:4,d} users) | " + " · ".join(vals))
+
+
 def display_events_report(token: str, property_id: str, days: int):
     """Fetches and displays custom actions and conversion events."""
     body = {
@@ -218,7 +284,7 @@ def display_events_report(token: str, property_id: str, days: int):
             {"name": "eventCount"},
             {"name": "totalUsers"}
         ],
-        "limit": 30
+        "limit": 50
     }
     res, status = run_ga4_report(token, property_id, body)
     if status != 200 or not res.get("rows"):
@@ -236,23 +302,57 @@ def display_events_report(token: str, property_id: str, days: int):
         name = r["dimensionValues"][0]["value"]
         cnt = int(r["metricValues"][0]["value"])
         users = int(r["metricValues"][1]["value"])
+        tag = _tag_event_intent(name)
+        print(f"{cnt:12,d} | {users:6,d} | {name:<28} {tag}")
+    print("=========================================================================================\n")
 
-        # Tag intent
-        tag = ""
-        if "sign_success" in name:
-            tag = "🏆 [CONVERSION: PDF Signed!]"
-        elif "validator_success" in name:
-            tag = "✅ [CONVERSION: PDF Validated!]"
-        elif "sign_attempt" in name:
-            tag = "⚡ [User Clicked Sign]"
-        elif "tool_view" in name:
-            tag = "🛠️ [Tool Studio Viewed]"
-        elif "pdf_loaded" in name:
-            tag = "📄 [File Selected]"
-        elif "p12_loaded" in name:
-            tag = "🔐 [Cert Loaded]"
 
-        print(f"{cnt:12,d} | {users:6,d} | {name:<26} {tag}")
+def display_feedback_report(token: str, property_id: str, days: int):
+    """Fetches feedback pill, diagnostic helper, and affiliate CTA performance."""
+    target_events = [
+        "post_sign_feedback",
+        "post_tool_feedback",
+        "diagnostic_helper_select",
+        "affiliate_click",
+    ]
+    body = {
+        "dateRanges": [{"startDate": f"{days}daysAgo", "endDate": "today"}],
+        "dimensions": [{"name": "eventName"}],
+        "dimensionFilter": {
+            "filter": {
+                "fieldName": "eventName",
+                "inListFilter": {"values": target_events},
+            }
+        },
+        "metrics": [{"name": "eventCount"}, {"name": "totalUsers"}],
+        "limit": 20,
+    }
+    res, status = run_ga4_report(token, property_id, body)
+
+    print("=========================================================================================")
+    print(f"💬 GA4 FEEDBACK, DIAGNOSTIC HELPER & AFFILIATE SUMMARY (Past {days} Days)")
+    print("=========================================================================================")
+    if status != 200 or not res.get("rows"):
+        print("No feedback, diagnostic helper, or affiliate click events recorded in this window.")
+        print("=========================================================================================\n")
+        return
+
+    rows = sorted(res["rows"], key=lambda r: int(r["metricValues"][0]["value"]), reverse=True)
+    for r in rows:
+        name = r["dimensionValues"][0]["value"]
+        cnt = int(r["metricValues"][0]["value"])
+        users = int(r["metricValues"][1]["value"])
+        tag = _tag_event_intent(name)
+        print(f"  {cnt:8,d} events | {users:5,d} users | {name:<26} {tag}")
+
+    breakdowns = [
+        ("Feedback Outcomes (outcome · tool_name)", ["post_sign_feedback", "post_tool_feedback"], ["eventName", "customEvent:outcome", "customEvent:tool_name"]),
+        ("Diagnostic Helper Topics (issue · tool_name)", ["diagnostic_helper_select"], ["eventName", "customEvent:issue", "customEvent:tool_name"]),
+        ("Affiliate Redirects (partner · source_path)", ["affiliate_click"], ["eventName", "customEvent:partner", "customEvent:source_path"]),
+    ]
+    for label, ev_list, dims in breakdowns:
+        _render_custom_breakdown(token, property_id, days, label, ev_list, dims)
+
     print("=========================================================================================\n")
 
 
@@ -321,6 +421,7 @@ def main():
     parser.add_argument("--days", type=int, default=28, help="Number of days to inspect (default: 28)")
     parser.add_argument("--pages", action="store_true", help="Display pageview metrics")
     parser.add_argument("--events", action="store_true", help="Display custom conversion events")
+    parser.add_argument("--feedback", action="store_true", help="Display feedback pills, diagnostic helper & affiliate CTA summary")
     parser.add_argument("--sources", action="store_true", help="Display traffic acquisition channels")
     parser.add_argument("--devices", action="store_true", help="Display device & OS distribution")
     parser.add_argument("--limit", type=int, default=25, help="Number of pages to display")
@@ -344,13 +445,16 @@ def main():
         sys.exit(0)
 
     # 3. Render requested sections
-    show_all = not (args.pages or args.events or args.sources or args.devices)
+    show_all = not (args.pages or args.events or args.feedback or args.sources or args.devices)
 
     if show_all or args.pages:
         display_pages_report(token, args.property, args.days, limit=args.limit)
 
     if show_all or args.events:
         display_events_report(token, args.property, args.days)
+
+    if show_all or args.feedback:
+        display_feedback_report(token, args.property, args.days)
 
     if show_all or args.sources:
         display_sources_report(token, args.property, args.days)

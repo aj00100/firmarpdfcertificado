@@ -113,7 +113,17 @@ def main():
         print(f"   ⚠️ Data retention update response: {ret_res}")
 
     # 2. Register Key Events (Conversions)
-    key_events = ["sign_success", "validator_success", "sign_attempt", "pdf_loaded", "p12_loaded", "blog_tool_click"]
+    key_events = [
+        "sign_success",
+        "validator_success",
+        "cert_check_success",
+        "remove_success",
+        "sign_attempt",
+        "pdf_loaded",
+        "p12_loaded",
+        "blog_tool_click",
+        "affiliate_click",
+    ]
     print(f"\n2. Registering {len(key_events)} Key Events for Organic Attribution...")
     for ev in key_events:
         kev_res, kev_status = api_call(token, "POST", f"properties/{PROPERTY_ID}/keyEvents", {"eventName": ev})
@@ -124,11 +134,16 @@ def main():
         else:
             print(f"   ⚠️ Event {ev}: {kev_res.get('error', {}).get('message', kev_res)}")
 
-    # 3. Register Custom Dimensions
+    # 3. Register Custom Dimensions (EVENT-scoped parameters queried by check-ga4-analytics.py)
     custom_dims = [
         {"parameterName": "page_path", "displayName": "Page Path", "description": "Normalized page route where event occurred"},
         {"parameterName": "blog_slug", "displayName": "Blog Slug", "description": "Article slug for blog-to-tool attribution"},
-        {"parameterName": "tool_name", "displayName": "Tool Name", "description": "Target tool studio identifier"}
+        {"parameterName": "tool_name", "displayName": "Tool Name", "description": "Target tool studio identifier"},
+        {"parameterName": "outcome", "displayName": "Feedback Outcome", "description": "Post-sign or post-tool feedback outcome (ok vs issue)"},
+        {"parameterName": "issue", "displayName": "Diagnostic Issue", "description": "Self-service diagnostic helper chip topic"},
+        {"parameterName": "partner", "displayName": "Affiliate Partner", "description": "Outbound B2B partner slug on /r/* clicks"},
+        {"parameterName": "error_code", "displayName": "Tool Error Code", "description": "Categorized client-side failure code"},
+        {"parameterName": "source_path", "displayName": "Source Path", "description": "Originating page path before redirect or CTA"},
     ]
     print(f"\n3. Registering {len(custom_dims)} Custom Dimensions...")
     for dim in custom_dims:

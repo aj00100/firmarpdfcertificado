@@ -200,7 +200,7 @@ if (breadcrumbItems.length > 1) {
       })();
     </script>
 
-    <!-- Google tag (gtag.js) & Google Consent Mode v2 -->
+    <!-- Google tag (gtag.js) & Google Consent Mode v2 Basic (AEPD / LSSI Art. 22.2: zero hits before consent) -->
     <script is:inline>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
@@ -210,17 +210,29 @@ if (breadcrumbItems.length > 1) {
         'ad_personalization': 'denied',
         'analytics_storage': 'denied'
       });
-      try {
-        if (localStorage.getItem('cookie_consent') === 'granted') {
+      window.__loadFirmarGA = function () {
+        try {
+          if (window['ga-disable-G-C7E9VCD0XB']) return;
+          if (localStorage.getItem('cookie_consent') !== 'granted') return;
+          if (window.__firmarGaLoaded) return;
+          window.__firmarGaLoaded = true;
           gtag('consent', 'update', {
             'analytics_storage': 'granted'
           });
+          gtag('js', new Date());
+          gtag('config', 'G-C7E9VCD0XB');
+          var s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://www.googletagmanager.com/gtag/js?id=G-C7E9VCD0XB';
+          document.head.appendChild(s);
+        } catch (_) {}
+      };
+      try {
+        if (localStorage.getItem('cookie_consent') === 'granted') {
+          window.__loadFirmarGA();
         }
       } catch (_) {}
-      gtag('js', new Date());
-      gtag('config', 'G-C7E9VCD0XB');
     </script>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-C7E9VCD0XB"></script>
 
     <!-- Structured Data: Unified @graph (Organization + WebApplication + BreadcrumbList) -->
     <script type="application/ld+json" set:html={JSON.stringify({
@@ -368,10 +380,13 @@ if (breadcrumbItems.length > 1) {
 
         <div class="border-t border-slate-800 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
           <p>© 2026 FirmarPDFCertificado.com · Desarrollado para Autónomos, Pymes y Ciudadanos en España.</p>
-          <div class="flex items-center space-x-4">
+          <div class="flex flex-wrap items-center gap-4">
             <a href="/sobre-nosotros/" class="hover:text-slate-300">Sobre Nosotros</a>
             <a href="/contacto/" class="hover:text-slate-300">Contacto</a>
             <a href="/privacy/" class="hover:text-slate-300">Privacidad</a>
+            <button id="open-cookie-settings-btn" type="button" class="hover:text-slate-300 cursor-pointer underline">
+              Ajustes de cookies
+            </button>
             <a href="/terms/" class="hover:text-slate-300">Términos</a>
             <a href="/llms.txt" class="hover:text-slate-300 text-xs">llms.txt</a>
           </div>
@@ -407,15 +422,32 @@ if (breadcrumbItems.length > 1) {
         });
       });
 
-      // Telemetry: Blog to Tool CTA / Link Click Tracking
+      // Telemetry: Consent-Gated Outbound Affiliate & Blog-to-Tool Link Tracking
       document.addEventListener('click', (e) => {
         const target = (e.target as HTMLElement)?.closest('a');
         if (!target) return;
         const href = target.getAttribute('href');
         if (!href) return;
 
+        const win = window as any;
+        const canTrack = Boolean(win.__firmarGaLoaded && typeof win.gtag === 'function');
         const currentPath = window.location.pathname;
-        if (!currentPath.startsWith('/blog/')) return;
+
+        // Track originating affiliate click before redirect page opens
+        const affMatch = href.match(/^\/r\/([a-z0-9-]+)\/?$/i);
+        if (affMatch) {
+          if (canTrack) {
+            win.gtag('event', 'affiliate_click', {
+              partner: affMatch[1].toLowerCase(),
+              source_path: currentPath,
+              destination: href,
+              transport_type: 'beacon'
+            });
+          }
+          return;
+        }
+
+        if (!currentPath.startsWith('/blog/') || !canTrack) return;
         const blogSlug = currentPath.replace(/^\/blog\//, '').replace(/\/$/, '');
 
         // Map destination paths to registered tool_name parameter
@@ -445,25 +477,23 @@ if (breadcrumbItems.length > 1) {
         }
 
         if (toolName) {
-          const win = window as any;
-          if (typeof win.gtag === 'function') {
-            win.gtag('event', 'blog_tool_click', {
-              blog_slug: blogSlug,
-              tool_name: toolName,
-              source_path: currentPath,
-              destination: href,
-              transport_type: 'beacon'
-            });
-          }
+          win.gtag('event', 'blog_tool_click', {
+            blog_slug: blogSlug,
+            tool_name: toolName,
+            source_path: currentPath,
+            destination: href,
+            transport_type: 'beacon'
+          });
         }
       });
 
-      // Cookie Consent Banner Controller
+      // Cookie Consent Banner Controller (Consent Mode v2 Basic)
       (function () {
         try {
           const banner = document.getElementById('cookie-consent-banner');
           const acceptBtn = document.getElementById('cookie-accept-btn');
           const rejectBtn = document.getElementById('cookie-reject-btn');
+          const reopenBtn = document.getElementById('open-cookie-settings-btn');
           if (!banner || !acceptBtn || !rejectBtn) return;
 
           const savedConsent = localStorage.getItem('cookie_consent');
@@ -471,14 +501,16 @@ if (breadcrumbItems.length > 1) {
             banner.classList.remove('hidden');
           }
 
+          reopenBtn?.addEventListener('click', () => {
+            banner.classList.remove('hidden');
+          });
+
           acceptBtn.addEventListener('click', () => {
             localStorage.setItem('cookie_consent', 'granted');
             banner.classList.add('hidden');
             const win = window as any;
-            if (typeof win.gtag === 'function') {
-              win.gtag('consent', 'update', {
-                'analytics_storage': 'granted'
-              });
+            if (typeof win.__loadFirmarGA === 'function') {
+              win.__loadFirmarGA();
             }
           });
 
@@ -486,7 +518,8 @@ if (breadcrumbItems.length > 1) {
             localStorage.setItem('cookie_consent', 'denied');
             banner.classList.add('hidden');
             const win = window as any;
-            if (typeof win.gtag === 'function') {
+            win['ga-disable-G-C7E9VCD0XB'] = true;
+            if (win.__firmarGaLoaded && typeof win.gtag === 'function') {
               win.gtag('consent', 'update', {
                 'analytics_storage': 'denied'
               });

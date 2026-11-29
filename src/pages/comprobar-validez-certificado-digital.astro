@@ -1,6 +1,7 @@
 ---
 // src/pages/comprobar-validez-certificado-digital.astro
 import Layout from '../layouts/Layout.astro';
+import ToolFeedbackBar from '../components/ToolFeedbackBar.astro';
 
 const faqs = [
   {
@@ -55,9 +56,14 @@ const faqs = [
               Inspecciona el titular, NIF/CIF, autoridad emisora y días restantes de validez en memoria RAM.
             </p>
           </div>
-          <span class="text-xs bg-emerald-950 border border-emerald-700 text-emerald-300 px-3 py-1 rounded-full font-medium">
-            Cero Subida a Servidores
-          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs bg-slate-800 border border-slate-700 text-slate-200 px-3 py-1 rounded-full font-medium">
+              PKCS #12 · RFC 9879 / PBMAC1
+            </span>
+            <span class="text-xs bg-emerald-950 border border-emerald-700 text-emerald-300 px-3 py-1 rounded-full font-medium">
+              Cero Subida a Servidores
+            </span>
+          </div>
         </div>
 
         <div class="p-6 md:p-8 space-y-6">
@@ -163,6 +169,18 @@ const faqs = [
                 ✍️ Ir al Firmador de PDF →
               </a>
             </div>
+
+            <ToolFeedbackBar
+              barId="cert-check-feedback-bar"
+              toolName="cert_checker"
+              question="¿Pudiste comprobar la caducidad de tu certificado correctamente?"
+              okCtaText="¡Perfecto! Si tu certificado está activo y necesitas firmar documentos, usa nuestro"
+              okCtaHref="/"
+              okCtaLabel="Firmador Local de PDF →"
+              issueCtaText="Si tu archivo .p12 dio error de contraseña o formato, consulta las soluciones o escríbenos en"
+              issueCtaHref="/contacto/"
+              issueCtaLabel="Contacto y Soporte →"
+            />
           </div>
         </div>
       </div>

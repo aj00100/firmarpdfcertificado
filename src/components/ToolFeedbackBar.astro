@@ -1,0 +1,112 @@
+---
+interface Props {
+  toolName: string;
+  eventName?: 'post_sign_feedback' | 'post_tool_feedback';
+  question?: string;
+  okLabel?: string;
+  issueLabel?: string;
+  okCtaText?: string;
+  okCtaHref?: string;
+  okCtaLabel?: string;
+  issueCtaText?: string;
+  issueCtaHref?: string;
+  issueCtaLabel?: string;
+  barId?: string;
+  className?: string;
+}
+
+const {
+  toolName,
+  eventName = 'post_tool_feedback',
+  question = '¿Te funcionó correctamente esta herramienta?',
+  okLabel = '👍 Sí, todo bien',
+  issueLabel = '👎 Tuve un problema',
+  okCtaText = '¡Genial! Si ahora necesitas firmar un documento PDF localmente, usa nuestro',
+  okCtaHref = '/',
+  okCtaLabel = 'Firmador de PDF con Certificado →',
+  issueCtaText = 'Sentimos el inconveniente. Cuéntanos tu caso o revisa la guía en',
+  issueCtaHref = '/contacto/',
+  issueCtaLabel = 'Contacto y Soporte →',
+  barId,
+  className = '',
+} = Astro.props;
+---
+
+<div
+  id={barId}
+  class={`tool-feedback-wrapper space-y-2 print:hidden ${className}`}
+  data-feedback-bar
+  data-tool-name={toolName}
+  data-event-name={eventName}
+  data-ok-text={okCtaText}
+  data-ok-href={okCtaHref}
+  data-ok-label={okCtaLabel}
+  data-issue-text={issueCtaText}
+  data-issue-href={issueCtaHref}
+  data-issue-label={issueCtaLabel}
+>
+  <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+    <span class="font-semibold text-slate-700">{question}</span>
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        class="tool-feedback-pill px-3 py-1.5 bg-white hover:bg-emerald-50 border border-slate-300 rounded-lg font-semibold text-slate-700 cursor-pointer transition-colors"
+        data-outcome="ok"
+      >
+        {okLabel}
+      </button>
+      <button
+        type="button"
+        class="tool-feedback-pill px-3 py-1.5 bg-white hover:bg-amber-50 border border-slate-300 rounded-lg font-semibold text-slate-700 cursor-pointer transition-colors"
+        data-outcome="issue"
+      >
+        {issueLabel}
+      </button>
+    </div>
+  </div>
+  <div class="tool-feedback-msg hidden text-xs p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-900"></div>
+</div>
+
+<script>
+  import { trackEvent, type TelemetryEvent } from '../utils/telemetry';
+
+  document.querySelectorAll('[data-feedback-bar]').forEach((wrapper) => {
+    const toolName = wrapper.getAttribute('data-tool-name') || 'unknown';
+    const eventName = (wrapper.getAttribute('data-event-name') || 'post_tool_feedback') as TelemetryEvent;
+    const msgBox = wrapper.querySelector('.tool-feedback-msg') as HTMLElement | null;
+    const pills = wrapper.querySelectorAll('.tool-feedback-pill');
+
+    pills.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const outcome = btn.getAttribute('data-outcome') || 'unknown';
+        pills.forEach((b) => {
+          b.classList.remove('border-emerald-500', 'bg-emerald-50', 'text-emerald-900', 'border-amber-500', 'bg-amber-50', 'text-amber-900');
+        });
+        if (outcome === 'ok') {
+          btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
+        } else {
+          btn.classList.add('border-amber-500', 'bg-amber-50', 'text-amber-900');
+        }
+
+        if (msgBox) {
+          msgBox.textContent = '';
+          const p = document.createElement('p');
+          const textKey = outcome === 'ok' ? 'data-ok-text' : 'data-issue-text';
+          const hrefKey = outcome === 'ok' ? 'data-ok-href' : 'data-issue-href';
+          const labelKey = outcome === 'ok' ? 'data-ok-label' : 'data-issue-label';
+
+          p.textContent = (wrapper.getAttribute(textKey) || '') + ' ';
+          const a = document.createElement('a');
+          a.href = wrapper.getAttribute(hrefKey) || '/contacto/';
+          a.className = 'font-bold text-blue-700 underline hover:text-blue-900';
+          a.textContent = wrapper.getAttribute(labelKey) || 'Continuar →';
+          p.appendChild(a);
+          msgBox.appendChild(p);
+          msgBox.classList.remove('hidden');
+        }
+
+        trackEvent(eventName, { outcome, tool_name: toolName });
+      });
+    });
+  });
+</script>

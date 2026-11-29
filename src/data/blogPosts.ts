@@ -86,12 +86,12 @@ export const publishedBlogPosts: BlogPostMeta[] = [
   // DAY 1 LIVE POST (High-Ticket VeriFactu B2B Affiliate Magnet)
   {
     slug: 'normativa-verifactu-multas-facturas-pdf',
-    title: 'Normativa VeriFactu 2026: Sanciones de 50.000 € y Cómo Firmar Facturas PDF Legalmente',
+    title: 'Normativa VeriFactu (RDL 43/2026): Plazo 2028, Sanciones de 50.000 € y Facturas PDF',
     description:
-      'Guía completa sobre el Reglamento VeriFactu (RD 1007/2023) y la Ley Antifraude. Cuándo es válido firmar facturas PDF con certificado digital y cómo evitar multas de Hacienda.',
+      'Guía actualizada al Real Decreto-ley 43/2026 sobre VeriFactu (RD 1007/2023): nuevo plazo antes del 6 de octubre de 2028, factura B2B >8M € en 2027, multas de 50.000 € y firma PDF.',
     category: 'Facturación y VeriFactu',
     readTime: '7 min de lectura',
-    updatedDate: '27 de octubre de 2026',
+    updatedDate: '26 de noviembre de 2026',
     badgeColor: 'amber',
   },
 

@@ -1,5 +1,7 @@
 ---
 // src/components/SigningStudio.astro
+import ToolFeedbackBar from './ToolFeedbackBar.astro';
+
 interface Props {
   title?: string;
   subtitle?: string;
@@ -195,14 +197,49 @@ const resolvedSubtitle =
       </div>
     </div>
 
-    <!-- Modo Avión (100% Privado) Absolute Trust Badge -->
-    <div class="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start gap-3 text-left">
-      <span class="text-emerald-700 text-lg select-none">✈️</span>
-      <div class="text-xs text-emerald-950 leading-relaxed">
-        <strong class="font-bold text-emerald-900">Prueba del Modo Avión (100% Privado):</strong> 
-        ¿Desconfías de cargar tu certificado o tus documentos? <span class="underline decoration-emerald-500 font-semibold">Desconecta tu conexión Wi-Fi o datos ahora mismo</span>. Esta herramienta continuará funcionando y firmando tu PDF a la perfección porque todo el procesamiento criptográfico PAdES se ejecuta dentro de la memoria RAM de tu propio navegador, sin transferir jamás ningún archivo ni clave privada a ningún servidor.
+    <!-- Modo Avión (100% Privado) Absolute Trust Badge & Separated Standards Proof -->
+    <div class="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col gap-2.5 text-left">
+      <div class="flex items-start gap-3">
+        <span class="text-emerald-700 text-lg select-none">✈️</span>
+        <div class="text-xs text-emerald-950 leading-relaxed">
+          <strong class="font-bold text-emerald-900">Prueba del Modo Avión (100% Privado):</strong> 
+          ¿Desconfías de cargar tu certificado o tus documentos? <span class="underline decoration-emerald-500 font-semibold">Desconecta tu conexión Wi-Fi o datos ahora mismo</span>. Esta herramienta continuará funcionando y firmando tu PDF a la perfección porque todo el procesamiento criptográfico PAdES se ejecuta dentro de la memoria RAM de tu propio navegador, sin transferir jamás ningún archivo ni clave privada a ningún servidor.
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2 pt-1 border-t border-emerald-200/80 text-[11px] text-emerald-900">
+        <span class="px-2 py-0.5 bg-white/80 border border-emerald-200 rounded-md font-medium">
+          🔐 Compatible con PKCS #12 moderno (RFC 9879 / PBMAC1)
+        </span>
+        <span class="px-2 py-0.5 bg-white/80 border border-emerald-200 rounded-md font-medium">
+          ✅ Firmas PAdES contrastadas con pyHanko (ETSI EN 319 102-1)
+        </span>
       </div>
     </div>
+
+    <!-- Zero-Server Guided Diagnostic Helper -->
+    <details class="border border-slate-200 rounded-xl bg-slate-50/70 p-3.5 text-left">
+      <summary class="text-xs font-bold text-slate-800 cursor-pointer select-none flex items-center justify-between">
+        <span>🧭 ¿Tienes algún bloqueo antes de firmar? Asistente rápido sin esperas</span>
+        <span class="text-[11px] font-medium text-blue-700">Elegir situación ▾</span>
+      </summary>
+      <div class="mt-3 space-y-3">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="diag-chip px-3 py-1.5 text-xs font-semibold bg-white hover:bg-blue-50 border border-slate-300 rounded-lg text-slate-700 cursor-pointer" data-issue="saf45">
+            Error SAF_45 en AutoFirma
+          </button>
+          <button type="button" class="diag-chip px-3 py-1.5 text-xs font-semibold bg-white hover:bg-blue-50 border border-slate-300 rounded-lg text-slate-700 cursor-pointer" data-issue="no_p12">
+            Solo lo tengo en Chrome / Edge
+          </button>
+          <button type="button" class="diag-chip px-3 py-1.5 text-xs font-semibold bg-white hover:bg-blue-50 border border-slate-300 rounded-lg text-slate-700 cursor-pointer" data-issue="mac_ios">
+            Uso Mac, iPhone o iPad
+          </button>
+          <button type="button" class="diag-chip px-3 py-1.5 text-xs font-semibold bg-white hover:bg-blue-50 border border-slate-300 rounded-lg text-slate-700 cursor-pointer" data-issue="aca_plus">
+            Certificado ACA Plus / Representante
+          </button>
+        </div>
+        <div id="diag-answer-box" class="hidden p-3 bg-white border border-blue-200 rounded-lg text-xs text-slate-700 leading-relaxed"></div>
+      </div>
+    </details>
 
     <!-- Live Official Administrative Stamp Preview -->
     <div class="border border-slate-200 rounded-xl p-4 bg-white">
@@ -234,7 +271,7 @@ const resolvedSubtitle =
     <!-- Status / Error Alert Box -->
     <div id="status-box" class="hidden rounded-xl p-4 text-sm font-medium"></div>
 
-    <!-- Signed Result & VeriFactu 2026 High-Ticket B2B Affiliate Hook -->
+    <!-- Signed Result, Micro-Feedback & VeriFactu RDL 43/2026 B2B Hook -->
     <div id="result-container" class="hidden space-y-5 pt-2">
       <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div class="space-y-1 text-center sm:text-left">
@@ -255,16 +292,35 @@ const resolvedSubtitle =
         </a>
       </div>
 
-      <!-- €50,000 VeriFactu 2026 B2B Affiliate Callout -->
+      <!-- Post-Sign Micro-Feedback Bar -->
+      <ToolFeedbackBar
+        barId="post-sign-feedback-bar"
+        toolName="signer"
+        eventName="post_sign_feedback"
+        question="¿Pudiste firmar y abrir el PDF correctamente?"
+        okCtaText="¡Genial! Si quieres comprobar la integridad matemática y atributos del PDF antes de enviarlo, usa nuestro"
+        okCtaHref="/validar-firma-digital-pdf/"
+        okCtaLabel="Validador Local de Firmas PDF →"
+        issueCtaText="Sentimos el inconveniente. Puedes comprobar tu archivo .p12 o escribirnos en"
+        issueCtaHref="/contacto/"
+        issueCtaLabel="Contacto y Soporte →"
+      />
+
+      <!-- €50,000 VeriFactu RDL 43/2026 B2B Affiliate Callout (LSSI Art. 20 Disclosed) -->
       <div class="verifactu-callout bg-amber-50 border-l-4 border-amber-500 p-5 rounded-r-xl shadow-xs">
         <div class="flex items-start">
           <span class="text-amber-600 text-2xl mr-3 select-none">⚠️</span>
           <div>
-            <h3 class="font-bold text-amber-950 text-sm md:text-base">
-              Aviso Importante para Autónomos y Pymes (Normativa VeriFactu 2026)
-            </h3>
-            <p class="text-amber-900 text-xs md:text-sm mt-1 leading-relaxed">
-              Si estás firmando facturas o presupuestos manualmente en PDF o Excel, recuerda que la Agencia Tributaria (AEAT) sanciona con hasta <strong>50.000 €</strong> el uso de software de facturación no certificado.
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-bold text-amber-950 text-sm md:text-base">
+                Aviso para Autónomos y Pymes · VeriFactu (RDL 43/2026 · Plazo 6 Oct 2028)
+              </h3>
+              <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-200/80 text-amber-950">
+                Recomendación comercial (Afiliado)
+              </span>
+            </div>
+            <p class="text-amber-900 text-xs md:text-sm mt-1.5 leading-relaxed">
+              Aunque el <strong>Real Decreto-ley 43/2026</strong> unifica la adaptación obligatoria de VeriFactu antes del <strong>6 de octubre de 2028</strong> (con factura electrónica B2B &gt;8M € en octubre de 2027), los programas de facturación siguen sujetos a obligaciones de integridad y firma bajo sanciones de hasta <strong>50.000 €</strong> por ejercicio (Art. 201 bis LGT).
             </p>
             <div class="mt-3 flex flex-wrap gap-3">
               <a
@@ -273,7 +329,7 @@ const resolvedSubtitle =
                 rel="nofollow noopener sponsored"
                 class="inline-flex items-center px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg transition-colors"
               >
-                Probar software homologado VeriFactu gratis (Holded) →
+                Probar software adaptado VeriFactu (Holded) →
               </a>
               <a
                 href="/r/qonto/"
@@ -558,5 +614,56 @@ const resolvedSubtitle =
       trackEvent('sign_error', { error_code: 'sign_err_read_failure', error_msg: err?.message });
       trackEvent('sign_err_p12_format');
     }
+  });
+
+  // Zero-server Guided Diagnostic Helper
+  const diagAnswers: Record<string, { text: string; href: string; label: string }> = {
+    saf45: {
+      text: 'El error SAF_45 ocurre cuando el navegador no logra comunicar con el puerto local de AutoFirma. Aquí firmas en memoria RAM sin abrir puertos locales ni depender de Java.',
+      href: '/ayuda/error-saf-45/',
+      label: 'Ver guía Error SAF_45 →',
+    },
+    no_p12: {
+      text: 'Si instalaste tu certificado FNMT directamente en Chrome o Edge, puedes exportarlo en formato .p12/.pfx en menos de 1 minuto marcando "Exportar clave privada".',
+      href: '/ayuda/exportar-certificado-fnmt/',
+      label: 'Cómo exportar archivo .p12 →',
+    },
+    mac_ios: {
+      text: 'En macOS Apple Silicon, iPhone e iPad puedes firmar directamente en Safari o Chrome seleccionando tu copia .p12/.pfx desde Archivos o Llavero sin AutoFirma.',
+      href: '/firmar-pdf-certificado-mac-iphone/',
+      label: 'Ver guía Mac y iPhone →',
+    },
+    aca_plus: {
+      text: 'Con ACA Plus (CGAE) exporta tu certificado software en .p12/.pfx e introduce tu clave arriba. Compatible con certificados de persona física, jurídica y colegiados.',
+      href: '/validar-firma-digital-pdf/',
+      label: 'Verificar PDF firmado después →',
+    },
+  };
+
+  const diagAnswerBox = document.getElementById('diag-answer-box');
+  document.querySelectorAll('.diag-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const issue = btn.getAttribute('data-issue') || 'unknown';
+      const data = diagAnswers[issue];
+      if (!data || !diagAnswerBox) return;
+
+      document.querySelectorAll('.diag-chip').forEach((b) => {
+        b.classList.remove('border-blue-600', 'bg-blue-50', 'text-blue-800');
+      });
+      btn.classList.add('border-blue-600', 'bg-blue-50', 'text-blue-800');
+
+      diagAnswerBox.textContent = '';
+      const p = document.createElement('p');
+      p.textContent = data.text + ' ';
+      const a = document.createElement('a');
+      a.href = data.href;
+      a.className = 'font-bold text-blue-700 underline hover:text-blue-900';
+      a.textContent = data.label;
+      p.appendChild(a);
+      diagAnswerBox.appendChild(p);
+      diagAnswerBox.classList.remove('hidden');
+
+      trackEvent('diagnostic_helper_select', { issue, tool_name: 'signer' });
+    });
   });
 </script>

@@ -25,8 +25,14 @@ export type TelemetryEvent =
   | 'cert_check_error'
   | 'cert_err_wrong_pass'
   | 'cert_err_format'
+  | 'remove_pdf_loaded'
+  | 'remove_success'
+  | 'remove_error'
   | 'affiliate_click'
-  | 'blog_tool_click';
+  | 'blog_tool_click'
+  | 'diagnostic_helper_select'
+  | 'post_sign_feedback'
+  | 'post_tool_feedback';
 
 export interface TelemetryProps {
   [key: string]: string | number | boolean | undefined;
@@ -49,7 +55,7 @@ export function trackEvent(event: TelemetryEvent, props: TelemetryProps = {}): v
     }
 
     const win = window as any;
-    if (typeof win.gtag === 'function') {
+    if (win.__firmarGaLoaded && typeof win.gtag === 'function') {
       win.gtag('event', event, sanitizedProps);
     }
   } catch (_) {

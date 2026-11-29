@@ -1,6 +1,7 @@
 ---
 // src/pages/quitar-firma-digital-pdf.astro
 import Layout from '../layouts/Layout.astro';
+import ToolFeedbackBar from '../components/ToolFeedbackBar.astro';
 
 const faqs = [
   {
@@ -121,6 +122,18 @@ const faqs = [
                 ✍️ Ir al Firmador Principal →
               </a>
             </div>
+
+            <ToolFeedbackBar
+              barId="remove-feedback-bar"
+              toolName="signature_remover"
+              question="¿Se limpió la firma y pudiste descargar el PDF desbloqueado?"
+              okCtaText="¡Listo! Si necesitas volver a firmarlo con la posición correcta del sello, abre nuestro"
+              okCtaHref="/"
+              okCtaLabel="Firmador de PDF con Certificado →"
+              issueCtaText="Si el PDF seguía bloqueado o tenía cifrado de propietario, cuéntanos en"
+              issueCtaHref="/contacto/"
+              issueCtaLabel="Contacto y Soporte →"
+            />
           </div>
         </div>
       </div>
@@ -243,6 +256,9 @@ const faqs = [
 
 <script>
   import { PDFDocument, PDFName, PDFDict, PDFArray } from 'pdf-lib';
+  import { trackEvent } from '../utils/telemetry';
+
+  trackEvent('tool_view', { studio: 'signature_remover' });
 
   const fileInput = document.getElementById('rm-pdf-input') as HTMLInputElement;
   const dropzone = document.getElementById('rm-pdf-dropzone') as HTMLElement;
@@ -271,6 +287,7 @@ const faqs = [
     subEl.textContent = `${(file.size / 1024).toFixed(1)} KB · Limpiando firmas criptográficas...`;
     resultBox.classList.add('hidden');
     showStatus('⏳ Inspeccionando estructura /AcroForm y eliminando diccionarios /Sig...', false);
+    trackEvent('remove_pdf_loaded', { size_kb: Math.round(file.size / 1024) });
 
     try {
       const buffer = await file.arrayBuffer();
@@ -344,7 +361,9 @@ const faqs = [
           ? `Se han eliminado ${removedCount} firma(s) digital(es) y sus sellos visuales asociados. El documento está desbloqueado.`
           : `Se ha generado una copia limpia y desbloqueada del PDF sin restricciones de firma.`;
       resultBox.classList.remove('hidden');
+      trackEvent('remove_success', { removed_count: removedCount });
     } catch (err: any) {
+      trackEvent('remove_error', { error_code: 'remove_err_parse', error_msg: String(err?.message || '') });
       showStatus(`❌ Error al procesar el archivo PDF: ${err?.message || 'Formato no soportado.'}`, true);
     }
   }

@@ -73,6 +73,28 @@
     <!-- Contenedor de Tarjetas de Firmas Encontradas -->
     <div id="signatures-list" class="mt-6 space-y-6"></div>
 
+    <!-- Micro-Feedback Post-Validación -->
+    <div id="validator-feedback-bar" class="print:hidden mt-6 bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <span class="font-semibold text-slate-700">¿Te ayudó el inspector criptográfico a comprobar el PDF?</span>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="validator-feedback-pill px-3 py-1.5 bg-white hover:bg-emerald-50 border border-slate-300 rounded-lg font-semibold text-slate-700 cursor-pointer transition-colors"
+          data-outcome="ok"
+        >
+          👍 Sí, todo claro
+        </button>
+        <button
+          type="button"
+          class="validator-feedback-pill px-3 py-1.5 bg-white hover:bg-amber-50 border border-slate-300 rounded-lg font-semibold text-slate-700 cursor-pointer transition-colors"
+          data-outcome="issue"
+        >
+          👎 Tengo dudas / error
+        </button>
+      </div>
+    </div>
+    <div id="validator-feedback-msg" class="print:hidden hidden mt-2 text-xs p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-900"></div>
+
     <!-- Aviso de Limitación Técnica y Comparativa con VALIDe -->
     <div class="mt-8 p-5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-2">
       <div class="flex items-center gap-2 font-bold text-slate-800 text-sm">
@@ -1325,4 +1347,44 @@
       signaturesList.innerHTML = "";
     }
   }
+
+  const validatorFeedbackMsg = document.getElementById("validator-feedback-msg");
+  const validatorFeedbackPills = document.querySelectorAll(".validator-feedback-pill");
+  validatorFeedbackPills.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const outcome = btn.getAttribute("data-outcome") || "unknown";
+      validatorFeedbackPills.forEach((b) => {
+        b.classList.remove("border-emerald-500", "bg-emerald-50", "text-emerald-900", "border-amber-500", "bg-amber-50", "text-amber-900");
+      });
+      if (outcome === "ok") {
+        btn.classList.add("border-emerald-500", "bg-emerald-50", "text-emerald-900");
+      } else {
+        btn.classList.add("border-amber-500", "bg-amber-50", "text-amber-900");
+      }
+
+      if (validatorFeedbackMsg) {
+        validatorFeedbackMsg.textContent = "";
+        const p = document.createElement("p");
+        if (outcome === "ok") {
+          p.textContent = "¡Gracias por confirmarlo! Si necesitas aplicar una nueva firma PAdES sin AutoFirma, visita el ";
+          const a = document.createElement("a");
+          a.href = "/";
+          a.className = "font-bold text-blue-700 underline hover:text-blue-900";
+          a.textContent = "Firmador Principal de PDF →";
+          p.appendChild(a);
+        } else {
+          p.textContent = "Si el inspector marcó un aviso o ByteRange roto, puedes contrastar o escribirnos en ";
+          const a = document.createElement("a");
+          a.href = "/contacto/";
+          a.className = "font-bold text-blue-700 underline hover:text-blue-900";
+          a.textContent = "Contacto y Soporte →";
+          p.appendChild(a);
+        }
+        validatorFeedbackMsg.appendChild(p);
+        validatorFeedbackMsg.classList.remove("hidden");
+      }
+
+      trackEvent('post_tool_feedback', { outcome, tool_name: 'validator' });
+    });
+  });
 </script>
