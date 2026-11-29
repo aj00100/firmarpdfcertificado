@@ -32,8 +32,8 @@ const faqs = [
 ---
 
 <Layout
-  title="Firmar PDF con Certificado Digital en iPhone, iPad y Mac (Sin Instalar Apps)"
-  description="Firma archivos PDF desde Safari en macOS, iOS y iPadOS con tu certificado digital .p12. Sin Java, sin errores Broken pipe de AutoFirma y con validez eIDAS."
+  title="Firmar PDF con Certificado Digital en Mac e iPhone (Sin AutoFirma)"
+  description="Firma PDFs en Safari (macOS/iOS) con tu .p12 FNMT sin instalar AutoFirma ni Java. 100% en tu navegador, cero subidas a servidores."
   canonicalPath="/firmar-pdf-certificado-mac-iphone/"
 >
   <!-- Hero Section -->
@@ -47,11 +47,24 @@ const faqs = [
           <span>Safari, macOS, iOS y iPadOS · 100% en Navegador</span>
         </span>
         <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-          Firmar PDF con Certificado Digital en iPhone, iPad y Mac
+          Firmar PDF con Certificado Digital en Mac e iPhone (Sin AutoFirma)
         </h1>
         <p class="text-sm sm:text-base text-slate-600 mt-2.5 leading-relaxed">
-          Firma documentos oficiales en segundos desde Safari en macOS y dispositivos Apple sin instalar Java ni lidiar con los bloqueos de AutoFirma.
+          Firma documentos oficiales en segundos desde Safari en macOS y dispositivos Apple sin instalar Java, evitando el error <em>Broken pipe</em> de AutoFirma y la firma meramente visual de Vista Previa.
         </p>
+        <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
+          <span class="px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full">✓ Nativo Apple Silicon M1–M4</span>
+          <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔒 0 Bytes Subidos (RAM Safari)</span>
+          <a href="#signing-studio" class="px-3 py-1 bg-slate-900 text-white rounded-full hover:bg-blue-700 transition-colors">📱 Tengo mi .p12 en Archivos →</a>
+        </div>
+      </div>
+
+      <!-- Vista Previa Warning Callout -->
+      <div class="max-w-4xl mx-auto mb-4 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-950 flex items-start gap-2.5 text-left">
+        <span class="text-base select-none">🛑</span>
+        <div>
+          <strong>¿Por qué no sirve "Vista Previa" de macOS?</strong> La herramienta de firma integrada en <em>Vista Previa</em> únicamente inserta un trazo o imagen visual sin clave privada X.509 ni estándar PAdES, por lo que es rechazada en la AEAT, Seguridad Social y LexNET. Usa el firmador inferior con tu copia <code>.p12</code> para generar firma criptográfica oficial.
+        </div>
       </div>
 
       <!-- Apple Dual-Ecosystem Switcher -->
@@ -119,13 +132,10 @@ const faqs = [
         <span>Ecosistema macOS, iOS y iPadOS sin dependencias</span>
       </div>
       <h2 class="text-2xl font-bold text-slate-900 tracking-tight">
-        Guía de firma con certificado digital en Mac, iPhone y iPad (Safari) sin AutoFirma
+        ¿Por qué usar un firmador web PAdES en Safari para Mac e iPhone en lugar de AutoFirma o Vista Previa?
       </h2>
       <p class="text-slate-600 mt-3">
-        Los usuarios de Apple (macOS y iOS) sufren históricamente las mayores incompatibilidades con las sedes electrónicas públicas de la Administración española y la aplicación oficial AutoFirma. Desde el error <em>"Broken pipe"</em> en Safari hasta el bloqueo de aplicaciones de desarrolladores no identificados por Gatekeeper en macOS Sonoma y Sequoia, tramitar un documento puede convertirse en una pesadilla.
-      </p>
-      <p class="text-slate-600">
-        En <strong>FirmarPDFCertificado.com</strong> resolvemos esta barrera técnica ofreciendo una solución 100% web que procesa tus archivos criptográficamente dentro de la memoria RAM de tu propio navegador Safari o Chrome, sin requerir Java ni instalaciones que comprometan la seguridad de tu equipo:
+        Firmar un documento PDF en <strong>macOS (Apple Silicon M1–M4)</strong> o <strong>iPhone/iPad (iOS/iPadOS)</strong> falla habitualmente por dos motivos técnicos: la aplicación oficial <a href="https://firmaelectronica.gob.es/ciudadanos/descargas" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">AutoFirma</a> depende de sockets locales (<code>ws://localhost:17272</code>) bloqueados con el error <em>Broken pipe</em> bajo Gatekeeper en macOS Sequoia y Sonoma, mientras que en iOS el sandbox impide a Safari acceder a perfiles instalados en Ajustes. Por otro lado, la función de firma de Vista Previa solo estampa un dibujo sin respaldo criptográfico. Al cargar tu copia <code>.p12</code> exportada desde Acceso a Llaveros o desde la app Archivos de la <a href="https://www.sede.fnmt.gob.es/certificados/persona-fisica" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">FNMT-RCM</a>, nuestro motor WebCrypto genera en menos de 2 segundos una firma electrónica avanzada <strong>PAdES-B-B</strong> conforme al Reglamento eIDAS (UE 910/2014) directamente en la memoria RAM del navegador, sin subir ningún archivo a servidores externos.
       </p>
 
       <div class="space-y-4 my-8 not-prose">

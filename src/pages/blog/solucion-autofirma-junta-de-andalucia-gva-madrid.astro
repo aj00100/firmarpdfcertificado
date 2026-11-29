@@ -21,8 +21,8 @@ const faqs = [
 ---
 
 <Layout
-  title="AutoFirma Junta de Andalucía, GVA y Madrid: Solución Si No Deja Firmar"
-  description="¿Falla AutoFirma en la Junta de Andalucía, Generalitat Valenciana (GVA) o Comunidad de Madrid? Soluciona los bloqueos en Windows 11 y Mac o firma tu PDF online al instante."
+  title="AutoFirma No Funciona en Junta Andalucía, GVA o Madrid [2026]"
+  description="Corrige conflictos entre AutoFirma Estatal (v1.9/1.9.2) y Junta Andalucía, Restaurar Instalación y firma tu PDF local en segundos."
   canonicalPath="/blog/solucion-autofirma-junta-de-andalucia-gva-madrid/"
 >
   <header class="py-10 bg-gradient-to-b from-blue-50/70 to-white border-b border-slate-200">
@@ -40,11 +40,11 @@ const faqs = [
       </div>
 
       <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
-        Solución a los Fallos de AutoFirma en la Junta de Andalucía, Generalitat Valenciana (GVA) y Comunidad de Madrid
+        AutoFirma No Funciona en Junta de Andalucía, GVA o Madrid: Diagnóstico y Firma Directa
       </h1>
 
       <p class="text-sm sm:text-base text-slate-600 mt-3 leading-relaxed">
-        Si estás intentando presentar una subvención, beca, inscripción en bolsa de empleo (SAS / Conselleria) o recurso administrativo y aparece el aviso <strong>"No se ha podido conectar con AutoFirma"</strong>, aquí tienes la vía rápida para firmar tus documentos PDF y completar el registro.
+        Si estás intentando presentar una subvención, beca, inscripción en bolsa de empleo (SAS / Conselleria) o recurso administrativo y aparece el aviso <strong>"No se ha podido conectar con AutoFirma"</strong>, resuelve los conflictos entre versiones autonómicas y estatales o firma tus PDF locales al instante.
       </p>
     </div>
   </header>
@@ -80,14 +80,55 @@ const faqs = [
         />
       </div>
 
+      <!-- 4-Layer Diagnostic Matrix + AIO 145w Chunk -->
+      <div class="space-y-5">
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
+          ¿Por qué falla AutoFirma en Junta de Andalucía, GVA y Comunidad de Madrid y cómo arreglarlo en 4 capas?
+        </h2>
+        <p>
+          Los bloqueos de <a href="https://firmaelectronica.gob.es/ciudadanos/descargas" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">AutoFirma</a> en las sedes electrónicas de la <a href="https://www.juntadeandalucia.es/servicios/tramites.html" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Junta de Andalucía</a>, la Generalitat Valenciana y la Comunidad de Madrid se deben casi siempre a la convivencia en el mismo equipo de un paquete autonómico antiguo junto a la versión estatal <strong>AutoFirma v1.9 / v1.9.2</strong>, que secuestran el protocolo <code>afirma://</code> o rompen el certificado raíz local <code>127.0.0.1</code>. Desinstalar por completo ambas compilaciones, reiniciar, instalar únicamente la última compilación estatal como administrador y ejecutar <strong>Herramientas &rarr; Restaurar instalación</strong> corrige el 90 % de los errores en Windows 11 y macOS. Cuando necesites adjuntar solicitudes o anexos en PDF sin esperar soporte técnico, firmar el documento previamente en memoria RAM con formato <strong>PAdES-B-B</strong> permite entregarlo ya sellado en PEG, Trámite Z o Registro Electrónico.
+        </p>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="p-3 font-bold">Capa de Diagnóstico</th>
+                <th class="p-3 font-bold">Fallo Frecuente en Autonómicas</th>
+                <th class="p-3 font-bold">Acción Correctiva Inmediata</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 text-slate-700">
+              <tr>
+                <td class="p-3 font-semibold text-slate-900">1. App Local</td>
+                <td class="p-3">Conflicto Junta Andalucía antiguo vs. AutoFirma Estatal v1.9/1.9.2.</td>
+                <td class="p-3">Desinstalar todas las versiones previas e instalar solo Estatal v1.9.2 como Admin.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-semibold text-slate-900">2. Almacén Certificados</td>
+                <td class="p-3">Firefox (<code>cert9.db</code>) o ACCV sin confianza raíz; Mac sin <code>AutoFirma ROOT</code>.</td>
+                <td class="p-3">Ejecutar <em>Restaurar instalación</em> o exportar copia <code>.p12</code> para firma local.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-semibold text-slate-900">3. Protocolo Navegador</td>
+                <td class="p-3">Bloqueo del enlace <code>afirma://</code> o puerto <code>127.0.0.1</code> por antivirus/firewall.</td>
+                <td class="p-3">Abrir en Edge/Chrome sin bloqueadores o revisar solución <a href="/ayuda/error-saf-45/" class="text-blue-700 font-semibold underline">Error SAF_45</a>.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-semibold text-slate-900">4. Sede Electrónica</td>
+                <td class="p-3">Fallo en firma directa dentro de PEG Andalucía, Trámite Z (GVA) o Madrid.</td>
+                <td class="p-3">Firmar PDF antes en <a href="/firmar-pdf-sin-autofirma/" class="text-blue-700 font-semibold underline">Firmar sin AutoFirma</a> y subir como anexo firmado.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Breakdown by Autonomous Community -->
       <div class="space-y-4">
         <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
-          Por qué falla AutoFirma en las sedes autonómicas y cómo resolverlo según tu comunidad
+          Guía rápida por sede electrónica autonómica
         </h2>
-        <p>
-          Cada comunidad autónoma utiliza su propio motor de validación en su sede electrónica, lo que provoca conflictos frecuentes entre la versión estatal de AutoFirma y los componentes autonómicos. La vía más rápida para no perder plazos administrativos es <a href="/firmar-pdf-sin-autofirma/" class="text-blue-700 hover:text-blue-900 font-semibold underline">firmar el PDF sin AutoFirma directamente desde el navegador</a> o <a href="/ayuda/error-saf-45/" class="text-blue-700 hover:text-blue-900 font-semibold underline">solucionar el error SAF_45 y los bloqueos de conexión de AutoFirma</a> si requieres firma directa en pasarela.
-        </p>
 
         <div class="space-y-4 mt-4">
           <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
@@ -138,14 +179,18 @@ const faqs = [
     "dateModified": "2026-11-05",
     "author": {
       "@type": "Organization",
-      "name": "FirmarPDFCertificado",
-      "url": "https://firmarpdfcertificado.com/"
+      "@id": "https://firmarpdfcertificado.com/sobre-nosotros/#editorial-team",
+      "name": "Equipo Técnico de FirmarPDFCertificado.com",
+      "url": "https://firmarpdfcertificado.com/sobre-nosotros/"
     },
     "publisher": {
-      "@type": "Organization",
-      "name": "FirmarPDFCertificado",
-      "url": "https://firmarpdfcertificado.com/"
+      "@id": "https://firmarpdfcertificado.com/#organization"
     },
+    "citation": [
+      "https://firmaelectronica.gob.es/",
+      "https://www.sede.fnmt.gob.es/",
+      "https://www.boe.es/buscar/act.php?id=BOE-A-2020-14046"
+    ],
     "mainEntityOfPage": {
       "@type": "WebPage",
       "@id": "https://firmarpdfcertificado.com/blog/solucion-autofirma-junta-de-andalucia-gva-madrid/"

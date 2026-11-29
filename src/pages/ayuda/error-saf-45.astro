@@ -5,22 +5,26 @@ import SigningStudio from '../../components/SigningStudio.astro';
 ---
 
 <Layout
-  title="Solución Error SAF_45 y Fallos de Conexión en AutoFirma (2026)"
-  description="¿Te aparece el Error SAF_45 en AutoFirma al firmar en la AEAT o Sede Electrónica? Descubre las causas y firma tu documento PDF online de forma inmediata."
+  title="Error SAF_45 AutoFirma: Solución Socket y Puerto [2026]"
+  description="Resuelve SocketOperationException (SAF_45) en AutoFirma: Restaurar instalación, puerto localhost/antivirus o firma ya sin AutoFirma."
   canonicalPath="/ayuda/error-saf-45/"
 >
   <!-- Hero Section -->
   <header class="py-12 bg-gradient-to-b from-rose-50/70 to-transparent border-b border-slate-200">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
       <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-100 text-rose-800 rounded-full text-xs font-semibold mb-4">
-        <span>🚨</span> Diagnóstico y Solución Inmediata
+        <span>🚨</span> Diagnóstico SocketOperationException · Solución Inmediata
       </div>
       <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-        Solución al Error SAF_45 y Bloqueos de AutoFirma
+        Error SAF_45 AutoFirma: Solución Socket y Puerto Local
       </h1>
       <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto">
-        ¿AutoFirma se queda cargando, no se conecta con el navegador o lanza el código <strong>SAF_45</strong> en mitad de un trámite urgente de la AEAT o DGT?
+        ¿AutoFirma lanza <code>SocketOperationException</code> (<strong>SAF_45</strong>), se queda girando o no conecta con Chrome, Edge o Safari en mitad de un trámite urgente en AEAT, DGT o LexNET?
       </p>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
+        <span class="px-3 py-1 bg-white border border-slate-200 rounded-full">✓ 3 Pasos Oficiales (v1.9 / 1.9.2)</span>
+        <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔒 Alternativa PAdES en RAM Sin Puertos</span>
+      </div>
     </div>
   </header>
 
@@ -55,10 +59,12 @@ import SigningStudio from '../../components/SigningStudio.astro';
   <article class="py-12 bg-white">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-10">
 
-      <div>
-        <h2 class="text-2xl font-bold text-slate-900 tracking-tight">¿Qué significa el Error SAF_45 en AutoFirma?</h2>
-        <p class="text-slate-600 text-sm mt-3 leading-relaxed">
-          El error <strong>SAF_45</strong> es una respuesta genérica del cliente de firma del Ministerio de Asuntos Económicos y Transformación Digital que indica que <strong>el navegador no ha podido establecer comunicación con la aplicación local AutoFirma</strong> (o que la conexión se ha interrumpido abruptamente antes de devolver el documento firmado).
+      <div class="p-6 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          ¿Qué significa es.gob.afirma.standalone.protocol.SocketOperationException (Error SAF_45) y cómo se soluciona?
+        </h2>
+        <p class="text-slate-700 text-sm sm:text-base leading-relaxed">
+          La excepción <code>es.gob.afirma.standalone.protocol.SocketOperationException</code> (código <strong>SAF_45</strong>) del cliente de escritorio <a href="https://firmaelectronica.gob.es/ciudadanos/descargas" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">AutoFirma</a> se produce cuando Chrome, Edge, Firefox o Safari no logran abrir o mantener el túnel TLS/WebSocket local en <code>127.0.0.1</code> (puerto <code>7171</code> o puerto aleatorio) por tres causas concretas: certificado raíz <code>AutoFirma ROOT</code> sin confianza tras actualizar el navegador, bloqueo de tráfico loopback por antivirus o cortafuegos (Avast, AVG, Norton, McAfee) o conflicto de versiones Java entre AutoFirma Estatal (v1.9 / v1.9.2) y paquetes autonómicos antiguos. Ejecutar <strong>Herramientas &rarr; Restaurar instalación</strong> con permisos de administrador resuelve el certificado local en la mayoría de equipos Windows 11, y para presentar PDFs ya firmados en registros públicos sin depender de sockets locales basta firmar directamente en memoria RAM con formato PAdES-B-B.
         </p>
       </div>
 

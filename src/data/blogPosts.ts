@@ -10,6 +10,16 @@ export interface BlogPostMeta {
 }
 
 export const publishedBlogPosts: BlogPostMeta[] = [
+  {
+    slug: 'se-puede-firmar-pdf-con-midni-dnie-app-fnmt',
+    title: '¿Se Puede Firmar PDF con MiDNI, Cartera Digital, DNIe o App FNMT?',
+    description:
+      'Descubre por qué MiDNI (RD 255/2025) solo acredita en persona hoy y compara Cartera Digital, DNIe 4.0, App FNMT y certificado .p12 en nuestra matriz interactiva.',
+    category: 'Identidad Digital y Móvil',
+    readTime: '6 min de lectura',
+    updatedDate: '29 de noviembre de 2026',
+    badgeColor: 'indigo',
+  },
   // ==========================================
   // WAVE 2 (8 Nov 2026): Pure PDF Signing & B2B/Legal Mandatory Signatures
   // ==========================================

@@ -48,8 +48,8 @@ const faqs = [
 ---
 
 <Layout
-  title="Firmar PDF con Certificado Digital (FNMT y DNIe) — FirmarPDFCertificado"
-  description="Firmar PDF con certificado digital FNMT o DNIe online gratis y sin AutoFirma. Firma documentos en tu navegador con validez eIDAS, sin Java y 100% privado en RAM."
+  title="Firmar PDF con Certificado Digital Online Gratis (Sin Subir Archivos)"
+  description="Firma PDF con certificado FNMT (.p12/.pfx) o DNIe 100% en tu navegador. PAdES válido en AEAT, Seguridad Social y LexNET. Sin AutoFirma ni Java."
   canonicalPath="/"
 >
   <!-- Hero Section with Visible Trust & Policy Links (AdSense Best Practice) -->
@@ -65,10 +65,15 @@ const faqs = [
         Firma digital criptográfica avanzada con tu certificado oficial <strong>FNMT (.p12 / .pfx), DNIe, ACCV, Camerfirma o idCAT</strong>. Sin Java, sin errores de <strong>AutoFirma</strong> y con plena validez jurídica conforme al Reglamento eIDAS y Ley 6/2020.
       </p>
 
+      <!-- Desktop & Mobile Trust Strip -->
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
+        <span class="px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full">✓ PAdES-B-B / ISO 32000-1</span>
+        <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔒 0 Bytes Subidos (Solo RAM)</span>
+        <span class="px-3 py-1 bg-slate-100 text-slate-800 border border-slate-200 rounded-full">💻 Windows 11 / macOS / iOS</span>
+      </div>
+
       <!-- Visible Above-the-Fold Trust & Policy Links required by AdSense Reviewers -->
-      <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold text-slate-500">
-        <span class="px-2.5 py-1 bg-white border border-slate-200 rounded-md">🔒 100% Local en RAM (Cero Subidas)</span>
-        <span>·</span>
+      <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold text-slate-500">
         <a href="/sobre-nosotros/" class="hover:text-blue-600 underline">Sobre Nosotros</a>
         <span>·</span>
         <a href="/contacto/" class="hover:text-blue-600 underline">Contacto y Soporte</a>
@@ -87,22 +92,30 @@ const faqs = [
 
   <!-- Quick Action Bar for Complementary Tools -->
   <section class="max-w-4xl mx-auto px-4 sm:px-6 my-6">
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
       <a href="/validar-firma-digital-pdf/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
         <span class="text-lg block">🔍</span>
         <span class="text-xs font-bold text-slate-800 block mt-0.5">Validar PDF Firmado</span>
       </a>
       <a href="/cofirmar-pdf-dos-firmas/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
         <span class="text-lg block">👥</span>
-        <span class="text-xs font-bold text-slate-800 block mt-0.5">Cofirmar (2 o 3 Firmas)</span>
+        <span class="text-xs font-bold text-slate-800 block mt-0.5">Cofirmar (2 o 3)</span>
       </a>
       <a href="/comprobar-validez-certificado-digital/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
         <span class="text-lg block">⏳</span>
         <span class="text-xs font-bold text-slate-800 block mt-0.5">¿Certificado Caducado?</span>
       </a>
-      <a href="/ayuda/exportar-certificado-fnmt/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
-        <span class="text-lg block">📤</span>
-        <span class="text-xs font-bold text-slate-800 block mt-0.5">Cómo Exportar .p12</span>
+      <a href="/ayuda/error-saf-45/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
+        <span class="text-lg block">🛠️</span>
+        <span class="text-xs font-bold text-slate-800 block mt-0.5">Error SAF_45</span>
+      </a>
+      <a href="/firmar-pdf-certificado-mac-iphone/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
+        <span class="text-lg block">🍎</span>
+        <span class="text-xs font-bold text-slate-800 block mt-0.5">Mac y iPhone</span>
+      </a>
+      <a href="/verificador-qr-verifactu/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
+        <span class="text-lg block">📱</span>
+        <span class="text-xs font-bold text-slate-800 block mt-0.5">QR VeriFactu 2028</span>
       </a>
     </div>
   </section>
@@ -110,6 +123,16 @@ const faqs = [
   <!-- Comprehensive 2,500+ Word Legal, Technical & Procedural Guide -->
   <article class="py-12 bg-white border-t border-slate-200 mt-8">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 space-y-16 text-slate-700 text-sm sm:text-base leading-relaxed">
+
+      <!-- AIO Standalone Definition Block (145w, official BOE/FNMT/AEAT citations) -->
+      <section class="p-6 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+          ¿Qué validez legal tiene firmar un PDF con certificado digital online sin AutoFirma?
+        </h2>
+        <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+          La firma electrónica avanzada en formato <strong>PAdES-B-B</strong> (estándar europeo ETSI EN 319 142-1 e ISO 32000-1) realizada directamente en el navegador tiene exactamente la misma validez jurídica que AutoFirma o Adobe Acrobat Reader en España. Al utilizar un certificado cualificado X.509 emitido por la <a href="https://www.sede.fnmt.gob.es/certificados/persona-fisica" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">FNMT-RCM</a>, DNIe, Camerfirma o ACCV junto al atributo obligatorio <code>signingCertificateV2</code> y huella SHA-256, el PDF resultante cumple íntegramente el <a href="https://www.boe.es/buscar/doc.php?id=DOUE-L-2014-81824" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Reglamento (UE) 910/2014 (eIDAS)</a> y la <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2020-14046" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Ley 6/2020</a>. Como el descifrado PKCS#12 y el cálculo criptográfico ocurren al 100% en memoria RAM local mediante WebCrypto sin subir ningún byte a servidores externos, garantiza el secreto profesional ante la <a href="https://sede.agenciatributaria.gob.es/" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Agencia Tributaria (AEAT)</a>, Seguridad Social, DGT y LexNET, compatible con Windows 11, macOS e iOS.
+        </p>
+      </section>
 
       <!-- Section 1: 3-Step Visual Workflow -->
       <section>

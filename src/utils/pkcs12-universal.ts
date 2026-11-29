@@ -677,3 +677,71 @@ export async function parseUniversalPkcs12(
   const { certs, privateKey } = await unpackAuthenticatedSafe(authSafeCI, password);
   return { certs, privateKey, engine: 'webcrypto-pbes2', integrity: 'unverified' };
 }
+
+export interface Pkcs12CipherProfile {
+  macScheme: string;
+  cipherLabel: string;
+  windows11Modern: boolean;
+}
+
+/**
+ * Inspects outer PKCS#12 ASN.1 OIDs for human-readable cipher and MAC diagnostics
+ * (read-only metadata inspection; does not alter strict validation behavior).
+ */
+export function inspectPkcs12CipherProfile(p12Input: ArrayBuffer | Uint8Array): Pkcs12CipherProfile {
+  const u8 = p12Input instanceof Uint8Array ? p12Input : new Uint8Array(p12Input);
+  const foundOids = new Set<string>();
+
+  function collectOids(node: any, depth = 0): void {
+    if (!node || depth > 24) return;
+    if (node.type === forge.asn1.Type.OID && typeof node.value === 'string') {
+      try {
+        foundOids.add(forge.asn1.derToOid(node.value));
+      } catch {
+        // Ignore malformed OID nodes in diagnostic scan
+      }
+    }
+    if (Array.isArray(node.value)) {
+      for (const child of node.value) collectOids(child, depth + 1);
+    }
+  }
+
+  try {
+    const asn1 = forge.asn1.fromDer(forge.util.createBuffer(u8), { strict: false, decodeBitStrings: false });
+    collectOids(asn1);
+  } catch {
+    return { macScheme: 'Desconocido', cipherLabel: 'Estándar PKCS#12', windows11Modern: false };
+  }
+
+  const macScheme = foundOids.has(OID.pbmac1)
+    ? 'RFC 9879 PBMAC1 (PBKDF2-HMAC-SHA256+)'
+    : foundOids.has('2.16.840.1.101.3.4.2.1')
+      ? 'HMAC-SHA256 PKCS#12'
+      : 'PKCS#12 MAC Estándar';
+
+  if (foundOids.has(OID.aes256CBC) || foundOids.has(OID.pkcs5PBES2)) {
+    const aesBits = foundOids.has(OID.aes256CBC)
+      ? 'AES-256-CBC'
+      : foundOids.has(OID.aes192CBC)
+        ? 'AES-192-CBC'
+        : foundOids.has(OID.aes128CBC)
+          ? 'AES-128-CBC'
+          : 'PBES2';
+    return {
+      macScheme,
+      cipherLabel: `PBES2 ${aesBits} (Windows 11 / OpenSSL 3 / macOS)`,
+      windows11Modern: true,
+    };
+  }
+
+  if (foundOids.has(OID.pbeWithSHAAnd40BitRC2) || foundOids.has(OID.pbeWithSHAAnd3Key3DES)) {
+    const legacyAlg = foundOids.has(OID.pbeWithSHAAnd40BitRC2) ? 'RC2-40 + 3DES' : '3DES-CBC';
+    return {
+      macScheme,
+      cipherLabel: `Legado ${legacyAlg} (Compatible AutoFirma / Java)`,
+      windows11Modern: false,
+    };
+  }
+
+  return { macScheme, cipherLabel: 'PKCS#12 Estándar', windows11Modern: false };
+}

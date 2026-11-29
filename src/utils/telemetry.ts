@@ -32,7 +32,9 @@ export type TelemetryEvent =
   | 'blog_tool_click'
   | 'diagnostic_helper_select'
   | 'post_sign_feedback'
-  | 'post_tool_feedback';
+  | 'post_tool_feedback'
+  | 'verifactu_qr_checked'
+  | 'midni_matrix_select';
 
 export interface TelemetryProps {
   [key: string]: string | number | boolean | undefined;

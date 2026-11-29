@@ -1,0 +1,504 @@
+---
+// src/pages/verificador-qr-verifactu.astro
+import Layout from '../layouts/Layout.astro';
+import ToolFeedbackBar from '../components/ToolFeedbackBar.astro';
+
+const faqs = [
+  {
+    q: "¿Qué debe contener exactamente el código QR tributario de una factura VeriFactu?",
+    a: "Según el artículo 21 de la Orden HAC/1177/2024 (BOE-A-2024-22138), el código QR debe cumplir el estándar ISO/IEC 18004 con nivel de corrección de errores M, medir entre 30×30 mm y 40×40 mm e incluir la URL oficial de la AEAT (ValidarQR o ValidarQRNoVerifactu) con cuatro parámetros obligatorios: nif del emisor, numserie codificado en URL, fecha en formato DD-MM-YYYY e importe total con punto decimal y sin separador de miles."
+  },
+  {
+    q: "¿Cuándo entra en vigor VeriFactu tras el Real Decreto-ley 43/2026?",
+    a: "El Real Decreto-ley 43/2026 (BOE-A-2026-24701, publicado el 25 de noviembre de 2026 y pendiente de convalidación parlamentaria en el plazo de 30 días) unifica la obligación de adaptar los sistemas informáticos de facturación (SIF) tanto para sociedades como para autónomos antes del 6 de octubre de 2028. Las empresas que facturen más de 8 millones de euros mantienen su hito de factura electrónica B2B el 6 de octubre de 2027, y los fabricantes de software siguen obligados desde el 29 de julio de 2025."
+  },
+  {
+    q: "¿Cuál es la diferencia entre los rótulos VERI*FACTU y NO VERI*FACTU en el QR?",
+    a: "En modalidad VERI*FACTU (remisión continua a Hacienda), el QR apunta a /wlpl/TIKE-CONT/ValidarQR y debe mostrar el encabezado 'QR tributario:' y el pie 'VERI*FACTU' (o 'Factura verificable en la sede electrónica de la AEAT'). En modalidad local NO VERI*FACTU apunta a ValidarQRNoVerifactu, omite la frase VERI*FACTU y exige firma electrónica del registro de facturación y log de eventos en el propio equipo."
+  },
+  {
+    q: "¿Se pueden modificar o borrar facturas emitidas una vez generado el registro?",
+    a: "No. Los artículos 10 (registro de alta) y 11 (registro de anulación) del Real Decreto 1007/2023 prohíben alterar o borrar facturas encadenadas; cualquier corrección exige generar un registro de anulación o factura rectificativa independiente. El incumplimiento del artículo 201 bis de la LGT conlleva sanciones de 50.000 euros por ejercicio para el usuario y hasta 150.000 euros para software de doble uso."
+  }
+];
+---
+
+<Layout
+  title="Verificador QR VeriFactu y Calculadora Plazos RDL 43/2026 (RAM)"
+  description="Audita gratis en tu navegador la URL y parámetros del QR VeriFactu (Orden HAC/1177/2024: nif, numserie, fecha, importe) y calcula tu fecha límite RDL 43/2026 (2028)."
+  canonicalPath="/verificador-qr-verifactu/"
+>
+  <!-- Hero -->
+  <header class="py-10 sm:py-12 bg-gradient-to-b from-amber-50/70 to-transparent border-b border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
+      <div class="flex flex-wrap items-center justify-center gap-2 mb-3">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-900 rounded-full text-xs font-bold">
+          <span>⚖️</span> Orden HAC/1177/2024 (Art. 21) · RDL 43/2026 (BOE 25 Nov 2026)
+        </span>
+        <span class="inline-flex items-center px-2.5 py-1 bg-blue-50 text-blue-900 border border-blue-200 rounded-full text-[11px] font-bold">
+          Pendiente de convalidación parlamentaria (plazo 30 días)
+        </span>
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+        Verificador QR VeriFactu y Plazos 2028
+      </h1>
+      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto">
+        Comprueba en tu navegador si la URL del <strong>QR tributario</strong> de una factura cumple los 4 parámetros de la AEAT (<code>nif</code>, <code>numserie</code>, <code>fecha</code>, <code>importe</code>) y calcula tu fecha límite bajo el <strong>Real Decreto-ley 43/2026</strong>.
+      </p>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
+        <span class="px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full">✓ 30×30–40×40 mm · ISO/IEC 18004 Nivel M</span>
+        <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔒 0 Bytes Subidos (Solo RAM)</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Interactive VeriFactu Inspector -->
+  <section class="py-10 bg-slate-50 border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden">
+        <div class="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold tracking-tight flex items-center gap-2">
+              <span>📲</span> Auditor Técnico de QR Tributario VeriFactu (AEAT TIKE-CONT)
+            </h2>
+            <p class="text-xs text-slate-300 mt-0.5">
+              Pega la URL decodificada del QR o arrastra un PDF de factura / captura del código QR para inspeccionarla en memoria RAM.
+            </p>
+          </div>
+          <span class="text-xs bg-emerald-950 border border-emerald-700 text-emerald-300 px-3 py-1 rounded-full font-medium">
+            Orden HAC/1177/2024 · Local
+          </span>
+        </div>
+
+        <div class="p-6 md:p-8 space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- URL Input -->
+            <div class="lg:col-span-7 space-y-3">
+              <label for="vf-url-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                1. Pega el enlace contenido en el QR tributario
+              </label>
+              <textarea
+                id="vf-url-input"
+                rows="3"
+                placeholder="https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=B12345674&numserie=FAC-2026-001&fecha=29-11-2026&importe=121.00"
+                class="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 outline-none"
+              ></textarea>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="vf-audit-btn"
+                  type="button"
+                  class="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs rounded-lg shadow-xs transition-colors cursor-pointer"
+                >
+                  🔍 Auditar Parámetros QR
+                </button>
+                <button
+                  type="button"
+                  data-vf-sample="https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F2026-0042&fecha=29-11-2026&importe=121.00"
+                  class="vf-sample-btn px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] rounded-lg border border-slate-200 cursor-pointer"
+                >
+                  Ejemplo VERI*FACTU válido
+                </button>
+                <button
+                  type="button"
+                  data-vf-sample="https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQRNoVerifactu?nif=12345678Z&numserie=F2026-0043&fecha=2026-11-29&importe=1.250,50"
+                  class="vf-sample-btn px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-800 font-semibold text-[11px] rounded-lg border border-rose-200 cursor-pointer"
+                >
+                  Ejemplo con errores (fecha/coma)
+                </button>
+              </div>
+            </div>
+
+            <!-- File Dropzone (PDF or QR Image) -->
+            <div class="lg:col-span-5">
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                2. O carga PDF de factura / imagen del QR
+              </label>
+              <label
+                id="vf-file-dropzone"
+                for="vf-file-input"
+                class="flex flex-col items-center justify-center p-5 border-2 border-dashed border-slate-300 hover:border-blue-600 rounded-xl bg-slate-50/70 hover:bg-blue-50/40 cursor-pointer transition-all text-center min-h-[138px]"
+              >
+                <input id="vf-file-input" type="file" accept=".pdf,image/png,image/jpeg,image/webp" class="sr-only" />
+                <span class="text-2xl mb-1.5">📄</span>
+                <span id="vf-file-title" class="text-xs font-bold text-slate-800">
+                  Selecciona PDF o captura PNG/JPG del QR
+                </span>
+                <span id="vf-file-sub" class="text-[11px] text-slate-500 mt-1">
+                  Extrae enlaces TIKE-CONT de PDFs o lee QR en Chrome/Edge/Android sin subir nada.
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div id="vf-status" class="hidden rounded-xl p-4 text-xs font-medium border"></div>
+
+          <!-- Audit Result Box -->
+          <div id="vf-result" class="hidden space-y-5 pt-2">
+            <div id="vf-banner" class="rounded-xl p-5 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <h3 id="vf-banner-title" class="text-base font-bold"></h3>
+                <p id="vf-banner-desc" class="text-xs leading-relaxed"></p>
+              </div>
+              <span id="vf-banner-badge" class="px-4 py-1.5 rounded-full text-xs font-extrabold shrink-0"></span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span class="text-slate-400 font-semibold block uppercase text-[10px]">Modalidad SIF</span>
+                <span id="vf-res-mod" class="text-slate-900 font-bold mt-1 block">—</span>
+              </div>
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span class="text-slate-400 font-semibold block uppercase text-[10px]">Entorno AEAT</span>
+                <span id="vf-res-env" class="text-slate-900 font-bold mt-1 block">—</span>
+              </div>
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span class="text-slate-400 font-semibold block uppercase text-[10px]">Rótulo Superior</span>
+                <span id="vf-res-label" class="text-slate-900 font-bold mt-1 block">—</span>
+              </div>
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span class="text-slate-400 font-semibold block uppercase text-[10px]">Pie Exigido (Art. 21)</span>
+                <span id="vf-res-footer" class="text-slate-900 font-bold mt-1 block">—</span>
+              </div>
+            </div>
+
+            <div id="vf-checks-list" class="space-y-2"></div>
+
+            <!-- Print & Record Rules Box -->
+            <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 space-y-1.5">
+              <strong class="text-slate-900 block">Checklist de impresión física y registro (Orden HAC/1177/2024 &amp; RD 1007/2023):</strong>
+              <ul class="list-disc pl-5 space-y-1">
+                <li>Tamaño del código QR: entre <strong>30×30 mm y 40×40 mm</strong> (incluida zona de respeto mínima de 2 mm; recomendados 6 mm).</li>
+                <li>Especificación técnica: <strong>ISO/IEC 18004</strong> con corrección de errores <strong>Nivel M</strong> y URL con caracteres URL-encoded.</li>
+                <li>Separación de eventos: los registros de <strong>alta (Art. 10)</strong> y <strong>anulación (Art. 11)</strong> son inalterables (revisa excepciones autorizadas del Art. 10.1 si aplica).</li>
+              </ul>
+            </div>
+
+            <ToolFeedbackBar
+              barId="verifactu-feedback-bar"
+              toolName="verifactu_qr"
+              question="¿Te resultó útil la auditoría del QR VeriFactu y plazos RDL 43/2026?"
+              okCtaText="¿Necesitas firmar tus facturas o contratos PDF con certificado FNMT? Usa nuestro"
+              okCtaHref="/firmar-factura-contrato-pdf-certificado/"
+              okCtaLabel="Firmador de Facturas PDF →"
+              issueCtaText="¿Tienes dudas sobre un parámetro concreto del QR? Revisa nuestra"
+              issueCtaHref="/blog/normativa-verifactu-multas-facturas-pdf/"
+              issueCtaLabel="Guía Completa VeriFactu 2028 →"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive RDL 43/2026 Deadline & B2B E-Invoice Calculator -->
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 md:p-8 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">
+              Calculadora de Plazo Oficial: Real Decreto-ley 43/2026 + Factura B2B
+            </h2>
+            <p class="text-xs text-slate-600 mt-1">
+              Selecciona tu perfil fiscal en España para ver tu fecha exacta de adaptación VeriFactu y factura electrónica B2B.
+            </p>
+          </div>
+          <span class="text-[11px] font-bold px-2.5 py-1 bg-amber-100 text-amber-900 rounded">BOE-A-2026-24701</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="vf-profile-buttons">
+          <button type="button" data-vf-profile="autonomo" class="vf-profile-btn p-3.5 text-left rounded-xl border-2 border-blue-600 bg-blue-50 cursor-pointer">
+            <span class="text-xs font-extrabold text-blue-950 block">Autónomo (Persona Física)</span>
+            <span class="text-[11px] text-blue-800 block mt-0.5">Estimación directa / módulos</span>
+          </button>
+          <button type="button" data-vf-profile="pyme" class="vf-profile-btn p-3.5 text-left rounded-xl border border-slate-200 bg-slate-50 hover:border-blue-400 cursor-pointer">
+            <span class="text-xs font-extrabold text-slate-900 block">Sociedad / Pyme (&le; 8M €)</span>
+            <span class="text-[11px] text-slate-600 block mt-0.5">S.L., S.A., Cooperativa</span>
+          </button>
+          <button type="button" data-vf-profile="granempresa" class="vf-profile-btn p-3.5 text-left rounded-xl border border-slate-200 bg-slate-50 hover:border-blue-400 cursor-pointer">
+            <span class="text-xs font-extrabold text-slate-900 block">Empresa (&gt; 8M €)</span>
+            <span class="text-[11px] text-slate-600 block mt-0.5">Facturación anual &gt; 8M €</span>
+          </button>
+          <button type="button" data-vf-profile="excluido" class="vf-profile-btn p-3.5 text-left rounded-xl border border-slate-200 bg-slate-50 hover:border-blue-400 cursor-pointer">
+            <span class="text-xs font-extrabold text-slate-900 block">SII o País Vasco / Navarra</span>
+            <span class="text-[11px] text-slate-600 block mt-0.5">TicketBAI o Suministro Inmediato</span>
+          </button>
+        </div>
+
+        <div id="vf-profile-output" class="p-5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 space-y-2">
+          <p><strong>Plazo VeriFactu (SIF RD 1007/2023):</strong> Antes del <strong>6 de octubre de 2028</strong> (unificado por Real Decreto-ley 43/2026; pendiente de convalidación parlamentaria en 30 días).</p>
+          <p><strong>Factura Electrónica B2B:</strong> Obligación de comunicar estado de pago a partir del <strong>6 de octubre de 2029</strong> (emisión/recepción alineada con pymes &le; 8M € el 6 de octubre de 2028).</p>
+          <p class="text-xs text-slate-600"><strong>Sanción Art. 201 bis LGT:</strong> 50.000 €/año por mantener o usar software de facturación no certificado (hasta 150.000 € para fabricantes).</p>
+        </div>
+
+        <!-- LSSI Art. 20 Compliant B2B Software Note -->
+        <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div class="text-xs text-amber-950 space-y-1">
+            <span class="inline-block px-2 py-0.5 bg-amber-200 text-amber-950 font-bold rounded text-[10px] uppercase">
+              Recomendación comercial (Afiliado · Art. 20 LSSI)
+            </span>
+            <p>Planifica una sola migración antes de 2028 con software homologado que ya genere QR VeriFactu y factura B2B.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <a
+              href="/r/holded/"
+              target="_blank"
+              rel="nofollow noopener sponsored"
+              data-aff-partner="holded"
+              class="vf-aff-link px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg"
+            >
+              Ver Holded →
+            </a>
+            <a
+              href="/r/qonto/"
+              target="_blank"
+              rel="nofollow noopener sponsored"
+              data-aff-partner="qonto"
+              class="vf-aff-link px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg"
+            >
+              Ver Qonto →
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AIO Statutory Specification Guide -->
+  <article class="py-12 bg-white">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-10 text-slate-700 text-sm sm:text-base leading-relaxed">
+      <section class="p-6 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          ¿Qué requisitos técnicos exige la Orden HAC/1177/2024 para validar un código QR VeriFactu?
+        </h2>
+        <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+          La <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2024-22138" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Orden HAC/1177/2024 (Art. 21)</a> y el <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2023-24840" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Real Decreto 1007/2023</a> establecen especificaciones técnicas estrictas para el código QR que todo sistema de facturación adaptado debe imprimir en las facturas antes del <strong>6 de octubre de 2028</strong> (plazo unificado por el <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2026-24701" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Real Decreto-ley 43/2026</a>, pendiente de convalidación parlamentaria en 30 días). El código gráfico debe seguir el estándar <strong>ISO/IEC 18004</strong> con corrección <strong>Nivel M</strong> y dimensiones entre <strong>30×30 mm y 40×40 mm</strong>, apuntando al servicio de cotejo de la <a href="https://sede.agenciatributaria.gob.es/" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Agencia Tributaria (AEAT)</a> mediante cuatro parámetros exactos: <code>nif</code>, <code>numserie</code> URL-encoded, <code>fecha</code> (<code>DD-MM-YYYY</code>) e <code>importe</code> con punto decimal sin separadores de miles.
+        </p>
+      </section>
+
+      <!-- Visible FAQs (No FAQPage JSON-LD per Phase 1 hygiene) -->
+      <section class="pt-6 border-t border-slate-200 space-y-4">
+        <h2 class="text-xl font-bold text-slate-900">Preguntas frecuentes sobre QR VeriFactu y RDL 43/2026</h2>
+        {faqs.map((f) => (
+          <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
+            <h3 class="text-base font-bold text-slate-900">{f.q}</h3>
+            <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">{f.a}</p>
+          </div>
+        ))}
+      </section>
+    </div>
+  </article>
+</Layout>
+
+<script>
+  import { auditVerifactuQrUrl, extractVerifactuUrlsFromPdfBytes } from '../utils/verifactu-qr';
+  import { trackEvent } from '../utils/telemetry';
+
+  trackEvent('tool_view', { studio: 'verifactu_qr' });
+
+  const urlInput = document.getElementById('vf-url-input') as HTMLTextAreaElement;
+  const auditBtn = document.getElementById('vf-audit-btn') as HTMLButtonElement;
+  const fileInput = document.getElementById('vf-file-input') as HTMLInputElement;
+  const fileDrop = document.getElementById('vf-file-dropzone') as HTMLElement;
+  const fileTitle = document.getElementById('vf-file-title') as HTMLElement;
+  const fileSub = document.getElementById('vf-file-sub') as HTMLElement;
+  const statusEl = document.getElementById('vf-status') as HTMLElement;
+  const resultEl = document.getElementById('vf-result') as HTMLElement;
+
+  const bannerEl = document.getElementById('vf-banner') as HTMLElement;
+  const bannerTitle = document.getElementById('vf-banner-title') as HTMLElement;
+  const bannerDesc = document.getElementById('vf-banner-desc') as HTMLElement;
+  const bannerBadge = document.getElementById('vf-banner-badge') as HTMLElement;
+
+  const resMod = document.getElementById('vf-res-mod') as HTMLElement;
+  const resEnv = document.getElementById('vf-res-env') as HTMLElement;
+  const resLabel = document.getElementById('vf-res-label') as HTMLElement;
+  const resFooter = document.getElementById('vf-res-footer') as HTMLElement;
+  const checksList = document.getElementById('vf-checks-list') as HTMLElement;
+
+  function setStatus(msg: string, isError = false) {
+    statusEl.classList.remove('hidden', 'bg-red-50', 'text-red-800', 'border-red-200', 'bg-blue-50', 'text-blue-800', 'border-blue-200');
+    if (isError) {
+      statusEl.classList.add('bg-red-50', 'text-red-800', 'border-red-200');
+    } else {
+      statusEl.classList.add('bg-blue-50', 'text-blue-800', 'border-blue-200');
+    }
+    statusEl.textContent = msg;
+  }
+
+  function runAudit(rawUrl: string) {
+    if (!rawUrl.trim()) {
+      setStatus('⚠️ Pega primero una URL del QR VeriFactu o carga un archivo.', true);
+      return;
+    }
+    statusEl.classList.add('hidden');
+    const res = auditVerifactuQrUrl(rawUrl);
+    resultEl.classList.remove('hidden');
+
+    resMod.textContent = res.modality;
+    resEnv.textContent = res.environment;
+    resLabel.textContent = res.requiredLabel;
+    resFooter.textContent = res.requiredFooter;
+
+    bannerEl.className = 'rounded-xl p-5 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
+    if (res.overall === 'valid') {
+      bannerEl.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-950');
+      bannerTitle.textContent = '✅ Estructura QR VeriFactu VÁLIDA según Orden HAC/1177/2024';
+      bannerDesc.textContent = 'Todos los parámetros obligatorios (nif, numserie, fecha DD-MM-YYYY e importe decimal con punto) y el endpoint AEAT cumplen la norma.';
+      bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-emerald-200 text-emerald-900 shrink-0';
+      bannerBadge.textContent = 'VÁLIDO · AEAT';
+    } else if (res.overall === 'warning') {
+      bannerEl.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-950');
+      bannerTitle.textContent = '⚠️ Estructura Válida en Entorno de Pruebas AEAT';
+      bannerDesc.textContent = 'Los parámetros están bien formateados, pero apunta a preproducción (prewww2.aeat.es). Cámbialo a www2.agenciatributaria.gob.es antes de emitir.';
+      bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-amber-200 text-amber-900 shrink-0';
+      bannerBadge.textContent = 'PRUEBAS AEAT';
+    } else {
+      bannerEl.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-950');
+      bannerTitle.textContent = '❌ Incidencia detectada en parámetros o URL del QR';
+      bannerDesc.textContent = 'Revisa abajo los campos marcados en rojo para corregir el formato antes de emitir la factura.';
+      bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-rose-200 text-rose-900 shrink-0';
+      bannerBadge.textContent = 'CON ERRORES';
+    }
+
+    checksList.innerHTML = '';
+    for (const c of res.checks) {
+      const row = document.createElement('div');
+      const tone =
+        c.status === 'ok'
+          ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+          : c.status === 'warn'
+            ? 'bg-amber-50/70 border-amber-200 text-amber-950'
+            : 'bg-rose-50/70 border-rose-200 text-rose-950';
+      const icon = c.status === 'ok' ? '✓' : c.status === 'warn' ? '⚠️' : '✗';
+      row.className = `p-3 rounded-xl border text-xs flex items-start gap-2 ${tone}`;
+      const strong = document.createElement('strong');
+      strong.className = 'shrink-0';
+      strong.textContent = `${icon} ${c.field}:`;
+      const span = document.createElement('span');
+      span.textContent = c.message;
+      row.appendChild(strong);
+      row.appendChild(span);
+      checksList.appendChild(row);
+    }
+
+    trackEvent('verifactu_qr_checked', {
+      outcome: res.overall,
+      modality: res.modality,
+    });
+  }
+
+  auditBtn?.addEventListener('click', () => runAudit(urlInput.value));
+
+  document.querySelectorAll('.vf-sample-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sample = (btn as HTMLElement).dataset.vfSample || '';
+      urlInput.value = sample;
+      runAudit(sample);
+    });
+  });
+
+  async function inspectFile(file: File) {
+    fileTitle.textContent = `📄 ${file.name}`;
+    fileSub.textContent = `${(file.size / 1024).toFixed(1)} KB · Analizando en memoria RAM...`;
+
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const urls = extractVerifactuUrlsFromPdfBytes(buf);
+      if (urls.length > 0) {
+        urlInput.value = urls[0];
+        fileSub.textContent = `✅ URL AEAT encontrada en el PDF (${urls.length}).`;
+        runAudit(urls[0]);
+      } else {
+        setStatus(
+          'No se detectó un enlace de texto/anotación ValidarQR en el PDF (si el QR está incrustado como imagen rasterizada, sube una captura PNG/JPG del QR o pega la URL decodificada).',
+          true
+        );
+      }
+      return;
+    }
+
+    const BarcodeDet = (window as any).BarcodeDetector;
+    if (!BarcodeDet) {
+      setStatus(
+        'Tu navegador actual (p. ej. Safari/Firefox) no habilita BarcodeDetector para leer imágenes QR automáticamente. Escanea el QR con la cámara y pega la URL en el campo izquierdo.',
+        true
+      );
+      return;
+    }
+
+    try {
+      const detector = new BarcodeDet({ formats: ['qr_code'] });
+      const bitmap = await createImageBitmap(file);
+      const codes = await detector.detect(bitmap);
+      bitmap.close();
+      if (codes.length > 0 && codes[0].rawValue) {
+        urlInput.value = codes[0].rawValue;
+        fileSub.textContent = '✅ Código QR leído localmente en RAM.';
+        runAudit(codes[0].rawValue);
+      } else {
+        setStatus('No se detectó ningún código QR legible en la imagen seleccionada.', true);
+      }
+    } catch {
+      setStatus('No se pudo leer la imagen en memoria local. Prueba recortando solo el QR o pega la URL.', true);
+    }
+  }
+
+  fileInput?.addEventListener('change', () => {
+    if (fileInput.files?.[0]) inspectFile(fileInput.files[0]);
+  });
+  fileDrop?.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    fileDrop.classList.add('border-blue-600');
+  });
+  fileDrop?.addEventListener('dragleave', () => fileDrop.classList.remove('border-blue-600'));
+  fileDrop?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    fileDrop.classList.remove('border-blue-600');
+    if (e.dataTransfer?.files?.[0]) inspectFile(e.dataTransfer.files[0]);
+  });
+
+  const profiles: Record<string, { sif: string; b2b: string; fine: string }> = {
+    autonomo: {
+      sif: 'Antes del 6 de octubre de 2028 (plazo unificado por Real Decreto-ley 43/2026; pendiente de convalidación parlamentaria en 30 días).',
+      b2b: 'Comunicación de estado de pago B2B desde el 6 de octubre de 2029 (emisión/recepción alineada con pymes <= 8M € el 6 de octubre de 2028).',
+      fine: '50.000 €/ejercicio fiscal (Art. 201 bis LGT) por usar software no certificado; fabricantes obligados desde 29 julio 2025.',
+    },
+    pyme: {
+      sif: 'Antes del 6 de octubre de 2028 (sustituye el antiguo plazo del 1 de enero de 2027 según RDL 43/2026, pendiente de convalidación parlamentaria).',
+      b2b: '6 de octubre de 2028 para empresas con facturación <= 8 millones € (RD 238/2026 y Orden HAC/1028/2026).',
+      fine: '50.000 €/ejercicio fiscal (Art. 201 bis LGT) por tenencia o uso de SIF sin Declaración Responsable.',
+    },
+    granempresa: {
+      sif: 'Antes del 6 de octubre de 2028 (si no tributas ya en SII; los contribuyentes SII quedan excluidos de VeriFactu).',
+      b2b: '6 de octubre de 2027 para empresas con volumen de operaciones > 8 millones € (hito no aplazado).',
+      fine: '50.000 €/ejercicio fiscal en Art. 201 bis LGT + régimen sancionador Ley Crea y Crece (hasta 10.000 € por incumplir e-factura B2B).',
+    },
+    excluido: {
+      sif: 'Excluido de VeriFactu estatal: los sujetos en SII no aplican RD 1007/2023 y País Vasco / Navarra se rigen por TicketBAI / Batuz.',
+      b2b: 'Revisa los hitos propios de factura electrónica B2B (6 oct 2027 >8M €, 6 oct 2028 <=8M €) salvo excepción foral específica.',
+      fine: 'Sujeto a normativa foral TicketBAI o obligaciones SII en su caso.',
+    },
+  };
+
+  const profileOut = document.getElementById('vf-profile-output') as HTMLElement;
+  document.querySelectorAll('.vf-profile-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.vf-profile-btn').forEach((b) => {
+        b.className = 'vf-profile-btn p-3.5 text-left rounded-xl border border-slate-200 bg-slate-50 hover:border-blue-400 cursor-pointer';
+      });
+      btn.className = 'vf-profile-btn p-3.5 text-left rounded-xl border-2 border-blue-600 bg-blue-50 cursor-pointer';
+      const key = (btn as HTMLElement).dataset.vfProfile || 'autonomo';
+      const p = profiles[key];
+      if (p && profileOut) {
+        profileOut.innerHTML =
+          `<p><strong>Plazo VeriFactu (SIF RD 1007/2023):</strong> ${p.sif}</p>` +
+          `<p><strong>Factura Electrónica B2B:</strong> ${p.b2b}</p>` +
+          `<p class="text-xs text-slate-600"><strong>Régimen sancionador:</strong> ${p.fine}</p>`;
+      }
+    });
+  });
+
+  document.querySelectorAll('.vf-aff-link').forEach((el) => {
+    el.addEventListener('click', () => {
+      const partner = (el as HTMLElement).dataset.affPartner || 'unknown';
+      trackEvent('affiliate_click', { partner, source_path: window.location.pathname });
+    });
+  });
+</script>

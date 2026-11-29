@@ -1,0 +1,306 @@
+---
+// src/pages/blog/se-puede-firmar-pdf-con-midni-dnie-app-fnmt.astro
+import Layout from '../../layouts/Layout.astro';
+import SigningStudio from '../../components/SigningStudio.astro';
+
+const faqs = [
+  {
+    q: "¿Se puede firmar un documento PDF usando la app MiDNI de la Policía Nacional?",
+    a: "Actualmente no. En su Fase 1 actual (regulada por el Real Decreto 255/2025), MiDNI sirve exclusivamente para acreditar la identidad de forma presencial mediante códigos QR firmados dinámicos (modos Edad, Simple y Completo). El propio portal oficial midni.gob.es indica que con MiDNI no es posible realizar gestiones telemáticas de autenticación ni firma electrónica hasta la futura Fase 2."
+  },
+  {
+    q: "¿Qué necesito para firmar un PDF desde el móvil sin ordenador?",
+    a: "Dispones de dos vías operativas hoy: utilizar la aplicación oficial 'Certificado Digital FNMT' (compatible con DNIe por NFC gratis o Vídeo-Identificación por 2,99 € + IVA, incluyendo utilidad interna 'Firmar Archivos'), o bien cargar tu archivo .p12/.pfx exportado desde la app Archivos de iPhone o Descargas de Android en nuestro firmador local en memoria RAM."
+  },
+  {
+    q: "¿Sirve la app Cartera Digital Beta del Gobierno para firmar contratos o modelos de Hacienda?",
+    a: "No. Cartera Digital Beta (espanadigital.gob.es) está orientada a pruebas de verificación de edad y credenciales de identidad europea (EUDI), pero no permite firmar documentos PDF ni sustituir a un certificado X.509 reconocido en la AEAT o LexNET."
+  },
+  {
+    q: "¿Puedo usar mi DNIe 4.0 para conseguir gratis el certificado digital sin pedir cita?",
+    a: "Sí. Tanto con un lector USB de DNI electrónico en Windows/Mac como acercando tu DNIe 3.0 o 4.0 por NFC a la parte trasera de un móvil mediante la App Certificado Digital FNMT (si recuerdas el PIN), puedes emitir tu certificado FNMT de Persona Física al instante, gratis y sin desplazarte."
+  }
+];
+---
+
+<Layout
+  title="¿Se Puede Firmar PDF con MiDNI, Cartera Digital, DNIe o App FNMT?"
+  description="Descubre por qué MiDNI (RD 255/2025) aún no firma PDFs ni trámites online y compara Cartera Digital, DNIe 4.0, App FNMT y .p12 en nuestra matriz interactiva."
+  canonicalPath="/blog/se-puede-firmar-pdf-con-midni-dnie-app-fnmt/"
+>
+  <header class="py-10 bg-gradient-to-b from-indigo-50/70 to-white border-b border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <nav class="text-xs text-slate-500 mb-4 flex items-center gap-2">
+        <a href="/" class="hover:text-blue-600">Inicio</a>
+        <span>/</span>
+        <a href="/blog/" class="hover:text-blue-600">Blog</a>
+        <span>/</span>
+        <span class="text-slate-800 font-semibold">MiDNI vs. DNIe 4.0 vs. App FNMT</span>
+      </nav>
+
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-100 text-indigo-900 rounded-full text-xs font-bold mb-3">
+        <span>🪪</span> Identidad Digital en España · RD 255/2025 &amp; eIDAS
+      </div>
+
+      <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+        ¿Se Puede Firmar un PDF con MiDNI, Cartera Digital, DNIe 4.0 o App FNMT?
+      </h1>
+
+      <p class="text-sm sm:text-base text-slate-600 mt-3 leading-relaxed">
+        Comprueba al instante qué credenciales del móvil sirven hoy para firmar un PDF o autenticarte en Hacienda y cuáles solo sirven para identificarte en persona.
+      </p>
+    </div>
+  </header>
+
+  <article class="py-10 bg-white">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-10 text-slate-700 text-sm sm:text-base leading-relaxed">
+
+      <!-- Interactive Routing Matrix -->
+      <section class="p-6 bg-slate-50 border border-slate-200 rounded-2xl space-y-4">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 bg-indigo-100 text-indigo-900 rounded">
+            Matriz Interactiva · Selecciona tu credencial
+          </span>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900 mt-2">
+            ¿Qué tienes disponible hoy para firmar tu PDF?
+          </h2>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5" id="midni-matrix-btns">
+          <button type="button" data-midni="midni" class="midni-btn p-3 text-left rounded-xl border-2 border-indigo-600 bg-indigo-50 cursor-pointer">
+            <span class="text-xs font-extrabold text-indigo-950 block">App MiDNI</span>
+            <span class="text-[11px] text-indigo-800 block mt-0.5">Policía Nacional (QR)</span>
+          </button>
+          <button type="button" data-midni="cartera" class="midni-btn p-3 text-left rounded-xl border border-slate-200 bg-white hover:border-indigo-400 cursor-pointer">
+            <span class="text-xs font-extrabold text-slate-900 block">Cartera Digital</span>
+            <span class="text-[11px] text-slate-600 block mt-0.5">Beta edad EUDI</span>
+          </button>
+          <button type="button" data-midni="dnie" class="midni-btn p-3 text-left rounded-xl border border-slate-200 bg-white hover:border-indigo-400 cursor-pointer">
+            <span class="text-xs font-extrabold text-slate-900 block">DNIe 3.0 / 4.0</span>
+            <span class="text-[11px] text-slate-600 block mt-0.5">Tarjeta física + PIN</span>
+          </button>
+          <button type="button" data-midni="appfnmt" class="midni-btn p-3 text-left rounded-xl border border-slate-200 bg-white hover:border-indigo-400 cursor-pointer">
+            <span class="text-xs font-extrabold text-slate-900 block">App FNMT Móvil</span>
+            <span class="text-[11px] text-slate-600 block mt-0.5">Android / iOS oficial</span>
+          </button>
+          <button type="button" data-midni="p12" class="midni-btn p-3 text-left rounded-xl border border-slate-200 bg-white hover:border-indigo-400 cursor-pointer">
+            <span class="text-xs font-extrabold text-slate-900 block">Archivo .p12/.pfx</span>
+            <span class="text-[11px] text-slate-600 block mt-0.5">Copia certificado</span>
+          </button>
+        </div>
+
+        <div id="midni-matrix-result" class="p-5 bg-white border border-rose-200 rounded-xl space-y-2 text-xs sm:text-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 bg-rose-100 text-rose-900 font-extrabold rounded text-xs">❌ NO FIRMA PDFs HOY</span>
+            <strong class="text-slate-900">App MiDNI (Fase 1 presencial · RD 255/2025)</strong>
+          </div>
+          <p class="text-slate-700 leading-relaxed">
+            La app oficial MiDNI solo permite identificación <strong>presencial</strong> mediante código QR dinámico (modos <em>Edad</em>, <em>Simple</em> o <em>Completo</em>). Tal como aclara <code>midni.gob.es</code>, actualmente <strong>no</strong> sirve para autenticación telemática ni para firma electrónica de PDFs hasta el despliegue de la Fase 2.
+          </p>
+          <p class="text-slate-800 font-semibold">
+            Qué hacer hoy: usa tu DNIe físico con lector/NFC en la App FNMT para emitir un certificado software <code>.p12</code> gratis y firmar abajo al instante.
+          </p>
+        </div>
+      </section>
+
+      <!-- AIO Standalone 145w Q->A Block -->
+      <section class="p-6 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          ¿Qué diferencia existe entre MiDNI, DNIe 4.0 y Certificado FNMT para firmar documentos PDF?
+        </h2>
+        <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+          Según confirma el portal oficial <a href="https://www.midni.gob.es/" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">MiDNI (Policía Nacional, RD 255/2025)</a>, la versión digital del DNI en el móvil se encuentra en su Fase 1 presencial mediante códigos QR de un solo uso y prohíbe expresamente las gestiones telemáticas de autenticación y firma electrónica hasta la llegada de la Fase 2. Tampoco la Cartera Digital Beta permite firmar contratos o declaraciones tributarias. Para generar una firma electrónica con plena validez jurídica conforme a la <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2020-14046" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Ley 6/2020</a> y el Reglamento eIDAS, el ciudadano necesita un certificado criptográfico X.509 activo: ya sea el chip del <a href="https://www.dnielectronico.es/" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">DNIe 3.0/4.0</a> mediante lector USB o NFC, la aplicación móvil oficial de la <a href="https://www.sede.fnmt.gob.es/" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">FNMT-RCM</a> (emisión gratuita con DNIe NFC o Vídeo-ID por 2,99 € + IVA), o una copia en archivo <code>.p12/.pfx</code> ejecutada localmente en el navegador.
+        </p>
+      </section>
+
+      <!-- Full Comparison Table -->
+      <section class="space-y-3">
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
+          Tabla comparativa: MiDNI vs. Cartera Digital vs. DNIe 4.0 vs. FNMT
+        </h2>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="p-3 font-bold">Sistema / Credencial</th>
+                <th class="p-3 font-bold">¿Acredita en persona?</th>
+                <th class="p-3 font-bold">¿Firma PDF (PAdES)?</th>
+                <th class="p-3 font-bold">¿Trámites AEAT / Red SARA?</th>
+                <th class="p-3 font-bold">Requisito / Límite clave</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 text-slate-700">
+              <tr>
+                <td class="p-3 font-bold text-slate-900">App MiDNI (Fase 1)</td>
+                <td class="p-3 text-emerald-700 font-semibold">✅ Sí (QR dinámico)</td>
+                <td class="p-3 text-rose-700 font-semibold">❌ No (hasta Fase 2)</td>
+                <td class="p-3 text-rose-700 font-semibold">❌ No</td>
+                <td class="p-3">Solo verificación física presencial (RD 255/2025).</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-slate-900">Cartera Digital Beta</td>
+                <td class="p-3 text-amber-700 font-semibold">⚠️ Edad únicamente</td>
+                <td class="p-3 text-rose-700 font-semibold">❌ No</td>
+                <td class="p-3 text-rose-700 font-semibold">❌ No</td>
+                <td class="p-3">Sin validez para contratos ni modelos tributarios.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-slate-900">DNIe 3.0 / 4.0 físico</td>
+                <td class="p-3 text-emerald-700 font-semibold">✅ Sí</td>
+                <td class="p-3 text-emerald-700 font-semibold">✅ Sí</td>
+                <td class="p-3 text-emerald-700 font-semibold">✅ Sí</td>
+                <td class="p-3">Exige recordar el PIN y lector USB o móvil NFC.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-slate-900">App Certificado FNMT</td>
+                <td class="p-3 text-slate-500">N/A</td>
+                <td class="p-3 text-emerald-700 font-semibold">✅ Sí ("Firmar Archivos")</td>
+                <td class="p-3 text-emerald-700 font-semibold">✅ Sí</td>
+                <td class="p-3">Android bloquea exportar el .p12; usa su app o copia de PC.</td>
+              </tr>
+              <tr class="bg-blue-50/50">
+                <td class="p-3 font-bold text-blue-950">Archivo .p12 + FirmarPDFCertificado</td>
+                <td class="p-3 text-slate-500">N/A</td>
+                <td class="p-3 text-emerald-700 font-bold">✅ Sí (PAdES en RAM)</td>
+                <td class="p-3 text-emerald-700 font-bold">✅ Sí (100% válido)</td>
+                <td class="p-3">Funciona en Windows 11, macOS, iOS y Android sin AutoFirma.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Embedded Signing Studio -->
+      <section class="space-y-3">
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
+          ¿Ya tienes tu archivo .p12 o .pfx? Firma tu PDF ahora sin AutoFirma
+        </h2>
+        <SigningStudio
+          title="Firmador Web PAdES-B-B (Compatible FNMT, DNIe exportado y ACCV)"
+          subtitle="100% en la memoria RAM de tu navegador · Sin Java, sin subidas y válido ante AEAT, Seguridad Social y LexNET."
+        />
+      </section>
+
+      <!-- Visible FAQs (No FAQPage JSON-LD) -->
+      <section class="pt-6 border-t border-slate-200 space-y-4">
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
+          Preguntas frecuentes sobre MiDNI, DNIe y firma digital en el móvil
+        </h2>
+        {faqs.map((f) => (
+          <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
+            <h3 class="text-base font-bold text-slate-900">{f.q}</h3>
+            <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">{f.a}</p>
+          </div>
+        ))}
+      </section>
+
+      <!-- Related Links -->
+      <section class="p-5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+        <h2 class="text-base font-bold text-slate-900">Guías relacionadas y fuentes oficiales</h2>
+        <ul class="list-disc pl-5 text-xs sm:text-sm text-slate-700 space-y-1">
+          <li><a href="/blog/se-puede-firmar-pdf-con-clave-pin/" class="text-blue-700 font-semibold underline">¿Se puede firmar un PDF con Cl@ve PIN o Cl@ve Permanente?</a></li>
+          <li><a href="/firmar-pdf-con-dnie/" class="text-blue-700 font-semibold underline">Guía práctica para firmar PDFs con DNI electrónico (DNIe)</a></li>
+          <li><a href="https://www.midni.gob.es/" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Portal oficial MiDNI — Policía Nacional</a></li>
+          <li><a href="https://www.dnielectronico.es/" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Portal oficial DNI electrónico (DNIe 4.0)</a></li>
+        </ul>
+      </section>
+    </div>
+  </article>
+
+  <script type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "headline": "¿Se Puede Firmar PDF con MiDNI, Cartera Digital, DNIe o App FNMT?",
+    "description": "Comparativa verificada entre MiDNI (Fase 1 presencial), Cartera Digital Beta, DNIe 4.0, App FNMT y certificado .p12 para firmar documentos PDF en España.",
+    "datePublished": "2026-11-29",
+    "dateModified": "2026-11-29",
+    "author": {
+      "@type": "Organization",
+      "@id": "https://firmarpdfcertificado.com/sobre-nosotros/#editorial-team",
+      "name": "Equipo Técnico de FirmarPDFCertificado.com",
+      "url": "https://firmarpdfcertificado.com/sobre-nosotros/"
+    },
+    "publisher": {
+      "@id": "https://firmarpdfcertificado.com/#organization"
+    },
+    "citation": [
+      "https://www.midni.gob.es/",
+      "https://www.dnielectronico.es/",
+      "https://www.sede.fnmt.gob.es/",
+      "https://www.boe.es/buscar/act.php?id=BOE-A-2020-14046"
+    ],
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://firmarpdfcertificado.com/blog/se-puede-firmar-pdf-con-midni-dnie-app-fnmt/"
+    }
+  })} />
+</Layout>
+
+<script>
+  import { trackEvent } from '../../utils/telemetry';
+
+  const matrixCopy: Record<string, { badge: string; badgeClass: string; borderClass: string; title: string; body: string; action: string }> = {
+    midni: {
+      badge: '❌ NO FIRMA PDFs HOY',
+      badgeClass: 'bg-rose-100 text-rose-900',
+      borderClass: 'border-rose-200',
+      title: 'App MiDNI (Fase 1 presencial · RD 255/2025)',
+      body: 'La app oficial MiDNI solo permite identificación presencial mediante código QR dinámico (Edad, Simple o Completo). Tal como aclara midni.gob.es, actualmente no sirve para autenticación telemática ni para firma electrónica de PDFs hasta la Fase 2.',
+      action: 'Qué hacer hoy: usa tu DNIe físico con NFC en la App FNMT para emitir un certificado software gratis o firma abajo con tu .p12.',
+    },
+    cartera: {
+      badge: '❌ NO FIRMA PDFs',
+      badgeClass: 'bg-rose-100 text-rose-900',
+      borderClass: 'border-rose-200',
+      title: 'Cartera Digital Beta (Verificación de edad EUDI)',
+      body: 'Cartera Digital Beta está limitada actualmente a verificar mayoría de edad. No contiene certificados cualificados para firmar PDFs ni acceder a la AEAT.',
+      action: 'Qué hacer hoy: solicita un certificado FNMT con DNIe NFC o Vídeo-ID y firma con estándar PAdES.',
+    },
+    dnie: {
+      badge: '⚠️ NECESITA LECTOR O NFC',
+      badgeClass: 'bg-amber-100 text-amber-900',
+      borderClass: 'border-amber-200',
+      title: 'DNIe 3.0 / 4.0 físico + PIN activo',
+      body: 'Tu DNI electrónico sí contiene certificados cualificados de autenticación y firma, pero Chrome/Safari no acceden directamente al chip sin lector USB + AutoFirma o sin NFC en app puente.',
+      action: 'Vía rápida sin cables: abre la App Certificado Digital FNMT en un móvil con NFC, lee tu DNIe gratis y descarga tu certificado software.',
+    },
+    appfnmt: {
+      badge: '✅ FIRMA DESDE EL MÓVIL',
+      badgeClass: 'bg-emerald-100 text-emerald-900',
+      borderClass: 'border-emerald-200',
+      title: 'App oficial Certificado Digital FNMT (iOS / Android)',
+      body: 'La app oficial de la FNMT incluye la utilidad nativa "Firmar Archivos" para documentos PDF en el móvil. Recuerda que Android impide exportar la clave privada fuera del almacén del sistema.',
+      action: 'Consejo pro: guarda siempre una copia .p12/.pfx exportada desde tu ordenador para poder firmar en cualquier navegador o Mac.',
+    },
+    p12: {
+      badge: '✅ FIRMA INMEDIATA EN RAM',
+      badgeClass: 'bg-emerald-100 text-emerald-900',
+      borderClass: 'border-emerald-200',
+      title: 'Archivo .p12 / .pfx (FNMT, ACCV, Camerfirma)',
+      body: 'Es el formato universal que permite firmar al instante en Windows 11, macOS Safari, iPhone/iPad (app Archivos) y Android sin instalar AutoFirma ni Java.',
+      action: 'Usa el firmador inferior ahora mismo para generar tu PDF firmado en PAdES-B-B en menos de 2 segundos.',
+    },
+  };
+
+  const outBox = document.getElementById('midni-matrix-result');
+  document.querySelectorAll('.midni-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.midni-btn').forEach((b) => {
+        b.className = 'midni-btn p-3 text-left rounded-xl border border-slate-200 bg-white hover:border-indigo-400 cursor-pointer';
+      });
+      btn.className = 'midni-btn p-3 text-left rounded-xl border-2 border-indigo-600 bg-indigo-50 cursor-pointer';
+      const key = (btn as HTMLElement).dataset.midni || 'midni';
+      const item = matrixCopy[key];
+      if (item && outBox) {
+        outBox.className = `p-5 bg-white border ${item.borderClass} rounded-xl space-y-2 text-xs sm:text-sm`;
+        outBox.innerHTML =
+          `<div class="flex flex-wrap items-center gap-2">` +
+          `<span class="px-2.5 py-0.5 ${item.badgeClass} font-extrabold rounded text-xs">${item.badge}</span>` +
+          `<strong class="text-slate-900">${item.title}</strong></div>` +
+          `<p class="text-slate-700 leading-relaxed">${item.body}</p>` +
+          `<p class="text-slate-800 font-semibold">${item.action}</p>`;
+      }
+      trackEvent('midni_matrix_select', { issue: key });
+    });
+  });
+</script>

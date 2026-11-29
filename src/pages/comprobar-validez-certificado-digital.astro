@@ -24,22 +24,27 @@ const faqs = [
 ---
 
 <Layout
-  title="Comprobar Caducidad, Validez y Vigencia de Certificado Digital"
-  description="Comprueba la fecha de caducidad, validez y vigencia de tu certificado digital FNMT, ACCV o DNIe gratis en 1 segundo sin subir archivos a internet."
+  title="Comprobar Validez y Caducidad Certificado Digital (.p12/.pfx)"
+  description="Verifica gratis cuándo caduca tu certificado FNMT o DNIe, número de serie, emisor y cifrado Windows 11/OpenSSL 3 al instante en local."
   canonicalPath="/comprobar-validez-certificado-digital/"
 >
   <!-- Hero Section -->
   <header class="py-12 bg-gradient-to-b from-blue-50/70 to-transparent border-b border-slate-200">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
       <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold mb-4">
-        <span>⏳</span> Diagnóstico de Vigencia X.509 · 100% Local
+        <span>⏳</span> Diagnóstico de Vigencia X.509 &amp; Cifrado PKCS #12 · 100% Local
       </div>
       <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-        Comprobar Validez y Fecha de Caducidad de tu Certificado Digital
+        Comprobar Validez y Caducidad de tu Certificado Digital (.p12 / .pfx)
       </h1>
       <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto">
-        ¿No sabes si tu certificado digital <strong>está vigente o caducado</strong> o cuántos días te quedan para renovarlo? Analiza tu certificado FNMT, ACCV o Camerfirma (.p12 / .pfx) en 1 segundo sin subirlo a internet.
+        Comprueba al instante cuántos días faltan para que caduque tu certificado <strong>FNMT, DNIe, ACCV o Camerfirma</strong>, su número de serie, emisor y cifrado Windows 11 / OpenSSL 3 en memoria RAM local.
       </p>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
+        <span class="px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full">✓ Cuenta Atrás 60 Días FNMT</span>
+        <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔐 Diagnóstico PBES2 AES-256 vs. RC2</span>
+        <span class="px-3 py-1 bg-slate-100 text-slate-800 border border-slate-200 rounded-full">🛡️ RFC 9879 / PBMAC1</span>
+      </div>
     </div>
   </header>
 
@@ -152,6 +157,33 @@ const faqs = [
                 <span class="text-slate-400 font-semibold block uppercase text-[10px]">Clave Privada para Firmar</span>
                 <span class="text-emerald-700 font-bold mt-1 block" id="res-key">—</span>
               </div>
+              <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <span class="text-slate-400 font-semibold block uppercase text-[10px]">Número de Serie X.509</span>
+                <span class="text-slate-900 font-mono text-[11px] font-bold mt-1 block break-all" id="res-serial">—</span>
+              </div>
+              <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <span class="text-slate-400 font-semibold block uppercase text-[10px]">Cifrado Contenedor (.p12)</span>
+                <span class="text-slate-900 font-bold mt-1 block" id="res-cipher">—</span>
+              </div>
+              <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <span class="text-slate-400 font-semibold block uppercase text-[10px]">Integridad PKCS #12</span>
+                <span class="text-slate-900 font-bold mt-1 block" id="res-mac">—</span>
+              </div>
+            </div>
+
+            <!-- Dynamic <60 Days / Expired FNMT Renewal CTA -->
+            <div id="cert-renewal-cta" class="hidden rounded-xl p-5 border flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div>
+                <h4 id="cert-renewal-title" class="text-sm font-bold"></h4>
+                <p id="cert-renewal-desc" class="text-xs mt-1 leading-relaxed"></p>
+              </div>
+              <a
+                id="cert-renewal-link"
+                href="/blog/como-renovar-certificado-digital-fnmt-por-internet-sin-cita-previa/"
+                class="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors shrink-0"
+              >
+                🔄 Cómo Renovar Sin Cita →
+              </a>
             </div>
 
             <!-- Action CTA -->
@@ -190,12 +222,12 @@ const faqs = [
   <!-- Renewal & Expiration Guide -->
   <article class="py-12 bg-white">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-10">
-      <div>
+      <div class="p-6 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
         <h2 class="text-2xl font-bold text-slate-900 tracking-tight">
-          ¿Qué hacer si tu certificado digital está caducado o próximo a caducar?
+          ¿Cómo saber cuándo caduca tu certificado digital FNMT y qué cifrado usa tu archivo .p12?
         </h2>
-        <p class="text-slate-600 text-sm mt-3 leading-relaxed">
-          Los certificados digitales de Persona Física emitidos por la <strong>FNMT-RCM</strong> tienen una validez legal de <strong>4 años</strong> (y 2 años en el caso de certificados de Representante de Persona Jurídica). Dependiendo del resultado que te haya mostrado nuestro verificador, debes actuar de una de estas dos formas:
+        <p class="text-slate-700 text-sm sm:text-base leading-relaxed">
+          Los certificados digitales de Persona Física emitidos por la <a href="https://www.sede.fnmt.gob.es/certificados/persona-fisica/renovar" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">FNMT-RCM</a> tienen una validez oficial de <strong>4 años</strong> (2 años para Representante de Persona Jurídica) y solo admiten renovación online con el propio certificado durante los <strong>60 días naturales previos</strong> a la fecha <code>notAfter</code> (con un límite de 1 renovación consecutiva online antes de exigir acreditación presencial o DNIe/Vídeo-ID). Al inspeccionar localmente tu contenedor PKCS#12 en memoria RAM, nuestro auditor comprueba también su algoritmo de cifrado bajo el estándar <a href="https://datatracker.ietf.org/doc/html/rfc9879" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">IETF RFC 9879</a>: distingue si fue exportado con <strong>PBES2 AES-256</strong> (típico de Windows 11, macOS y OpenSSL 3, que falla en Java/AutoFirma antiguos) o con cifrado heredado <strong>RC2/3DES</strong>, sin enviar nunca la clave privada por internet.
         </p>
       </div>
 
@@ -309,7 +341,7 @@ const faqs = [
 
 <script>
   import forge from 'node-forge';
-  import { parseUniversalPkcs12 } from '../utils/pkcs12-universal';
+  import { inspectPkcs12CipherProfile, parseUniversalPkcs12 } from '../utils/pkcs12-universal';
   import { trackEvent } from '../utils/telemetry';
 
   trackEvent('tool_view', { studio: 'cert_checker' });
@@ -334,6 +366,13 @@ const faqs = [
   const resFrom = document.getElementById('res-from') as HTMLElement;
   const resTo = document.getElementById('res-to') as HTMLElement;
   const resKey = document.getElementById('res-key') as HTMLElement;
+  const resSerial = document.getElementById('res-serial') as HTMLElement;
+  const resCipher = document.getElementById('res-cipher') as HTMLElement;
+  const resMac = document.getElementById('res-mac') as HTMLElement;
+  const renewalCta = document.getElementById('cert-renewal-cta') as HTMLElement;
+  const renewalTitle = document.getElementById('cert-renewal-title') as HTMLElement;
+  const renewalDesc = document.getElementById('cert-renewal-desc') as HTMLElement;
+  const renewalLink = document.getElementById('cert-renewal-link') as HTMLAnchorElement;
 
   let selectedFile: File | null = null;
 
@@ -385,7 +424,8 @@ const faqs = [
 
     try {
       const buf = await selectedFile.arrayBuffer();
-      const { certs, privateKey } = await parseUniversalPkcs12(buf, passInput.value || '');
+      const cipherProfile = inspectPkcs12CipherProfile(buf);
+      const { certs, privateKey, engine, integrity } = await parseUniversalPkcs12(buf, passInput.value || '');
 
       if (certs.length === 0) {
         throw new Error('No se encontraron certificados X.509 en el archivo .p12/.pfx.');
@@ -418,11 +458,14 @@ const faqs = [
       const now = new Date();
       const diffMs = notAfter.getTime() - now.getTime();
       const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const certSerialHex = String(signerCert.serialNumber || '—').toUpperCase();
 
       trackEvent('cert_check_success', {
         days_remaining: diffDays,
         is_expired: diffDays <= 0,
         has_private_key: hasPrivateKey,
+        cipher_modern: cipherProfile.windows11Modern,
+        engine,
       });
 
       statusBox.classList.add('hidden');
@@ -434,8 +477,14 @@ const faqs = [
       resFrom.textContent = notBefore.toLocaleDateString('es-ES');
       resTo.textContent = notAfter.toLocaleString('es-ES');
       resKey.textContent = hasPrivateKey ? '✓ Sí (Apto para firmar PDF)' : '✗ No incluye clave privada';
+      if (resSerial) resSerial.textContent = certSerialHex;
+      if (resCipher) resCipher.textContent = cipherProfile.cipherLabel;
+      if (resMac) {
+        resMac.textContent = `${cipherProfile.macScheme} · ${integrity === 'verified' ? 'Verificado ✓' : 'Sin MAC'}`;
+      }
 
       banner.className = 'rounded-xl p-5 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
+      renewalCta?.classList.add('hidden');
 
       if (diffDays < 0) {
         banner.classList.add('bg-red-50', 'border-red-300', 'text-red-950');
@@ -443,12 +492,26 @@ const faqs = [
         bannerDesc.textContent = `Tu certificado expiró el ${notAfter.toLocaleDateString('es-ES')}. Ya no es admitido por las sedes electrónicas ni para firmar documentos con validez legal. Debes solicitar uno nuevo.`;
         bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-red-200 text-red-900 shrink-0';
         bannerBadge.textContent = 'CADUCADO';
+        if (renewalCta && renewalTitle && renewalDesc && renewalLink) {
+          renewalCta.className = 'rounded-xl p-5 border bg-rose-50 border-rose-300 text-rose-950 flex flex-col sm:flex-row items-center justify-between gap-4';
+          renewalTitle.textContent = '🔄 Certificado caducado: solicita uno nuevo sin pedir cita en oficina';
+          renewalDesc.textContent = 'Cuando expira ya no puede renovarse con el propio certificado. Usa DNIe NFC gratis, Vídeo-Identificación (2,99 € + IVA) o Correos sin cita previa.';
+          renewalLink.textContent = 'Ver Guía Solicitud Sin Cita →';
+          renewalLink.className = 'px-5 py-2.5 bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold rounded-lg shadow-xs transition-colors shrink-0';
+        }
       } else if (diffDays <= 60) {
         banner.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-950');
         bannerTitle.textContent = `⚠️ Certificado Próximo a Caducar (Quedan ${diffDays} días)`;
         bannerDesc.textContent = `Tu certificado sigue siendo válido para firmar hoy, pero estás dentro de la ventana de 60 días de la FNMT. Renuévalo online ahora antes de que expire para evitar ir en persona.`;
         bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-amber-200 text-amber-900 shrink-0';
         bannerBadge.textContent = `EXPIRA EN ${diffDays} DÍAS`;
+        if (renewalCta && renewalTitle && renewalDesc && renewalLink) {
+          renewalCta.className = 'rounded-xl p-5 border bg-amber-50 border-amber-300 text-amber-950 flex flex-col sm:flex-row items-center justify-between gap-4';
+          renewalTitle.textContent = `⏳ Ventana de 60 días abierta (te quedan ${diffDays} días): renueva online hoy`;
+          renewalDesc.textContent = 'La FNMT habilita la renovación online sin cita previa exclusivamente dentro de los 60 días previos al vencimiento (máximo 1 renovación online consecutiva).';
+          renewalLink.textContent = '🔄 Renovar Certificado FNMT Online →';
+          renewalLink.className = 'px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors shrink-0';
+        }
       } else {
         banner.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-950');
         bannerTitle.textContent = `✅ Certificado Digital VÁLIDO y en Vigor (${diffDays} días restantes)`;
