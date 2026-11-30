@@ -19,7 +19,7 @@ const faqs = [
   },
   {
     q: "¿Mis documentos confidenciales se suben a algún servidor en internet?",
-    a: "Tu PDF se procesa localmente en la memoria de tu navegador y la aplicación no lo sube a ningún servidor, sin Google Analytics ni telemetría. Al abrir la página únicamente se realizan las peticiones HTTP normales de carga de la web estática ante la infraestructura de alojamiento; código fuente público en GitHub, todavía sin auditoría de seguridad externa independiente."
+    a: "No: la aplicación es un sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento. Tu PDF se procesa de forma 100% local en la memoria de tu navegador, sin Google Analytics ni telemetría y bajo una cabecera HTTP Content-Security-Policy estricta (sin 'unsafe-inline' ni CDN externos). El build se verifica en GitHub Actions con atestación SLSA Build Level 2 y manifiesto SHA-256 en /.well-known/runtime-manifest.json; al abrir la página solo se descargan archivos estáticos ante Cloudflare Pages y el código público aún no cuenta con auditoría externa independiente."
   },
   {
     q: "¿Qué ocurre con los sellos visuales (rúbricas) colocados en las páginas del PDF?",

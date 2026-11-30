@@ -341,18 +341,38 @@ assert(
 );
 
 for (const relDoc of [
+  'src/pages/index.astro',
   'src/pages/privacy.astro',
   'src/pages/sobre-nosotros.astro',
   'src/pages/firmar-pdf-certificado-online-gratis.astro',
   'src/pages/firmar-pdf-certificado-mac-iphone.astro',
+  'src/pages/validar-firma-digital-pdf.astro',
+  'src/pages/comprobar-validez-certificado-digital.astro',
+  'src/pages/firmar-pdf-certificado-android.astro',
+  'src/pages/quitar-firma-digital-pdf.astro',
+  'src/components/SigningStudio.astro',
   'src/components/SiteShell.astro',
   'public/llms.txt',
+  'README.md',
 ]) {
   const txt = fs.readFileSync(path.join(repoRoot, relDoc), 'utf8');
   assert(
     !/cero[- ]servidor|servidor cero|zero[- ]server|arquitectura sin servidor|Cero servidores/i.test(txt),
     `${relDoc}: must NOT contain overbroad zero-server / sin-servidor phrasing`
   );
+}
+
+{
+  const indexHtml = fs.readFileSync(routeToHtmlPath('/'), 'utf8');
+  const llmsTxt = fs.readFileSync(path.join(distDir, 'llms.txt'), 'utf8');
+  for (const [label, content] of [['dist/index.html', indexHtml], ['dist/llms.txt', llmsTxt]]) {
+    for (const token of ['Astro', 'Cloudflare Pages', 'sin backend propio', 'SLSA Build Level 2', 'runtime-manifest.json', 'security.txt']) {
+      assert(
+        content.toLowerCase().includes(token.toLowerCase()),
+        `${label}: must expose verifiable Stage 2 trust detail "${token}"`
+      );
+    }
+  }
 }
 
 console.log('\n=== 6. Strict 1:1 CSP Hash Verification Across All 14 Protected Routes & Docs ===');

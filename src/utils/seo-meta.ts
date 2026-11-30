@@ -78,6 +78,8 @@ export function buildPageSeoMeta(input: PageSeoInput): PageSeoResult {
     }
   }
 
+  const gitShortSha = getGitShortSha();
+  const commitUrl = gitShortSha === 'main' ? `${REPO_URL}/commits/main` : `${REPO_URL}/commit/${gitShortSha}`;
   const orgId = `${SITE_URL}/#organization`;
   const schemaGraph: Record<string, unknown>[] = [
     {
@@ -110,6 +112,15 @@ export function buildPageSeoMeta(input: PageSeoInput): PageSeoResult {
       browserRequirements: 'Requiere JavaScript y navegador con soporte Web Crypto',
       inLanguage: 'es-ES',
       description,
+      softwareVersion: gitShortSha,
+      releaseNotes: `${SITE_URL}/.well-known/runtime-manifest.json`,
+      featureList: [
+        'Sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento',
+        'Procesamiento 100% local en navegador (Web Crypto API, pdf-lib y Web Worker)',
+        'Rutas de herramientas aisladas sin Google Analytics ni telemetría (ToolLayout)',
+        'Cabecera HTTP Content-Security-Policy estricta sin scripts inline arbitrarios ni CDN externos',
+        'Build verificado en GitHub Actions con atestación SLSA Build Level 2 y manifiesto SHA-256 público',
+      ],
       isAccessibleForFree: true,
       offers: {
         '@type': 'Offer',
@@ -127,8 +138,9 @@ export function buildPageSeoMeta(input: PageSeoInput): PageSeoResult {
       '@id': `${SITE_URL}/#source-code`,
       name: 'FirmarPDFCertificado — Código Fuente Cliente',
       codeRepository: REPO_URL,
+      version: gitShortSha,
       programmingLanguage: ['TypeScript', 'Astro', 'JavaScript'],
-      runtimePlatform: 'Web Browser (Client-Side)',
+      runtimePlatform: 'Static Astro on Cloudflare Pages; Client-Side Web Browser (Web Crypto API / WebAssembly)',
       author: { '@id': orgId },
     });
   }
@@ -144,9 +156,6 @@ export function buildPageSeoMeta(input: PageSeoInput): PageSeoResult {
       })),
     });
   }
-
-  const gitShortSha = getGitShortSha();
-  const commitUrl = gitShortSha === 'main' ? `${REPO_URL}/commits/main` : `${REPO_URL}/commit/${gitShortSha}`;
 
   return {
     canonicalUrl,

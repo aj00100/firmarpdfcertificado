@@ -18,9 +18,9 @@
 
 ---
 
-## ⚡ Flujo Criptográfico en el Navegador (Zero-Knowledge Pipeline)
+## ⚡ Arquitectura Estática y Flujo Local en el Navegador (Astro + Cloudflare Pages)
 
-A diferencia de las plataformas tradicionales que suben tus documentos a servidores remotos, **FirmarPDFCertificado.com** procesa la firma mediante la Web Crypto API y Web Workers directamente en la memoria RAM de tu dispositivo:
+**Sin backend propio de procesamiento:** El sitio se compila de forma estática con **Astro** y se sirve desde **Cloudflare Pages** (sin APIs ni Workers de subida de archivos; el beacon automático de Cloudflare Web Analytics está desactivado). Al cargar cualquier página se realizan peticiones HTTP GET estándar para descargar HTML, CSS y scripts estáticos (donde Cloudflare Pages puede registrar metadatos de red como la IP); una vez cargado, el procesamiento ocurre **100% en local dentro del navegador** mediante Web Crypto API, `pdf-lib` y Web Workers:
 
 ```mermaid
 flowchart LR
@@ -40,9 +40,9 @@ flowchart LR
 
 | Característica | AutoFirma (Aplicación Oficial) | Firmadores en la Nube (SaaS) | FirmarPDFCertificado.com |
 | :--- | :---: | :---: | :---: |
-| **Privacidad de Documentos** | Local en tu PC | ❌ Sube tus PDFs a servidores externos | **✅ 100% en RAM local (Zero-Upload)** |
-| **Protección Clave Privada** | Almacén del SO | ❌ Riesgo de filtración en la red | **✅ La clave privada jamás sale de tu navegador** |
-| **Instalación de Software** | ⚠️ Requiere Java y permisos de administrador | Ninguna | **✅ Cero instalación (Funciona en el navegador)** |
+| **Privacidad de Documentos** | Local en tu PC | ❌ Sube tus PDFs a servidores externos | **✅ 100% local en navegador (Solo RAM, sin backend propio)** |
+| **Protección Clave Privada** | Almacén del SO | ❌ Riesgo de filtración en la red | **✅ La clave privada no se sube (Web Worker local)** |
+| **Instalación de Software** | ⚠️ Requiere Java y permisos de administrador | Ninguna | **✅ Cero instalación (Sitio estático Astro en el navegador)** |
 | **Compatibilidad Móvil** | ❌ No compatible con iOS/Android | Sí | **✅ iPhone, Android, Mac, Windows, Linux** |
 | **Validez Jurídica** | PAdES Oficial | Variable / Simple | **✅ PAdES-B-B (ETSI EN 319 142-1)** |
 | **Precio / Límites** | Gratuito | Planes de pago / Límite de firmas | **✅ 100% Gratuito y sin límites de uso** |
@@ -51,12 +51,12 @@ flowchart LR
 
 ## 🚀 Características Principales
 
-- **100% en el Navegador (RAM & Web Workers):** Ni el archivo PDF ni la clave privada de tu certificado digital salen jamás de tu dispositivo. Cumplimiento estricto con el **RGPD** y el **Reglamento eIDAS (UE 910/2014)**.
+- **Sitio estático Astro + Cloudflare Pages (Sin backend propio):** Sin servidores de procesamiento ni almacenamiento de documentos; al abrir la web únicamente se descargan recursos estáticos, y tras la carga la firma no realiza peticiones POST ni de subida.
+- **100% en el Navegador (RAM & Web Workers):** El archivo PDF, el certificado `.p12/.pfx` y la contraseña se procesan localmente en tu dispositivo conforme al **RGPD** y al **Reglamento eIDAS (UE 910/2014)**.
 - **Validez Legal Plena:** Genera firmas criptográficas avanzadas **PAdES-B-B (ETSI EN 319 142-1)** válidas ante la Agencia Tributaria (AEAT), Seguridad Social, DGT, Registro Mercantil y juzgados.
 - **Sin AutoFirma ni Java:** Olvídate de dependencias pesadas, bloqueos de puertos locales y errores típicos de configuración en macOS y Windows.
 - **Validador Criptográfico Integrado:** Inspecciona y verifica firmas existentes en cualquier PDF con lectura de metadatos X.509 (NIF/NIE del emisor, fecha de firma, integridad de bytes y autoridad de certificación emisora).
 - **Multiplataforma:** Compatible con todos los navegadores modernos (Chrome, Safari, Firefox, Edge en Windows, macOS, Linux, iOS y Android).
-- **21 Páginas y Guías Especializadas:** Arquitectura con guías paso a paso sobre exportación de certificados FNMT, DNIe, co-firmas múltiples, normativa Veri*factu y resolución de incidencias telemáticas.
 
 ---
 
@@ -76,14 +76,19 @@ flowchart LR
 
 ---
 
-## 🔒 Privacidad y Seguridad Garantizada
+## 🔒 Seguridad Verificable, CSP Estricta y Procedencia CI (Stage 1 + Stage 2)
 
-1. **Arquitectura Zero-Knowledge:** El procesamiento criptográfico y la manipulación del árbol binario del PDF ocurren exclusivamente dentro de un Web Worker en la memoria de tu dispositivo.
-2. **Sin Servidores Intermedios:** Ningún byte de tus documentos ni de tus certificados se transfiere a ningún servidor externo.
-3. **Cabeceras de Seguridad Extremas:** Desplegado con políticas estrictas de Content Security Policy (`CSP`), HSTS, `X-Content-Type-Options: nosniff` y `X-Frame-Options: SAMEORIGIN`.
+1. **Aislamiento de herramientas (`ToolLayout.astro`):** Las 14 rutas de firma, validación, comprobación y desbloqueo de PDF cargan un layout dedicado **sin Google Analytics**, **sin cookies analíticas** ni telemetría de eventos (`trackEvent`).
+2. **Cabecera HTTP `Content-Security-Policy` coercitiva:** Todas las rutas protegidas de herramientas aplican en `public/_headers` una CSP estricta (`default-src 'self'; script-src 'self' 'wasm-unsafe-eval'` + hashes SHA-256 explícitos), sin `'unsafe-inline'`, sin `'unsafe-eval'` y sin dominios de terceros ni CDN externos.
+3. **Build reproducible y SLSA Build Level 2:** El workflow [`.github/workflows/ci-build-and-attest.yml`](.github/workflows/ci-build-and-attest.yml) compila `dist/` en GitHub Actions, ejecuta suites deterministas (RFC 9879, `pyHanko` ETSI EN 319 102-1 y verificación CSP 1:1) y genera atestaciones **SLSA Build Level 2** (`actions/attest-build-provenance`).
+4. **Manifiesto SHA-256 y endpoints para agentes/auditores:**
+   - Manifiesto de compilación: [`https://firmarpdfcertificado.com/.well-known/runtime-manifest.json`](https://firmarpdfcertificado.com/.well-known/runtime-manifest.json) (`commitSha`, `ciBuilt`, `ciRunUrl` y SHA-256 de las 14 rutas, `/_astro/*` y `_headers`)
+   - Divulgación RFC 9116: [`https://firmarpdfcertificado.com/.well-known/security.txt`](https://firmarpdfcertificado.com/.well-known/security.txt)
+   - Especificación para agentes IA: [`https://firmarpdfcertificado.com/llms.txt`](https://firmarpdfcertificado.com/llms.txt)
+5. **Alcance y transparencia:** El código fuente es público e inspeccionable, pero **todavía no ha sido sometido a una auditoría de seguridad externa independiente**.
 
 ---
 
-## 📄 Licencia
+## 📄 Estado de Licencia
 
-© [FirmarPDFCertificado.com](https://firmarpdfcertificado.com) — Todos los derechos reservados.
+© [FirmarPDFCertificado.com](https://firmarpdfcertificado.com) — Código fuente público para inspección técnica; licencia formal OSI todavía pendiente de publicación.
