@@ -19,7 +19,7 @@ const faqs = [
   },
   {
     q: "¿Es seguro comprobar mi archivo .p12 en esta herramienta?",
-    a: "Sí: es un sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento. La herramienta lee fechas y campos X.509 de forma 100% local en la memoria de tu navegador, sin Google Analytics ni telemetría y bajo una cabecera HTTP Content-Security-Policy estricta (sin 'unsafe-inline' ni CDN externos). El build cuenta con CI en GitHub Actions, atestación SLSA Build Level 2 y manifiesto SHA-256 en /.well-known/runtime-manifest.json; su código fuente es público, aunque todavía sin auditoría externa independiente."
+    a: "Sí: es un sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento. La herramienta lee fechas y campos X.509 de forma 100% local en la memoria de tu navegador, sin Google Analytics ni telemetría y bajo una cabecera HTTP Content-Security-Policy estricta (sin 'unsafe-inline' ni CDN externos). El build cuenta con CI en GitHub Actions, atestación SLSA Build Level 2, pruebas deterministas RFC 9879 y manifiesto SHA-256 en /.well-known/runtime-manifest.json."
   }
 ];
 ---
