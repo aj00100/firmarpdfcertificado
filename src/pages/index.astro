@@ -2,6 +2,7 @@
 // src/pages/index.astro
 import ToolLayout from '../layouts/ToolLayout.astro';
 import SigningStudio from '../components/SigningStudio.astro';
+import Icon from '../components/Icon.astro';
 
 const faqs = [
   {
@@ -52,78 +53,105 @@ const faqs = [
   description="Firma PDF con certificado FNMT (.p12/.pfx) o DNIe 100% en tu navegador. PAdES válido en AEAT, Seguridad Social y LexNET. Sin AutoFirma ni Java."
   canonicalPath="/"
 >
-  <!-- Hero Section with Visible Trust & Policy Links (AdSense Best Practice) -->
-  <section class="pt-8 pb-4 bg-gradient-to-b from-blue-50/60 to-transparent">
+  <!-- Hero Section with Architectural Blueprint Grid & Trust Strip -->
+  <section class="hero-vault pt-7 pb-6 sm:pt-10 sm:pb-8">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-      <div class="inline-flex items-center gap-2 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold mb-3">
-        <span>🇪🇸</span> Estándar Oficial PAdES-B-B · Válido ante AEAT, Seguridad Social y Sedes Electrónicas
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 bg-blue-100 text-blue-800 border border-blue-200/80 rounded-full text-[11px] sm:text-xs font-bold mb-3.5 shadow-2xs">
+        <Icon name="shield-check" class="w-3.5 h-3.5 text-blue-700 shrink-0" />
+        <span>Estándar Oficial PAdES-B-B · Válido ante AEAT, Seguridad Social y Sedes Electrónicas</span>
       </div>
-      <h1 class="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight">
-        Firmar PDF con Certificado Digital <span class="text-blue-600">(FNMT y DNIe)</span>
+      <h1 class="text-2xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-[1.12]">
+        Firmar PDF con Certificado Digital <span class="text-blue-600 dark:text-blue-400">(FNMT y DNIe)</span>
       </h1>
-      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto leading-relaxed">
+      <p class="text-sm sm:text-lg text-slate-600 mt-3 sm:mt-4 max-w-2xl mx-auto leading-relaxed">
         Firma digital criptográfica avanzada con tu certificado oficial <strong>FNMT (.p12 / .pfx), DNIe, ACCV, Camerfirma o idCAT</strong>. Sin Java, sin errores de <strong>AutoFirma</strong> y con plena validez jurídica conforme al Reglamento eIDAS y Ley 6/2020.
       </p>
 
       <!-- Desktop & Mobile Trust Strip -->
-      <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
-        <span class="px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full">✓ PAdES-B-B / ISO 32000-1</span>
-        <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔒 Diseñado para no subir archivos (Solo RAM)</span>
+      <div class="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold text-slate-700">
+        <span class="vault-pill bg-emerald-50 text-emerald-800 border-emerald-200">
+          <Icon name="check" class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+          <span>PAdES-B-B / ISO 32000-1</span>
+        </span>
+        <span class="vault-pill bg-blue-50 text-blue-800 border-blue-200">
+          <Icon name="lock" class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+          <span>Diseñado para no subir archivos (Solo RAM)</span>
+        </span>
+        <span class="vault-pill">
+          <Icon name="airplane" class="w-3.5 h-3.5 text-slate-600 shrink-0" />
+          <span>Modo Avión (tras cargar)</span>
+        </span>
         <a
           href="https://github.com/aj00100/firmarpdfcertificado"
           target="_blank"
           rel="noopener noreferrer"
-          class="px-3 py-1 bg-slate-900 text-white hover:bg-slate-800 border border-slate-700 rounded-full transition-colors"
+          class="px-3 py-1 bg-slate-900 text-white hover:bg-slate-800 border border-slate-700 rounded-full transition-colors inline-flex items-center gap-1.5 shadow-xs"
         >
-          💻 Código fuente público en GitHub ↗
+          <Icon name="github" class="w-3.5 h-3.5 shrink-0" />
+          <span>Código fuente público &rarr;</span>
         </a>
-        <span class="px-3 py-1 bg-slate-100 text-slate-800 border border-slate-200 rounded-full">💻 Windows 11 / macOS / iOS</span>
+        <span class="vault-pill">
+          <Icon name="laptop" class="w-3.5 h-3.5 text-slate-600 shrink-0" />
+          <span>Windows 11 / macOS / iOS</span>
+        </span>
       </div>
 
-      <!-- Visible Above-the-Fold Trust & Policy Links required by AdSense Reviewers -->
-      <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold text-slate-500">
-        <a href="/sobre-nosotros/" class="hover:text-blue-600 underline">Sobre Nosotros</a>
+      <!-- Visible Above-the-Fold Trust & Policy Links -->
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5 text-[11px] font-semibold text-slate-500">
+        <a href="/sobre-nosotros/" class="hover:text-blue-600 underline underline-offset-2">Sobre Nosotros</a>
         <span>·</span>
-        <a href="/contacto/" class="hover:text-blue-600 underline">Contacto y Soporte</a>
+        <a href="/contacto/" class="hover:text-blue-600 underline underline-offset-2">Contacto y Soporte</a>
         <span>·</span>
-        <a href="/privacy/" class="hover:text-blue-600 underline">Privacidad RGPD</a>
+        <a href="/privacy/" class="hover:text-blue-600 underline underline-offset-2">Privacidad RGPD</a>
         <span>·</span>
-        <a href="/terms/" class="hover:text-blue-600 underline">Términos Legales</a>
+        <a href="/terms/" class="hover:text-blue-600 underline underline-offset-2">Términos Legales</a>
       </div>
     </div>
   </section>
 
   <!-- Main Interactive Signing Tool -->
-  <div id="firmar" class="px-4 sm:px-6">
+  <div id="firmar" class="px-4 sm:px-6 -mt-4 relative z-10">
     <SigningStudio />
   </div>
 
   <!-- Quick Action Bar for Complementary Tools -->
-  <section class="max-w-4xl mx-auto px-4 sm:px-6 my-6">
+  <section class="max-w-4xl mx-auto px-4 sm:px-6 my-8">
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
-      <a href="/validar-firma-digital-pdf/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
-        <span class="text-lg block">🔍</span>
-        <span class="text-xs font-bold text-slate-800 block mt-0.5">Validar PDF Firmado</span>
+      <a href="/validar-firma-digital-pdf/" class="vault-tile p-3.5 rounded-2xl flex flex-col items-center justify-center gap-2 group">
+        <span class="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-700 flex items-center justify-center group-hover:scale-105 transition-transform">
+          <Icon name="search-check" class="w-5 h-5" />
+        </span>
+        <span class="text-xs font-bold text-slate-800 leading-tight">Validar PDF Firmado</span>
       </a>
-      <a href="/cofirmar-pdf-dos-firmas/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
-        <span class="text-lg block">👥</span>
-        <span class="text-xs font-bold text-slate-800 block mt-0.5">Cofirmar (2 o 3)</span>
+      <a href="/cofirmar-pdf-dos-firmas/" class="vault-tile p-3.5 rounded-2xl flex flex-col items-center justify-center gap-2 group">
+        <span class="w-10 h-10 rounded-xl bg-indigo-100 border border-indigo-200/80 text-indigo-700 flex items-center justify-center group-hover:scale-105 transition-transform">
+          <Icon name="users" class="w-5 h-5" />
+        </span>
+        <span class="text-xs font-bold text-slate-800 leading-tight">Cofirmar (2 o 3)</span>
       </a>
-      <a href="/comprobar-validez-certificado-digital/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
-        <span class="text-lg block">⏳</span>
-        <span class="text-xs font-bold text-slate-800 block mt-0.5">¿Certificado Caducado?</span>
+      <a href="/comprobar-validez-certificado-digital/" class="vault-tile p-3.5 rounded-2xl flex flex-col items-center justify-center gap-2 group">
+        <span class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center group-hover:scale-105 transition-transform">
+          <Icon name="clock" class="w-5 h-5" />
+        </span>
+        <span class="text-xs font-bold text-slate-800 leading-tight">¿Certificado Caducado?</span>
       </a>
-      <a href="/ayuda/error-saf-45/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
-        <span class="text-lg block">🛠️</span>
-        <span class="text-xs font-bold text-slate-800 block mt-0.5">Error SAF_45</span>
+      <a href="/ayuda/error-saf-45/" class="vault-tile p-3.5 rounded-2xl flex flex-col items-center justify-center gap-2 group">
+        <span class="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center group-hover:scale-105 transition-transform">
+          <Icon name="wrench" class="w-5 h-5" />
+        </span>
+        <span class="text-xs font-bold text-slate-800 leading-tight">Error SAF_45</span>
       </a>
-      <a href="/firmar-pdf-certificado-mac-iphone/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
-        <span class="text-lg block">🍎</span>
-        <span class="text-xs font-bold text-slate-800 block mt-0.5">Mac y iPhone</span>
+      <a href="/firmar-pdf-certificado-mac-iphone/" class="vault-tile p-3.5 rounded-2xl flex flex-col items-center justify-center gap-2 group">
+        <span class="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-900 flex items-center justify-center group-hover:scale-105 transition-transform">
+          <Icon name="apple" class="w-5 h-5" />
+        </span>
+        <span class="text-xs font-bold text-slate-800 leading-tight">Mac y iPhone</span>
       </a>
-      <a href="/verificador-qr-verifactu/" class="p-3 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors">
-        <span class="text-lg block">📱</span>
-        <span class="text-xs font-bold text-slate-800 block mt-0.5">QR VeriFactu 2028</span>
+      <a href="/verificador-qr-verifactu/" class="vault-tile p-3.5 rounded-2xl flex flex-col items-center justify-center gap-2 group">
+        <span class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center group-hover:scale-105 transition-transform">
+          <Icon name="qr-code" class="w-5 h-5" />
+        </span>
+        <span class="text-xs font-bold text-slate-800 leading-tight">QR VeriFactu 2028</span>
       </a>
     </div>
   </section>
@@ -208,33 +236,33 @@ const faqs = [
             <tbody class="divide-y divide-slate-200 bg-white">
               <tr>
                 <td class="p-4 font-semibold text-slate-900">Privacidad de tus documentos (RGPD)</td>
-                <td class="p-4 text-emerald-700 font-bold">✅ Diseñado para procesar en RAM local sin subir archivos</td>
-                <td class="p-4 text-slate-700">✅ Local en tu disco duro</td>
-                <td class="p-4 text-rose-600 font-semibold">❌ Suben tus contratos y certificados a servidores externos</td>
+                <td class="p-4 text-emerald-700 font-bold"><span class="inline-flex items-start gap-1.5"><Icon name="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /><span>Diseñado para procesar en RAM local sin subir archivos</span></span></td>
+                <td class="p-4 text-slate-700"><span class="inline-flex items-start gap-1.5"><Icon name="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /><span>Local en tu disco duro</span></span></td>
+                <td class="p-4 text-rose-600 font-semibold"><span class="inline-flex items-start gap-1.5"><Icon name="alert" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" /><span>Suben tus contratos y certificados a servidores externos</span></span></td>
               </tr>
               <tr>
                 <td class="p-4 font-semibold text-slate-900">Estándar Criptográfico eIDAS</td>
-                <td class="p-4 text-emerald-700 font-bold">✅ PAdES-B-B (ETSI EN 319 142-1 con ESSCertIDv2)</td>
-                <td class="p-4 text-slate-700">✅ PAdES / CAdES / XAdES</td>
-                <td class="p-4 text-rose-600">❌ A menudo solo pegan un garabato o imagen sin valor oficial</td>
+                <td class="p-4 text-emerald-700 font-bold"><span class="inline-flex items-start gap-1.5"><Icon name="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /><span>PAdES-B-B (ETSI EN 319 142-1 con ESSCertIDv2)</span></span></td>
+                <td class="p-4 text-slate-700"><span class="inline-flex items-start gap-1.5"><Icon name="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /><span>PAdES / CAdES / XAdES</span></span></td>
+                <td class="p-4 text-rose-600"><span class="inline-flex items-start gap-1.5"><Icon name="alert" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" /><span>A menudo solo pegan un garabato o imagen sin valor oficial</span></span></td>
               </tr>
               <tr>
                 <td class="p-4 font-semibold text-slate-900">Instalación y Requisitos de Sistema</td>
-                <td class="p-4 text-emerald-700 font-bold">✅ Cero instalación (Funciona al instante en el navegador)</td>
-                <td class="p-4 text-rose-600">❌ Requiere instalador pesado, permisos de Admin y demonios locales</td>
-                <td class="p-4 text-slate-600">⚠️ Requiere crear cuenta, registro por email y suscripción de pago</td>
+                <td class="p-4 text-emerald-700 font-bold"><span class="inline-flex items-start gap-1.5"><Icon name="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /><span>Cero instalación (Funciona al instante en el navegador)</span></span></td>
+                <td class="p-4 text-rose-600"><span class="inline-flex items-start gap-1.5"><Icon name="alert" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" /><span>Requiere instalador pesado, permisos de Admin y demonios locales</span></span></td>
+                <td class="p-4 text-slate-600"><span class="inline-flex items-start gap-1.5"><Icon name="alert" class="w-4 h-4 text-amber-500 shrink-0 mt-0.5" /><span>Requiere crear cuenta, registro por email y suscripción de pago</span></span></td>
               </tr>
               <tr>
                 <td class="p-4 font-semibold text-slate-900">Compatibilidad con Mac (M1/M2/M3/M4), iPhone y Android</td>
-                <td class="p-4 text-emerald-700 font-bold">✅ Nativo en macOS, iOS, iPadOS, Android, Windows y Linux</td>
-                <td class="p-4 text-rose-600">❌ Frecuentes bloqueos de socket (Error SAF_45 / Broken pipe en Mac)</td>
-                <td class="p-4 text-slate-600">✅ Web, pero limitado a 1 o 2 documentos gratuitos al mes</td>
+                <td class="p-4 text-emerald-700 font-bold"><span class="inline-flex items-start gap-1.5"><Icon name="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /><span>Nativo en macOS, iOS, iPadOS, Android, Windows y Linux</span></span></td>
+                <td class="p-4 text-rose-600"><span class="inline-flex items-start gap-1.5"><Icon name="alert" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" /><span>Frecuentes bloqueos de socket (Error SAF_45 / Broken pipe en Mac)</span></span></td>
+                <td class="p-4 text-slate-600"><span class="inline-flex items-start gap-1.5"><Icon name="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /><span>Web, pero limitado a 1 o 2 documentos gratuitos al mes</span></span></td>
               </tr>
               <tr>
                 <td class="p-4 font-semibold text-slate-900">Soporte de Cofirma (2ª y 3ª firma sin romper la 1ª)</td>
-                <td class="p-4 text-emerald-700 font-bold">✅ Actualización incremental con sellos separados</td>
-                <td class="p-4 text-slate-700">✅ Soportado mediante configuración avanzada</td>
-                <td class="p-4 text-rose-600">❌ Suelen reescribir el PDF e invalidar la primera firma criptográfica</td>
+                <td class="p-4 text-emerald-700 font-bold"><span class="inline-flex items-start gap-1.5"><Icon name="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /><span>Actualización incremental con sellos separados</span></span></td>
+                <td class="p-4 text-slate-700"><span class="inline-flex items-start gap-1.5"><Icon name="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /><span>Soportado mediante configuración avanzada</span></span></td>
+                <td class="p-4 text-rose-600"><span class="inline-flex items-start gap-1.5"><Icon name="alert" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" /><span>Suelen reescribir el PDF e invalidar la primera firma criptográfica</span></span></td>
               </tr>
             </tbody>
           </table>
@@ -253,19 +281,21 @@ const faqs = [
           Nuestra herramienta implementa rigurosamente los estándares exigidos por el ordenamiento jurídico español y comunitario:
         </p>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-          <div class="p-6 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
-            <h3 class="text-base font-bold text-slate-900">
-              1. Reglamento (UE) Nº 910/2014 (eIDAS) y Ley 6/2020
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
+          <div class="vault-tile p-6 rounded-2xl space-y-2">
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Icon name="shield-check" class="w-4 h-4 text-blue-600 shrink-0" />
+              <span>1. Reglamento (UE) Nº 910/2014 (eIDAS) y Ley 6/2020</span>
             </h3>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
               El artículo 25 del Reglamento europeo eIDAS y la <strong>Ley 6/2020, de 11 de noviembre, reguladora de determinados aspectos de los servicios electrónicos de confianza</strong>, establecen que una firma electrónica respaldada por un certificado cualificado garantiza de forma indubitada tres propiedades jurídicas: la <strong>autenticidad del origen</strong> (identificación fehaciente del firmante mediante su NIF/NIE o CIF), la <strong>integridad del documento</strong> (cualquier modificación posterior de un solo carácter invalida el resumen SHA-256) y el <strong>no repudio</strong> ante los tribunales de justicia (artículo 326 de la Ley de Enjuiciamiento Civil).
             </p>
           </div>
 
-          <div class="p-6 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
-            <h3 class="text-base font-bold text-slate-900">
-              2. Especificación Técnica ETSI EN 319 142-1 (PAdES-B-B)
+          <div class="vault-tile p-6 rounded-2xl space-y-2">
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Icon name="cert" class="w-4 h-4 text-indigo-600 shrink-0" />
+              <span>2. Especificación Técnica ETSI EN 319 142-1 (PAdES-B-B)</span>
             </h3>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
               El Esquema Nacional de Interoperabilidad (ENI) y la Norma Técnica de Interoperabilidad de Política de Firma Electrónica y de Certificados de la Administración exigen que los documentos PDF firmados sigan el perfil <strong>PAdES (PDF Advanced Electronic Signatures)</strong>. Nuestro motor construye un diccionario de firma con subfiltro <code>/ETSI.CAdES.detached</code> (o <code>/adbe.pkcs7.detached</code> compatible con validadores gubernamentales VALIDe) e inyecta el atributo firmado <code>id-aa-signingCertificateV2</code> con el hash SHA-256 exacto de tu certificado X.509, impidiendo ataques de sustitución de certificado.
@@ -284,28 +314,46 @@ const faqs = [
         </p>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2 text-xs sm:text-sm">
-          <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-            <strong class="text-slate-900 block mb-1">🏛️ FNMT-RCM (CERES)</strong>
+          <div class="vault-tile p-4 rounded-xl">
+            <strong class="text-slate-900 flex items-center gap-1.5 mb-1">
+              <Icon name="cert" class="w-4 h-4 text-blue-600 shrink-0" />
+              <span>FNMT-RCM (CERES)</span>
+            </strong>
             <span class="text-slate-600">Certificados de Persona Física (ciudadanos y autónomos), Representante de Persona Jurídica, Administrador Único o Solidario y Entidad sin Personalidad Jurídica.</span>
           </div>
-          <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-            <strong class="text-slate-900 block mb-1">🌴 ACCV (Comunitat Valenciana)</strong>
+          <div class="vault-tile p-4 rounded-xl">
+            <strong class="text-slate-900 flex items-center gap-1.5 mb-1">
+              <Icon name="cert" class="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>ACCV (Comunitat Valenciana)</span>
+            </strong>
             <span class="text-slate-600">Certificados cualificados de ciudadano y entidad emitidos por la Agència de Tecnologia i Certificació Electrònica de la Generalitat Valenciana.</span>
           </div>
-          <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-            <strong class="text-slate-900 block mb-1">🏢 Consorci AOC — idCAT Certificat</strong>
+          <div class="vault-tile p-4 rounded-xl">
+            <strong class="text-slate-900 flex items-center gap-1.5 mb-1">
+              <Icon name="cert" class="w-4 h-4 text-indigo-600 shrink-0" />
+              <span>Consorci AOC — idCAT Certificat</span>
+            </strong>
             <span class="text-slate-600">Certificados digitales en fichero <code>.p12</code> emitidos en Cataluña (nota: recuerda que <em>idCAT Certificat</em> sí firma archivos PDF, mientras que <em>idCAT Mòbil</em> es solo por SMS).</span>
           </div>
-          <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-            <strong class="text-slate-900 block mb-1">🌲 Izenpe / BakQ (País Vasco)</strong>
+          <div class="vault-tile p-4 rounded-xl">
+            <strong class="text-slate-900 flex items-center gap-1.5 mb-1">
+              <Icon name="cert" class="w-4 h-4 text-teal-600 shrink-0" />
+              <span>Izenpe / BakQ (País Vasco)</span>
+            </strong>
             <span class="text-slate-600">Certificados software corporativos y de ciudadano expedidos en Euskadi, plenamente compatibles con trámites forales y facturación TicketBAI.</span>
           </div>
-          <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-            <strong class="text-slate-900 block mb-1">💼 AC Camerfirma (Cámaras de Comercio)</strong>
+          <div class="vault-tile p-4 rounded-xl">
+            <strong class="text-slate-900 flex items-center gap-1.5 mb-1">
+              <Icon name="cert" class="w-4 h-4 text-amber-600 shrink-0" />
+              <span>AC Camerfirma (Cámaras de Comercio)</span>
+            </strong>
             <span class="text-slate-600">Certificados corporativos de apoderado, representante legal y sello empresarial emitidos por las Cámaras Oficiales de Comercio de España.</span>
           </div>
-          <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-            <strong class="text-slate-900 block mb-1">⚖️ Firmaprofesional, ACA y ANF AC</strong>
+          <div class="vault-tile p-4 rounded-xl">
+            <strong class="text-slate-900 flex items-center gap-1.5 mb-1">
+              <Icon name="cert" class="w-4 h-4 text-slate-600 shrink-0" />
+              <span>Firmaprofesional, ACA y ANF AC</span>
+            </strong>
             <span class="text-slate-600">Certificados de colegios profesionales (abogados, procuradores, médicos, arquitectos, ingenieros, gestores administrativos y graduados sociales) exportados en <code>.p12</code>.</span>
           </div>
         </div>
@@ -321,29 +369,41 @@ const faqs = [
         </p>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
-          <div class="p-5 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-2">
-            <h3 class="font-bold text-slate-900 text-base">🧾 Facturas Electrónicas PDF, Presupuestos y Contratos Mercantiles</h3>
+          <div class="vault-card p-5 space-y-2">
+            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+              <Icon name="file-pdf" class="w-4 h-4 text-blue-600 shrink-0" />
+              <span>Facturas Electrónicas PDF, Presupuestos y Contratos Mercantiles</span>
+            </h3>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Garantiza la autenticidad del origen y la integridad de tus facturas ordinarias y <a href="/firmar-factura-contrato-pdf-certificado/" class="text-blue-600 font-semibold underline">facturas rectificativas en PDF</a> conforme al artículo 10 del Reglamento de Facturación (RD 1619/2012) y la normativa antifraude <a href="/blog/normativa-verifactu-multas-facturas-pdf/" class="text-blue-600 font-semibold underline">VeriFactu</a>.
             </p>
           </div>
 
-          <div class="p-5 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-2">
-            <h3 class="font-bold text-slate-900 text-base">🏠 Contratos de Alquiler (LAU), Arras y Compraventa de Vehículos DGT</h3>
+          <div class="vault-card p-5 space-y-2">
+            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+              <Icon name="users" class="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Contratos de Alquiler (LAU), Arras y Compraventa de Vehículos DGT</span>
+            </h3>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Formaliza contratos bilaterales a distancia con plena eficacia ejecutiva. El propietario o vendedor aplica la primera firma y el inquilino o comprador añade la segunda firma mediante nuestra herramienta de <a href="/cofirmar-pdf-dos-firmas/" class="text-blue-600 font-semibold underline">Cofirmar PDF (2 Firmas)</a> sin invalidar el sello anterior.
             </p>
           </div>
 
-          <div class="p-5 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-2">
-            <h3 class="font-bold text-slate-900 text-base">🏛️ Instancias en Red SARA, Subvenciones, Kit Digital y Ayuntamientos</h3>
+          <div class="vault-card p-5 space-y-2">
+            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+              <Icon name="shield-check" class="w-4 h-4 text-indigo-600 shrink-0" />
+              <span>Instancias en Red SARA, Subvenciones, Kit Digital y Ayuntamientos</span>
+            </h3>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Firma declaraciones responsables, hojas padronales de empadronamiento, acuerdos de justificación de Red.es, solicitudes de becas MEC o escritos de alegaciones antes de adjuntarlos al registro electrónico, evitando el bloqueo de <a href="/ayuda/error-saf-45/" class="text-blue-600 font-semibold underline">AutoFirma Error SAF_45</a>.
             </p>
           </div>
 
-          <div class="p-5 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-2">
-            <h3 class="font-bold text-slate-900 text-base">⚖️ Escritos Judiciales (LexNET), Cuentas Anuales y Actas Societarias</h3>
+          <div class="vault-card p-5 space-y-2">
+            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+              <Icon name="pen-nib" class="w-4 h-4 text-blue-600 shrink-0" />
+              <span>Escritos Judiciales (LexNET), Cuentas Anuales y Actas Societarias</span>
+            </h3>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Personaliza tu sello visible indicando tu cargo societario (<em>Administrador Único, Secretario del Consejo, Letrado o Traductor Jurado</em>) en nuestra herramienta de <a href="/poner-sello-firma-digital-pdf/" class="text-blue-600 font-semibold underline">Sello de Firma Digital en PDF</a> para el depósito de cuentas en el Registro Mercantil o presentaciones procesales.
             </p>

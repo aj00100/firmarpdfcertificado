@@ -2,6 +2,7 @@
 // src/pages/quitar-firma-digital-pdf.astro
 import ToolLayout from '../layouts/ToolLayout.astro';
 import ToolFeedbackBar from '../components/ToolFeedbackBar.astro';
+import Icon from '../components/Icon.astro';
 
 const faqs = [
   {
@@ -37,35 +38,41 @@ const faqs = [
   canonicalPath="/quitar-firma-digital-pdf/"
 >
   <!-- Hero Section -->
-  <header class="py-12 bg-gradient-to-b from-amber-50/70 to-transparent border-b border-slate-200">
+  <section class="hero-vault py-10 sm:py-12">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-900 rounded-full text-xs font-semibold mb-4">
-        <span>🔓</span> Limpiador de Diccionarios /Sig y Desbloqueo de AcroForm
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-900 border border-amber-200 rounded-full text-xs font-bold mb-4">
+        <Icon name="unlock" class="w-3.5 h-3.5 text-amber-700" />
+        <span>Limpiador de Diccionarios /Sig y Desbloqueo de AcroForm</span>
       </div>
       <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
         Quitar Firma Digital de un PDF Online Gratis
       </h1>
-      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto">
+      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto leading-relaxed">
         ¿Has firmado un PDF con el certificado equivocado, el sello ha tapado texto o necesitas corregir un dato bloqueado? <strong>Elimina las firmas criptográficas y sellos visuales</strong> en 1 clic sin subir el archivo a ningún servidor.
       </p>
     </div>
-  </header>
+  </section>
 
   <!-- Interactive Signature Remover Studio -->
   <section class="py-10 bg-slate-50 border-b border-slate-200">
     <div class="max-w-4xl mx-auto px-4 sm:px-6">
-      <div class="bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden">
-        <div class="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-lg font-bold tracking-tight flex items-center gap-2">
-              <span>🧹</span> Desbloqueador y Eliminador de Firmas PDF
-            </h2>
-            <p class="text-xs text-slate-300 mt-0.5">
-              Elimina anotaciones criptográficas (<code>/FT /Sig</code>) y sellos administrativos manteniendo intacto el texto y diseño original.
-            </p>
+      <div class="vault-card rounded-2xl overflow-hidden">
+        <div class="bg-[#091122] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
+          <div class="flex items-start gap-3">
+            <span class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+              <Icon name="unlock" class="w-5 h-5" />
+            </span>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold tracking-tight text-white">
+                Desbloqueador y Eliminador de Firmas PDF
+              </h2>
+              <p class="text-xs text-slate-300 mt-0.5">
+                Elimina anotaciones criptográficas (<code>/FT /Sig</code>) y sellos administrativos manteniendo intacto el texto y diseño original.
+              </p>
+            </div>
           </div>
-          <span class="text-xs bg-amber-950 border border-amber-700 text-amber-300 px-3 py-1 rounded-full font-medium">
-            Procesamiento 100% Local en RAM
+          <span class="text-xs bg-amber-950/90 border border-amber-700/80 text-amber-300 px-3 py-1 rounded-full font-semibold shrink-0">
+            Procesamiento Local en RAM
           </span>
         </div>
 
@@ -73,11 +80,11 @@ const faqs = [
           <label
             id="rm-pdf-dropzone"
             for="rm-pdf-input"
-            class="group flex flex-col items-center justify-center p-8 border-2 border-dashed border-slate-300 hover:border-amber-600 rounded-xl bg-slate-50/70 hover:bg-amber-50/40 cursor-pointer transition-all text-center min-h-[180px]"
+            class="vault-dropzone group flex flex-col items-center justify-center p-8 rounded-2xl cursor-pointer text-center min-h-[188px]"
           >
             <input id="rm-pdf-input" type="file" accept="application/pdf,.pdf" class="sr-only" />
-            <div class="w-14 h-14 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-3xl mb-3 group-hover:scale-105 transition-transform">
-              🔓
+            <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+              <Icon name="unlock" class="w-7 h-7" />
             </div>
             <span class="text-base font-bold text-slate-800" id="rm-pdf-title">
               Selecciona o arrastra aquí el PDF firmado que deseas desbloquear
@@ -85,18 +92,20 @@ const faqs = [
             <span class="text-xs text-slate-500 mt-1 max-w-lg" id="rm-pdf-sub">
               Se eliminarán todas las firmas digitales y sellos visuales para que puedas editarlo o firmarlo de nuevo sin bloqueos.
             </span>
-            <span class="mt-4 inline-flex items-center px-5 py-2.5 bg-amber-700 group-hover:bg-amber-800 text-white text-xs font-bold rounded-lg shadow-xs transition-colors">
-              Quitar Firmas Digitales y Desbloquear PDF →
+            <span class="mt-4 inline-flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors">
+              <Icon name="pen-nib" class="w-3.5 h-3.5" />
+              <span>Quitar Firmas Digitales y Desbloquear PDF →</span>
             </span>
           </label>
 
           <div id="rm-status-box" class="hidden rounded-xl p-4 text-sm font-medium"></div>
 
           <div id="rm-result-box" class="hidden space-y-4">
-            <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="bg-emerald-50 border border-emerald-300 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div class="space-y-1 text-center sm:text-left">
-                <h3 class="text-base font-bold text-emerald-900" id="rm-result-title">
-                  ✅ ¡Firmas Digitales Eliminadas con Éxito!
+                <h3 class="text-base font-bold text-emerald-900 inline-flex items-center gap-2" id="rm-result-title">
+                  <Icon name="check" class="w-5 h-5 text-emerald-600" />
+                  <span>¡Firmas Digitales Eliminadas con Éxito!</span>
                 </h3>
                 <p class="text-xs text-emerald-800" id="rm-result-desc"></p>
               </div>
@@ -104,9 +113,10 @@ const faqs = [
                 id="rm-download-btn"
                 href="#"
                 download="Documento_Sin_Firma.pdf"
-                class="w-full sm:w-auto text-center px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md transition-colors shrink-0"
+                class="w-full sm:w-auto text-center px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md transition-colors shrink-0 inline-flex items-center justify-center gap-2"
               >
-                ⬇️ Descargar PDF Limpio
+                <Icon name="download" class="w-4 h-4" />
+                <span>Descargar PDF Limpio</span>
               </a>
             </div>
 

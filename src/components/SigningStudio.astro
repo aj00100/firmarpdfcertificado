@@ -1,5 +1,6 @@
 ---
 // src/components/SigningStudio.astro
+import Icon from './Icon.astro';
 import ToolFeedbackBar from './ToolFeedbackBar.astro';
 
 interface Props {
@@ -27,35 +28,41 @@ const resolvedSubtitle =
   'Diseñado para ejecutarse en tu navegador sin subir tus archivos ni certificados a servidores.';
 ---
 
-<section class="w-full max-w-4xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden my-6">
+<section class="w-full max-w-4xl mx-auto vault-card rounded-2xl overflow-hidden my-6">
   <!-- Top Trust Header -->
-  <div class="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-2">
-    <div>
-      <h2 class="text-lg font-bold tracking-tight flex items-center gap-2">
-        <span>🔒</span> {resolvedTitle}
-      </h2>
-      <p class="text-xs text-slate-300 mt-0.5">{resolvedSubtitle}</p>
+  <div class="bg-[#091122] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
+    <div class="flex items-start gap-3">
+      <span class="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/35 text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
+        <Icon name="lock" class="w-5 h-5" />
+      </span>
+      <div>
+        <h2 class="text-base sm:text-lg font-bold tracking-tight text-white">{resolvedTitle}</h2>
+        <p class="text-xs text-slate-300 mt-0.5">{resolvedSubtitle}</p>
+      </div>
     </div>
-    <div class="flex items-center gap-2 text-xs bg-emerald-950/80 border border-emerald-700 text-emerald-300 px-3 py-1.5 rounded-full font-medium">
+    <div class="flex items-center gap-2 text-[11px] bg-emerald-950/90 border border-emerald-700/80 text-emerald-300 px-3 py-1.5 rounded-full font-semibold shrink-0">
       <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-      Estándar ETSI PAdES-B-B · eIDAS
+      <span>Estándar ETSI PAdES-B-B · eIDAS</span>
     </div>
   </div>
 
-  <div class="p-6 md:p-8 space-y-6">
+  <div class="p-5 sm:p-8 space-y-6">
     <!-- Unified 1-Screen Dual Dropzone Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
       <!-- 1. PDF Dropzone -->
       <label
         id="pdf-dropzone"
         for="pdf-input"
-        class="group relative flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 hover:border-blue-600 rounded-xl bg-slate-50/70 hover:bg-blue-50/40 cursor-pointer transition-all text-center min-h-[170px]"
+        class="vault-dropzone group relative flex flex-col items-center justify-center p-6 rounded-2xl cursor-pointer text-center min-h-[176px] md:min-h-[188px]"
       >
         <input id="pdf-input" type="file" accept="application/pdf,.pdf" class="sr-only" />
-        <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-2xl mb-3 group-hover:scale-105 transition-transform">
-          📄
+        <span class="absolute top-3 left-3 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold tracking-wider bg-blue-50 text-blue-700 border border-blue-200 tabular-nums">
+          PASO 01
+        </span>
+        <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform shadow-2xs">
+          <Icon name="file-pdf" class="w-6 h-6" />
         </div>
-        <span class="text-sm font-bold text-slate-800" id="pdf-label-title">
+        <span class="text-sm font-bold text-slate-900" id="pdf-label-title">
           1. Selecciona o arrastra tu archivo PDF.
         </span>
         <span class="text-xs text-slate-500 mt-1 block" id="pdf-label-sub">
@@ -68,13 +75,16 @@ const resolvedSubtitle =
         <label
           id="p12-dropzone"
           for="p12-input"
-          class="group relative flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 hover:border-blue-600 rounded-xl bg-slate-50/70 hover:bg-blue-50/40 cursor-pointer transition-all text-center min-h-[170px]"
+          class="vault-dropzone group relative flex flex-col items-center justify-center p-6 rounded-2xl cursor-pointer text-center min-h-[176px] md:min-h-[188px]"
         >
           <input id="p12-input" type="file" accept=".p12,.pfx,application/x-pkcs12" class="sr-only" />
-          <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-2xl mb-3 group-hover:scale-105 transition-transform">
-            🪪
+          <span class="absolute top-3 left-3 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold tracking-wider bg-indigo-100 text-indigo-800 border border-indigo-200 tabular-nums">
+            PASO 02
+          </span>
+          <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform shadow-2xs">
+            <Icon name="cert" class="w-6 h-6" />
           </div>
-          <span class="text-sm font-bold text-slate-800" id="p12-label-title">
+          <span class="text-sm font-bold text-slate-900" id="p12-label-title">
             2. Carga tu Certificado Digital (.p12 o .pfx).
           </span>
           <span class="text-xs text-slate-500 mt-1 block" id="p12-label-sub">
@@ -84,14 +94,16 @@ const resolvedSubtitle =
 
         <!-- Expandable 15-Second .p12 Export Helper -->
         <div class="mt-3 text-left">
-          <button 
-            type="button" 
-            id="toggle-p12-help" 
-            class="text-xs font-semibold text-blue-700 hover:text-blue-900 flex items-center gap-1.5 focus:outline-none cursor-pointer py-1"
+          <button
+            type="button"
+            id="toggle-p12-help"
+            class="text-xs font-semibold text-blue-700 hover:text-blue-900 flex items-center gap-1.5 cursor-pointer py-1"
           >
-            <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <Icon name="key" class="w-3.5 h-3.5 text-blue-600" />
             <span>¿No encuentras tu archivo .p12 o .pfx? Extráelo en 15 segundos</span>
-            <svg id="p12-help-arrow" class="w-3.5 h-3.5 transition-transform text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            <span id="p12-help-arrow" class="inline-flex transition-transform text-slate-500">
+              <Icon name="chevron-down" class="w-3.5 h-3.5" />
+            </span>
           </button>
 
           <div id="p12-help-content" class="hidden mt-2 p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700">
@@ -147,7 +159,7 @@ const resolvedSubtitle =
     )}
 
     <!-- Password & Stamp Position Bar -->
-    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end bg-slate-50 p-4 rounded-xl border border-slate-200">
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-200">
       <div class="md:col-span-5">
         <label for="cert-password" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
           3. Contraseña del Certificado (.p12 / .pfx)
@@ -157,12 +169,12 @@ const resolvedSubtitle =
             id="cert-password"
             type="password"
             placeholder="Introduce la clave de exportación..."
-            class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none pr-10"
+            class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none pr-12"
           />
           <button
             type="button"
             id="toggle-password"
-            class="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-slate-600 text-xs font-medium"
+            class="absolute inset-y-0 right-0 px-3 text-slate-500 hover:text-slate-700 text-xs font-semibold cursor-pointer"
             aria-label="Mostrar u ocultar contraseña"
           >
             Ver
@@ -176,7 +188,7 @@ const resolvedSubtitle =
         </label>
         <select
           id="stamp-position"
-          class="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none"
+          class="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 outline-none"
         >
           <option value="bottom-right" selected={defaultPosition === 'bottom-right'}>Última página · Abajo Derecha (Firma principal)</option>
           <option value="bottom-left" selected={defaultPosition === 'bottom-left'}>Última página · Abajo Izquierda (2ª Firma / Cofirma)</option>
@@ -190,20 +202,23 @@ const resolvedSubtitle =
         <button
           id="sign-btn"
           type="button"
-          class="w-full py-2.5 px-4 bg-blue-700 hover:bg-blue-800 active:bg-blue-900 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+          class="w-full py-2.5 px-4 vault-btn-primary disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 cursor-pointer"
         >
-          <span>✍️ Firmar PDF Ahora</span>
+          <Icon name="pen-nib" class="w-4 h-4" />
+          <span>Firmar PDF Ahora</span>
         </button>
       </div>
     </div>
 
     <!-- Verificación técnica en navegador (DevTools Red/Network), higiene de certificado y código fuente público -->
-    <div class="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col gap-2.5 text-left">
+    <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col gap-3 text-left">
       <div class="flex items-start gap-3">
-        <span class="text-emerald-700 text-lg select-none">🔍</span>
+        <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+          <Icon name="search-check" class="w-4 h-4" />
+        </span>
         <div class="text-xs text-emerald-950 leading-relaxed space-y-1.5">
           <p>
-            <strong class="font-bold text-emerald-900">Cómo verificarlo tú mismo (<kbd class="px-1 py-0.5 bg-white border border-emerald-300 rounded font-mono text-[10px]">F12 → Red</kbd>):</strong>
+            <strong class="font-bold text-emerald-900">Cómo verificarlo tú mismo (<kbd class="px-1.5 py-0.5 bg-white border border-emerald-300 rounded font-mono text-[10px]">F12 → Red</kbd>):</strong>
             Tu PDF, tu certificado digital y tu contraseña se procesan localmente en tu navegador y la aplicación de firma no los sube a ningún servidor, sin Google Analytics ni telemetría de errores. Ten en cuenta que al abrir cualquier web se realizan peticiones HTTP normales para descargar la página y su código estático (los proveedores de infraestructura pueden tratar metadatos de conexión como tu dirección IP). Abre <strong>Red / Network</strong> antes de pulsar firmar y comprueba que la aplicación no envía tus archivos ni claves. <em>Nota: código fuente público y verificable, todavía sin auditoría externa independiente.</em>
           </p>
           <p class="text-[11px] text-emerald-900">
@@ -211,58 +226,71 @@ const resolvedSubtitle =
           </p>
         </div>
       </div>
-      <div class="flex flex-wrap gap-2 pt-1 border-t border-emerald-200/80 text-[11px] text-emerald-900">
+      <div class="flex flex-wrap gap-2 pt-2 border-t border-emerald-200/80 text-[11px] text-emerald-900">
         <a
           href="https://github.com/aj00100/firmarpdfcertificado"
           target="_blank"
           rel="noopener noreferrer"
-          class="px-2 py-0.5 bg-white border border-emerald-300 hover:border-emerald-500 rounded-md font-bold text-emerald-900 underline decoration-emerald-400"
+          class="vault-tile px-2.5 py-1 rounded-lg font-bold text-emerald-900 inline-flex items-center gap-1.5 underline decoration-emerald-400"
         >
-          💻 Código fuente público en GitHub
+          <Icon name="github" class="w-3.5 h-3.5" />
+          <span>Código fuente público en GitHub</span>
         </a>
-        <span class="px-2 py-0.5 bg-white/80 border border-emerald-200 rounded-md font-medium">
-          🔐 Compatible con PKCS #12 moderno (RFC 9879 / PBMAC1)
+        <span class="vault-pill px-2.5 py-1 rounded-lg font-medium inline-flex items-center gap-1.5">
+          <Icon name="airplane" class="w-3.5 h-3.5 text-emerald-600" />
+          <span>Compatible con Modo Avión (una vez cargados página y worker)</span>
         </span>
-        <span class="px-2 py-0.5 bg-white/80 border border-emerald-200 rounded-md font-medium">
-          ✅ Firmas PAdES contrastadas con pyHanko (ETSI EN 319 102-1)
+        <span class="vault-pill px-2.5 py-1 rounded-lg font-medium inline-flex items-center gap-1.5">
+          <Icon name="key" class="w-3.5 h-3.5 text-blue-600" />
+          <span>PKCS #12 moderno (RFC 9879 / PBMAC1)</span>
+        </span>
+        <span class="vault-pill px-2.5 py-1 rounded-lg font-medium inline-flex items-center gap-1.5">
+          <Icon name="shield-check" class="w-3.5 h-3.5 text-emerald-600" />
+          <span>Firmas PAdES contrastadas con pyHanko (ETSI EN 319 102-1)</span>
         </span>
       </div>
     </div>
 
-    <!-- Zero-Server Guided Diagnostic Helper -->
-    <details class="border border-slate-200 rounded-xl bg-slate-50/70 p-3.5 text-left">
-      <summary class="text-xs font-bold text-slate-800 cursor-pointer select-none flex items-center justify-between">
-        <span>🧭 ¿Tienes algún bloqueo antes de firmar? Asistente rápido sin esperas</span>
-        <span class="text-[11px] font-medium text-blue-700">Elegir situación ▾</span>
+    <!-- Guided Diagnostic Helper -->
+    <details class="border border-slate-200 rounded-2xl bg-slate-50/70 p-4 text-left">
+      <summary class="text-xs font-bold text-slate-800 cursor-pointer select-none flex items-center justify-between gap-2">
+        <span class="inline-flex items-center gap-2">
+          <Icon name="wrench" class="w-4 h-4 text-blue-600" />
+          <span>¿Tienes algún bloqueo antes de firmar? Asistente rápido sin esperas</span>
+        </span>
+        <span class="text-[11px] font-semibold text-blue-700 inline-flex items-center gap-1 shrink-0">
+          <span>Elegir situación</span>
+          <Icon name="chevron-down" class="w-3.5 h-3.5" />
+        </span>
       </summary>
       <div class="mt-3 space-y-3">
         <div class="flex flex-wrap gap-2">
-          <button type="button" class="diag-chip px-3 py-1.5 text-xs font-semibold bg-white hover:bg-blue-50 border border-slate-300 rounded-lg text-slate-700 cursor-pointer" data-issue="saf45">
+          <button type="button" class="diag-chip vault-tile px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 cursor-pointer" data-issue="saf45">
             Error SAF_45 en AutoFirma
           </button>
-          <button type="button" class="diag-chip px-3 py-1.5 text-xs font-semibold bg-white hover:bg-blue-50 border border-slate-300 rounded-lg text-slate-700 cursor-pointer" data-issue="no_p12">
+          <button type="button" class="diag-chip vault-tile px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 cursor-pointer" data-issue="no_p12">
             Solo lo tengo en Chrome / Edge
           </button>
-          <button type="button" class="diag-chip px-3 py-1.5 text-xs font-semibold bg-white hover:bg-blue-50 border border-slate-300 rounded-lg text-slate-700 cursor-pointer" data-issue="mac_ios">
+          <button type="button" class="diag-chip vault-tile px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 cursor-pointer" data-issue="mac_ios">
             Uso Mac, iPhone o iPad
           </button>
-          <button type="button" class="diag-chip px-3 py-1.5 text-xs font-semibold bg-white hover:bg-blue-50 border border-slate-300 rounded-lg text-slate-700 cursor-pointer" data-issue="aca_plus">
+          <button type="button" class="diag-chip vault-tile px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 cursor-pointer" data-issue="aca_plus">
             Certificado ACA Plus / Representante
           </button>
         </div>
-        <div id="diag-answer-box" class="hidden p-3 bg-white border border-blue-200 rounded-lg text-xs text-slate-700 leading-relaxed"></div>
+        <div id="diag-answer-box" class="hidden p-3 bg-white border border-blue-200 rounded-xl text-xs text-slate-700 leading-relaxed"></div>
       </div>
     </details>
 
     <!-- Live Official Administrative Stamp Preview -->
-    <div class="border border-slate-200 rounded-xl p-4 bg-white">
-      <div class="flex items-center justify-between mb-2">
+    <div class="border border-slate-200 rounded-2xl p-4 bg-white">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
         <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
           Vista Previa del Sello Administrativo Oficial (Requerido por AEAT / Red.es)
         </span>
-        <span class="text-[11px] text-blue-700 font-medium">Formato Rectangular Homologado</span>
+        <span class="text-[11px] text-blue-700 font-semibold">Formato Rectangular Homologado</span>
       </div>
-      <div class="max-w-md bg-[#f7faff] border-[1.5px] border-[#1e3a8a] border-l-[5px] p-3 rounded font-sans text-left shadow-2xs">
+      <div class="stamp-preview-paper max-w-md bg-[#f7faff] border-[1.5px] border-[#1e3a8a] border-l-[5px] p-3 rounded font-sans text-left shadow-2xs text-slate-900">
         <p class="text-[10px] font-bold text-[#1e3a8a] tracking-wide uppercase">
           DOCUMENTO FIRMADO DIGITALMENTE
         </p>
@@ -272,7 +300,7 @@ const resolvedSubtitle =
         <p class="text-[10px] text-slate-700" id="preview-role-line">
           NIF/NIE: <span id="preview-nif">[EXTRAÍDO AUTOMÁTICAMENTE]</span> | <span id="preview-role-text">Emisor: FNMT-RCM</span>
         </p>
-        <p class="text-[10px] text-slate-700">
+        <p class="text-[10px] text-slate-700 tabular-nums">
           Fecha: <span id="preview-date">{new Date().toLocaleDateString('es-ES')}</span> CET · Huella SHA-256 incluida
         </p>
         <p class="text-[9px] text-slate-500 mt-1" id="preview-reason-text">
@@ -286,10 +314,11 @@ const resolvedSubtitle =
 
     <!-- Signed Result, Micro-Feedback & VeriFactu RDL 43/2026 B2B Hook -->
     <div id="result-container" class="hidden space-y-5 pt-2">
-      <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="bg-emerald-50 border border-emerald-300 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div class="space-y-1 text-center sm:text-left">
-          <div class="inline-flex items-center gap-1.5 text-emerald-800 font-bold text-base">
-            <span>✅</span> ¡Documento PDF Firmado con Éxito (PAdES-B-B)!
+          <div class="inline-flex items-center gap-2 text-emerald-800 font-bold text-base">
+            <Icon name="check" class="w-5 h-5 text-emerald-600" />
+            <span>¡Documento PDF Firmado con Éxito (PAdES-B-B)!</span>
           </div>
           <p class="text-xs text-emerald-700" id="signed-meta-summary">
             Firma criptográfica incrustada con sello administrativo oficial.
@@ -299,9 +328,10 @@ const resolvedSubtitle =
           id="download-btn"
           href="#"
           download="Documento_Firmado.pdf"
-          class="w-full sm:w-auto text-center px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md transition-colors shrink-0"
+          class="w-full sm:w-auto text-center px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md transition-colors shrink-0 inline-flex items-center justify-center gap-2"
         >
-          ⬇️ Descargar PDF Firmado
+          <Icon name="download" class="w-4 h-4" />
+          <span>Descargar PDF Firmado</span>
         </a>
       </div>
 
@@ -321,8 +351,10 @@ const resolvedSubtitle =
 
       <!-- €50,000 VeriFactu RDL 43/2026 B2B Affiliate Callout (LSSI Art. 20 Disclosed) -->
       <div class="verifactu-callout bg-amber-50 border-l-4 border-amber-500 p-5 rounded-r-xl shadow-xs">
-        <div class="flex items-start">
-          <span class="text-amber-600 text-2xl mr-3 select-none">⚠️</span>
+        <div class="flex items-start gap-3">
+          <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+            <Icon name="alert" class="w-4 h-4" />
+          </span>
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <h3 class="font-bold text-amber-950 text-sm md:text-base">
@@ -348,7 +380,7 @@ const resolvedSubtitle =
                 href="/r/qonto/"
                 target="_blank"
                 rel="nofollow noopener sponsored"
-                class="inline-flex items-center px-4 py-2 bg-white hover:bg-amber-100 text-amber-900 text-xs font-semibold border border-amber-300 rounded-lg transition-colors"
+                class="vault-tile inline-flex items-center px-4 py-2 hover:bg-amber-100 text-amber-900 text-xs font-semibold border border-amber-300 rounded-lg transition-colors"
               >
                 Cuenta empresas con facturación integrada (Qonto) →
               </a>

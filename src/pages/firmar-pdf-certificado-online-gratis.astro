@@ -2,6 +2,7 @@
 // src/pages/firmar-pdf-certificado-online-gratis.astro
 import ToolLayout from '../layouts/ToolLayout.astro';
 import SigningStudio from '../components/SigningStudio.astro';
+import Icon from '../components/Icon.astro';
 
 const faqs = [
   {
@@ -33,13 +34,14 @@ const faqs = [
   canonicalPath="/firmar-pdf-certificado-online-gratis/"
 >
   <!-- Hero Section -->
-  <section class="py-10 sm:py-14 bg-gradient-to-b from-blue-50/60 to-transparent">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6">
-      <div class="text-center max-w-3xl mx-auto mb-6">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold mb-3">
-          <span>✨</span> Código fuente público · Sin Registro ni Tarjeta de Crédito
+  <section class="hero-vault py-8 sm:py-12">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 relative z-10">
+      <div class="text-center max-w-3xl mx-auto mb-7">
+        <span class="vault-pill bg-emerald-50 text-emerald-800 border-emerald-200 mb-3.5">
+          <Icon name="sparkles" class="w-3.5 h-3.5 text-emerald-600" />
+          <span>Código fuente público · Sin Registro ni Tarjeta de Crédito</span>
         </span>
-        <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+        <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
           Firmar PDF Online Gratis: Sin Registro, Sin Límites y Local
         </h1>
         <p class="text-sm sm:text-base text-slate-600 mt-2.5 leading-relaxed">
@@ -50,9 +52,10 @@ const faqs = [
             href="https://github.com/aj00100/firmarpdfcertificado"
             target="_blank"
             rel="noopener noreferrer"
-            class="px-3 py-1 bg-slate-900 text-white hover:bg-slate-800 rounded-full transition-colors"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-900 text-white hover:bg-slate-800 rounded-full transition-colors border border-slate-800 shadow-xs"
           >
-            💻 Código fuente público en GitHub ↗
+            <Icon name="github" class="w-3.5 h-3.5" />
+            <span>Código fuente público en GitHub &rarr;</span>
           </a>
         </div>
       </div>
@@ -67,8 +70,9 @@ const faqs = [
   <!-- Editorial: Transparency & Static Local Browser Execution -->
   <section class="py-12 bg-white border-t border-slate-200">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 prose prose-slate text-sm sm:text-base leading-relaxed">
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-semibold mb-3 not-prose">
-        <span>✨</span> Servicio Público Libre: Sin Muros de Pago ni Registro Obligatorio
+      <div class="vault-pill bg-emerald-50 text-emerald-800 border-emerald-200 mb-3 not-prose">
+        <Icon name="sparkles" class="w-3.5 h-3.5 text-emerald-600" />
+        <span>Servicio Público Libre: Sin Muros de Pago ni Registro Obligatorio</span>
       </div>
       <h2 class="text-2xl font-bold text-slate-900 tracking-tight">
         ¿Cómo funciona la firma digital de PDF gratis en el navegador sin subir archivos?
@@ -77,23 +81,29 @@ const faqs = [
         Firmar un documento PDF con certificado digital gratis sin suscripciones ni marcas de agua es posible mediante una arquitectura de ejecución local en memoria RAM que elimina los servidores intermedios. A diferencia de los portales en la nube que imponen topes de 3 firmas al mes y suben tus contratos o nóminas a centros de datos externos bajo riesgo RGPD, nuestro motor criptográfico descarga los módulos WebCrypto una única vez y procesa tu archivo <code>.p12</code> o <code>.pfx</code> emitido por la <a href="https://www.sede.fnmt.gob.es/certificados/persona-fisica" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">FNMT-RCM</a> directamente en el navegador del usuario. Así genera una firma electrónica avanzada <strong>PAdES-B-B</strong> (norma europea ETSI EN 319 142-1) con validez jurídica plena conforme a la <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2020-14046" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Ley 6/2020</a> y al Reglamento eIDAS (UE 910/2014) para presentar instancias en la AEAT, Seguridad Social o registros públicos sin coste por documento.
       </p>
 
-      <div class="my-8 not-prose grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
-          <div class="text-2xl mb-2">🚫</div>
+      <div class="my-8 not-prose grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="vault-tile p-5 rounded-xl">
+          <div class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
+            <Icon name="check" class="w-4 h-4" />
+          </div>
           <h3 class="font-bold text-slate-900 text-sm">Cero Registro Obligatorio</h3>
           <p class="text-xs text-slate-600 mt-1 leading-relaxed">
             Sin formularios de registro, sin confirmar emails en tu bandeja de entrada y sin solicitar números de teléfono.
           </p>
         </div>
-        <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
-          <div class="text-2xl mb-2">⚡</div>
+        <div class="vault-tile p-5 rounded-xl">
+          <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center mb-3">
+            <Icon name="zap" class="w-4 h-4" />
+          </div>
           <h3 class="font-bold text-slate-900 text-sm">Sin Cuotas ni Tarifas Ocultas</h3>
           <p class="text-xs text-slate-600 mt-1 leading-relaxed">
             Puedes firmar 1 o 100 contratos al día de forma completamente libre y gratuita para autónomos, empresas y particulares.
           </p>
         </div>
-        <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
-          <div class="text-2xl mb-2">🔒</div>
+        <div class="vault-tile p-5 rounded-xl">
+          <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3">
+            <Icon name="lock" class="w-4 h-4" />
+          </div>
           <h3 class="font-bold text-slate-900 text-sm">Privacidad por Diseño (RGPD)</h3>
           <p class="text-xs text-slate-600 mt-1 leading-relaxed">
             Sin backend propio de procesamiento. La aplicación se sirve como sitio estático desde Cloudflare Pages y los documentos, certificados y contraseñas se procesan localmente en el navegador.
@@ -102,7 +112,7 @@ const faqs = [
       </div>
 
       <h3 class="text-xl font-bold text-slate-900 mt-8">Comparativa: FirmarPDFCertificado vs Otras Plataformas del Mercado</h3>
-      <div class="overflow-x-auto not-prose border border-slate-200 rounded-xl my-6">
+      <div class="vault-card overflow-x-auto not-prose my-6">
         <table class="w-full text-left text-xs sm:text-sm">
           <thead class="bg-slate-900 text-white">
             <tr>
@@ -112,7 +122,7 @@ const faqs = [
               <th class="p-3 font-bold text-slate-300">AutoFirma Escritorio</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-200 text-slate-700">
+          <tbody class="divide-y divide-slate-200 text-slate-700 bg-white">
             <tr>
               <td class="p-3 font-medium">Coste real</td>
               <td class="p-3 text-emerald-600 font-bold">100% Gratis sin límites</td>
@@ -121,21 +131,21 @@ const faqs = [
             </tr>
             <tr>
               <td class="p-3 font-medium">Privacidad de datos</td>
-              <td class="p-3 text-emerald-600 font-bold">✅ 100% Local en RAM</td>
-              <td class="p-3 text-rose-600">❌ Subida a servidores externos</td>
-              <td class="p-3 text-emerald-600 font-bold">✅ Local en equipo</td>
+              <td class="p-3 text-emerald-600 font-bold"><span class="inline-flex items-center gap-1.5"><Icon name="check" class="w-4 h-4 shrink-0" /><span>100% Local en RAM</span></span></td>
+              <td class="p-3 text-rose-600"><span class="inline-flex items-center gap-1.5"><Icon name="alert" class="w-4 h-4 shrink-0" /><span>Subida a servidores externos</span></span></td>
+              <td class="p-3 text-emerald-600 font-bold"><span class="inline-flex items-center gap-1.5"><Icon name="check" class="w-4 h-4 shrink-0" /><span>Local en equipo</span></span></td>
             </tr>
             <tr>
               <td class="p-3 font-medium">Uso de tu propio certificado FNMT</td>
-              <td class="p-3 text-emerald-600 font-bold">✅ Tu certificado personal (.p12)</td>
-              <td class="p-3 text-rose-600">❌ Certificado genérico de la empresa SaaS</td>
-              <td class="p-3 text-emerald-600 font-bold">✅ Tu certificado</td>
+              <td class="p-3 text-emerald-600 font-bold"><span class="inline-flex items-center gap-1.5"><Icon name="check" class="w-4 h-4 shrink-0" /><span>Tu certificado personal (.p12)</span></span></td>
+              <td class="p-3 text-rose-600"><span class="inline-flex items-center gap-1.5"><Icon name="alert" class="w-4 h-4 shrink-0" /><span>Certificado genérico de la empresa SaaS</span></span></td>
+              <td class="p-3 text-emerald-600 font-bold"><span class="inline-flex items-center gap-1.5"><Icon name="check" class="w-4 h-4 shrink-0" /><span>Tu certificado</span></span></td>
             </tr>
             <tr>
               <td class="p-3 font-medium">Facilidad de uso en móvil</td>
-              <td class="p-3 text-emerald-600 font-bold">✅ 1 Clic en Safari y Chrome</td>
+              <td class="p-3 text-emerald-600 font-bold"><span class="inline-flex items-center gap-1.5"><Icon name="check" class="w-4 h-4 shrink-0" /><span>1 Clic en Safari y Chrome</span></span></td>
               <td class="p-3 text-amber-600">Requiere instalar app nativa</td>
-              <td class="p-3 text-rose-600">❌ No funciona en móviles</td>
+              <td class="p-3 text-rose-600"><span class="inline-flex items-center gap-1.5"><Icon name="alert" class="w-4 h-4 shrink-0" /><span>No funciona en móviles</span></span></td>
             </tr>
           </tbody>
         </table>
@@ -143,22 +153,24 @@ const faqs = [
 
       <!-- Quick Action Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 not-prose my-8">
-        <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl flex flex-col justify-between">
+        <div class="vault-tile p-5 rounded-xl flex flex-col justify-between">
           <div>
             <h4 class="font-bold text-slate-900 text-sm">¿Necesitas añadir una segunda firma a un contrato?</h4>
             <p class="text-xs text-slate-600 mt-1">Cofirma cualquier documento PDF ya firmado por otra persona sin invalidar la firma anterior.</p>
           </div>
-          <a href="/cofirmar-pdf-dos-firmas/" class="mt-4 inline-block text-xs font-bold text-blue-700 hover:underline">
-            Cofirmar PDF con dos firmas →
+          <a href="/cofirmar-pdf-dos-firmas/" class="mt-4 inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline">
+            <span>Cofirmar PDF con dos firmas</span>
+            <Icon name="arrow-right" class="w-3.5 h-3.5" />
           </a>
         </div>
-        <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl flex flex-col justify-between">
+        <div class="vault-tile p-5 rounded-xl flex flex-col justify-between">
           <div>
             <h4 class="font-bold text-slate-900 text-sm">¿Quieres personalizar el sello visual con tu empresa?</h4>
             <p class="text-xs text-slate-600 mt-1">Genera un sello homologado con tu razón social, NIF y cargo administrativo.</p>
           </div>
-          <a href="/poner-sello-firma-digital-pdf/" class="mt-4 inline-block text-xs font-bold text-blue-700 hover:underline">
-            Personalizar Sello de Empresa →
+          <a href="/poner-sello-firma-digital-pdf/" class="mt-4 inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline">
+            <span>Personalizar Sello de Empresa</span>
+            <Icon name="arrow-right" class="w-3.5 h-3.5" />
           </a>
         </div>
       </div>

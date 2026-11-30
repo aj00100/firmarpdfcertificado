@@ -1,6 +1,7 @@
 ---
 // src/pages/sobre-nosotros.astro
 import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
 
 const profileSchema = {
   "@context": "https://schema.org",
@@ -44,10 +45,11 @@ const profileSchema = {
   canonicalPath="/sobre-nosotros/"
 >
   <script type="application/ld+json" set:html={JSON.stringify(profileSchema)} />
-  <header class="py-12 bg-gradient-to-b from-blue-50/70 to-transparent border-b border-slate-200">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold mb-4">
-        <span>🇪🇸</span> Ingeniería Criptográfica y Privacidad por Diseño
+  <header class="hero-vault py-10 sm:py-12 border-b border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center relative z-10">
+      <div class="vault-pill bg-blue-50 text-blue-800 border-blue-200 mb-3.5">
+        <Icon name="shield-check" class="w-3.5 h-3.5 text-blue-600" />
+        <span>Ingeniería Criptográfica y Privacidad por Diseño · España</span>
       </div>
       <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
         Sobre FirmarPDFCertificado.com
@@ -77,20 +79,29 @@ const profileSchema = {
           <strong>Sin backend propio de procesamiento.</strong> La aplicación se sirve como sitio estático desde Cloudflare Pages. Los documentos, certificados y contraseñas se procesan localmente en el navegador:
         </p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
-          <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
-            <h3 class="font-bold text-slate-900 text-sm mb-2">💻 Código Fuente Público</h3>
+          <div class="vault-tile p-5 rounded-xl">
+            <h3 class="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
+              <Icon name="github" class="w-4 h-4 text-slate-800 shrink-0" />
+              <span>Código Fuente Público</span>
+            </h3>
             <p class="text-xs text-slate-600 leading-relaxed">
               El código del cliente web y de los módulos de firma está publicado para inspección técnica en <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">github.com/aj00100/firmarpdfcertificado</a> (licencia formal pendiente de publicación; consulta los términos de uso del repositorio).
             </p>
           </div>
-          <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
-            <h3 class="font-bold text-slate-900 text-sm mb-2">📜 Estándar ETSI PAdES-B-B</h3>
+          <div class="vault-tile p-5 rounded-xl">
+            <h3 class="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
+              <Icon name="cert" class="w-4 h-4 text-blue-600 shrink-0" />
+              <span>Estándar ETSI PAdES-B-B</span>
+            </h3>
             <p class="text-xs text-slate-600 leading-relaxed">
               Inyectamos estructuras criptográficas CMS / PKCS#7 con el atributo obligatorio <code>signingCertificateV2</code> (OID <code>1.2.840.113549.1.9.16.2.47</code>) conforme a la norma europea ETSI EN 319 142-1, contrastadas en pruebas automatizadas frente a pyHanko.
             </p>
           </div>
-          <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
-            <h3 class="font-bold text-slate-900 text-sm mb-2">🛡️ Verificación en Directo y Sin Analíticas en Herramientas</h3>
+          <div class="vault-tile p-5 rounded-xl">
+            <h3 class="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
+              <Icon name="shield-check" class="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Verificación en Directo y Sin Analíticas en Herramientas</span>
+            </h3>
             <p class="text-xs text-slate-600 leading-relaxed">
               Las herramientas de firma, comprobación de certificados, validación y desbloqueo de PDF cargan en un layout aislado sin scripts de Google Analytics ni telemetría de errores. Tu PDF, certificado y contraseña se procesan localmente en tu navegador sin subirse desde la aplicación (al abrir la página únicamente se realizan las peticiones HTTP normales de descarga estática ante la infraestructura de alojamiento).
             </p>

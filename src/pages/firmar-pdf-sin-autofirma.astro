@@ -2,6 +2,7 @@
 // src/pages/firmar-pdf-sin-autofirma.astro
 import ToolLayout from '../layouts/ToolLayout.astro';
 import SigningStudio from '../components/SigningStudio.astro';
+import Icon from '../components/Icon.astro';
 
 const faqs = [
   {
@@ -28,13 +29,14 @@ const faqs = [
   description="¿AutoFirma no abre, se queda cargando o falla en Mac y Windows 11? Firma tus documentos PDF con certificado digital FNMT directamente online sin instalar programas ni Java."
   canonicalPath="/firmar-pdf-sin-autofirma/"
 >
-  <section class="py-10 sm:py-14 bg-gradient-to-b from-blue-50/60 to-transparent">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6">
-      <div class="text-center max-w-3xl mx-auto mb-6">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-bold mb-3">
-          <span>⚡</span> Cero Instalaciones · Sin Java · Sin Errores de Puerto Local 127.0.0.1
+  <section class="hero-vault py-8 sm:py-12">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 relative z-10">
+      <div class="text-center max-w-3xl mx-auto mb-7">
+        <span class="vault-pill bg-blue-50 text-blue-800 border-blue-200 mb-3.5">
+          <Icon name="zap" class="w-3.5 h-3.5 text-blue-600" />
+          <span>Cero Instalaciones · Sin Java · Sin Errores de Puerto Local 127.0.0.1</span>
         </span>
-        <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+        <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
           Firmar PDF con Certificado Digital sin AutoFirma
         </h1>
         <p class="text-sm sm:text-base text-slate-600 mt-2.5 leading-relaxed">

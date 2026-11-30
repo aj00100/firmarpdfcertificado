@@ -1,4 +1,6 @@
 ---
+import Icon from './Icon.astro';
+
 interface Props {
   toolName: string;
   eventName?: 'post_sign_feedback' | 'post_tool_feedback';
@@ -19,8 +21,8 @@ const {
   toolName,
   eventName = 'post_tool_feedback',
   question = '¿Te funcionó correctamente esta herramienta?',
-  okLabel = '👍 Sí, todo bien',
-  issueLabel = '👎 Tuve un problema',
+  okLabel = 'Sí, todo bien',
+  issueLabel = 'Tuve un problema',
   okCtaText = '¡Genial! Si ahora necesitas firmar un documento PDF localmente, usa nuestro',
   okCtaHref = '/',
   okCtaLabel = 'Firmador de PDF con Certificado →',
@@ -50,17 +52,19 @@ const {
     <div class="flex items-center gap-2">
       <button
         type="button"
-        class="tool-feedback-pill px-3 py-1.5 bg-white hover:bg-emerald-50 border border-slate-300 rounded-lg font-semibold text-slate-700 cursor-pointer transition-colors"
+        class="tool-feedback-pill vault-tile px-3 py-1.5 hover:bg-emerald-50 border border-slate-300 rounded-lg font-semibold text-slate-700 cursor-pointer transition-colors inline-flex items-center gap-1.5"
         data-outcome="ok"
       >
-        {okLabel}
+        <Icon name="thumbs-up" class="w-3.5 h-3.5 text-emerald-600" />
+        <span>{okLabel}</span>
       </button>
       <button
         type="button"
-        class="tool-feedback-pill px-3 py-1.5 bg-white hover:bg-amber-50 border border-slate-300 rounded-lg font-semibold text-slate-700 cursor-pointer transition-colors"
+        class="tool-feedback-pill vault-tile px-3 py-1.5 hover:bg-amber-50 border border-slate-300 rounded-lg font-semibold text-slate-700 cursor-pointer transition-colors inline-flex items-center gap-1.5"
         data-outcome="issue"
       >
-        {issueLabel}
+        <Icon name="thumbs-down" class="w-3.5 h-3.5 text-amber-600" />
+        <span>{issueLabel}</span>
       </button>
     </div>
   </div>

@@ -1,6 +1,8 @@
 ---
 // src/components/SiteShell.astro
 // Pure HTML chrome (zero scripts) shared across editorial Layout and zero-telemetry ToolLayout.
+import Icon from './Icon.astro';
+
 interface Props {
   showCookieSettings?: boolean;
   gitShortSha: string;
@@ -11,73 +13,83 @@ interface Props {
 const { showCookieSettings = false, gitShortSha, commitUrl, repoUrl } = Astro.props;
 ---
 
-<header class="bg-white border-b border-slate-200 sticky top-0 z-40">
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
-    <a href="/" class="flex items-center space-x-2.5 shrink-0">
-      <span class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
-        ✍️
+<header class="site-navbar sticky top-0 z-40">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 xl:gap-4">
+    <a href="/" class="flex items-center gap-2.5 shrink-0 group whitespace-nowrap">
+      <span class="w-9 h-9 rounded-xl vault-btn-primary text-white flex items-center justify-center shrink-0">
+        <Icon name="brand-seal" class="w-5 h-5" />
       </span>
       <span class="font-extrabold text-slate-900 text-base sm:text-lg tracking-tight">
-        Firmar<span class="text-blue-600">PDF</span>Certificado
+        Firmar<span class="text-blue-600 dark:text-blue-400">PDF</span>Certificado
       </span>
     </a>
 
-    <nav class="hidden lg:flex items-center space-x-4 text-xs font-semibold text-slate-600">
-      <a href="/firmar-pdf-sin-autofirma/" class="hover:text-blue-600 transition-colors">Sin AutoFirma</a>
-      <a href="/firmar-pdf-con-dnie/" class="hover:text-blue-600 transition-colors">Con DNIe</a>
-      <a href="/cofirmar-pdf-dos-firmas/" class="hover:text-blue-600 transition-colors">Cofirmar</a>
-      <a href="/poner-sello-firma-digital-pdf/" class="hover:text-blue-600 transition-colors">Sello Digital</a>
-      <a href="/comprobar-validez-certificado-digital/" class="hover:text-blue-600 transition-colors">¿Caducado?</a>
-      <a href="/validar-firma-digital-pdf/" class="hover:text-blue-600 transition-colors">Comprobar Firma</a>
-      <a href="/blog/" class="text-blue-600 hover:text-blue-800 font-bold transition-colors">Guías / Blog</a>
+    <nav class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-xs font-semibold text-slate-600">
+      <a href="/firmar-pdf-sin-autofirma/" class="whitespace-nowrap px-2 xl:px-2.5 py-1.5 rounded-lg hover:bg-slate-100/80 hover:text-blue-700 transition-colors">Sin AutoFirma</a>
+      <a href="/firmar-pdf-con-dnie/" class="whitespace-nowrap px-2 xl:px-2.5 py-1.5 rounded-lg hover:bg-slate-100/80 hover:text-blue-700 transition-colors">Con DNIe</a>
+      <a href="/cofirmar-pdf-dos-firmas/" class="whitespace-nowrap px-2 xl:px-2.5 py-1.5 rounded-lg hover:bg-slate-100/80 hover:text-blue-700 transition-colors">Cofirmar</a>
+      <a href="/poner-sello-firma-digital-pdf/" class="whitespace-nowrap px-2 xl:px-2.5 py-1.5 rounded-lg hover:bg-slate-100/80 hover:text-blue-700 transition-colors">Sello Digital</a>
+      <a href="/comprobar-validez-certificado-digital/" class="whitespace-nowrap px-2 xl:px-2.5 py-1.5 rounded-lg hover:bg-slate-100/80 hover:text-blue-700 transition-colors">¿Caducado?</a>
+      <a href="/validar-firma-digital-pdf/" class="whitespace-nowrap px-2 xl:px-2.5 py-1.5 rounded-lg hover:bg-slate-100/80 hover:text-blue-700 transition-colors">Validar PDF</a>
+      <a href="/verificador-qr-verifactu/" class="whitespace-nowrap px-2 xl:px-2.5 py-1.5 rounded-lg hover:bg-slate-100/80 hover:text-blue-700 transition-colors inline-flex items-center gap-1">
+        <Icon name="qr-code" class="w-3.5 h-3.5 text-amber-600 shrink-0" />
+        <span>VeriFactu</span>
+      </a>
+      <a href="/blog/" class="whitespace-nowrap px-2 xl:px-2.5 py-1.5 rounded-lg text-blue-700 hover:bg-blue-50 font-bold transition-colors">Guías / Blog</a>
 
       <details class="relative nav-dropdown">
-        <summary class="cursor-pointer list-none hover:text-blue-600 transition-colors flex items-center gap-1">
+        <summary class="whitespace-nowrap cursor-pointer list-none px-2 xl:px-2.5 py-1.5 rounded-lg hover:bg-slate-100/80 hover:text-blue-700 transition-colors inline-flex items-center gap-1">
           <span>Info / Legal</span>
-          <span class="text-[10px]">▾</span>
+          <Icon name="chevron-down" class="w-3.5 h-3.5 opacity-70 shrink-0" />
         </summary>
-        <div class="absolute right-0 mt-3 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-2 px-3 flex flex-col gap-2 z-50">
-          <a href="/sobre-nosotros/" class="hover:text-blue-600 py-1">Sobre Nosotros</a>
-          <a href="/contacto/" class="hover:text-blue-600 py-1">Contacto y Soporte</a>
-          <a href="/privacy/" class="hover:text-blue-600 py-1">Política de Privacidad</a>
-          <a href="/terms/" class="hover:text-blue-600 py-1">Términos y Condiciones</a>
+        <div class="absolute right-0 mt-2.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl py-2 px-2 flex flex-col gap-1 z-50">
+          <a href="/sobre-nosotros/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-blue-700 transition-colors">Sobre Nosotros</a>
+          <a href="/contacto/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-blue-700 transition-colors">Contacto y Soporte</a>
+          <a href="/privacy/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-blue-700 transition-colors">Política de Privacidad</a>
+          <a href="/terms/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-blue-700 transition-colors">Términos y Condiciones</a>
         </div>
       </details>
     </nav>
 
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2 shrink-0">
       <button
         id="theme-toggle-btn"
         type="button"
         title="Cambiar modo oscuro / claro (Atajo: tecla D)"
         aria-label="Cambiar tema oscuro o claro"
-        class="p-2 rounded-lg border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-300 text-xs font-semibold transition-colors cursor-pointer"
+        class="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-blue-600 hover:border-blue-400 transition-colors cursor-pointer"
       >
-        🌓
+        <Icon name="theme" class="w-4 h-4" />
       </button>
 
       <details class="lg:hidden relative nav-dropdown">
-        <summary class="px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer list-none">
-          Menú ▾
+        <summary class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 cursor-pointer list-none inline-flex items-center gap-1.5">
+          <span>Menú</span>
+          <Icon name="chevron-down" class="w-3.5 h-3.5 opacity-70" />
         </summary>
-        <div class="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-xl p-3 flex flex-col gap-2 text-xs font-semibold z-50">
-          <a href="/firmar-pdf-sin-autofirma/" class="py-1 hover:text-blue-600">Firmar sin AutoFirma</a>
-          <a href="/firmar-pdf-con-dnie/" class="py-1 hover:text-blue-600">Firmar con DNIe</a>
-          <a href="/cofirmar-pdf-dos-firmas/" class="py-1 hover:text-blue-600">Cofirmar PDF (2 Firmas)</a>
-          <a href="/poner-sello-firma-digital-pdf/" class="py-1 hover:text-blue-600">Sello Digital en PDF</a>
-          <a href="/comprobar-validez-certificado-digital/" class="py-1 hover:text-blue-600">¿Certificado Caducado?</a>
-          <a href="/validar-firma-digital-pdf/" class="py-1 hover:text-blue-600">Comprobar Firma PDF</a>
-          <a href="/blog/" class="py-1 text-blue-600 font-bold">Guías y Blog</a>
+        <div class="absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-xl p-2.5 flex flex-col gap-1 text-xs font-semibold z-50">
+          <a href="/firmar-pdf-sin-autofirma/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-blue-700">Firmar sin AutoFirma</a>
+          <a href="/firmar-pdf-con-dnie/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-blue-700">Firmar con DNIe</a>
+          <a href="/cofirmar-pdf-dos-firmas/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-blue-700">Cofirmar PDF (2 Firmas)</a>
+          <a href="/poner-sello-firma-digital-pdf/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-blue-700">Sello Digital en PDF</a>
+          <a href="/comprobar-validez-certificado-digital/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-blue-700">¿Certificado Caducado?</a>
+          <a href="/validar-firma-digital-pdf/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-blue-700">Comprobar Firma PDF</a>
+          <a href="/verificador-qr-verifactu/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-blue-700 inline-flex items-center gap-1.5">
+            <Icon name="qr-code" class="w-3.5 h-3.5 text-amber-600" />
+            <span>Verificador QR VeriFactu</span>
+          </a>
+          <a href="/blog/" class="px-2.5 py-1.5 rounded-lg text-blue-700 font-bold hover:bg-blue-50">Guías y Blog</a>
           <hr class="border-slate-200 my-1" />
-          <a href="/sobre-nosotros/" class="py-1 text-slate-600 hover:text-blue-600">Sobre Nosotros</a>
-          <a href="/contacto/" class="py-1 text-slate-600 hover:text-blue-600">Contacto</a>
-          <a href="/privacy/" class="py-1 text-slate-600 hover:text-blue-600">Política de Privacidad</a>
-          <a href="/terms/" class="py-1 text-slate-600 hover:text-blue-600">Términos de Uso</a>
+          <a href="/sobre-nosotros/" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-blue-700">Sobre Nosotros</a>
+          <a href="/contacto/" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-blue-700">Contacto</a>
+          <a href="/privacy/" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-blue-700">Política de Privacidad</a>
+          <a href="/terms/" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-blue-700">Términos de Uso</a>
         </div>
       </details>
 
-      <a href="/#firmar" class="hidden sm:inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors">
-        Firmar PDF Ahora
+      <a href="/#firmar" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 xl:px-4 py-2 vault-btn-primary text-white text-xs font-bold rounded-lg whitespace-nowrap shrink-0">
+        <Icon name="pen-nib" class="w-3.5 h-3.5 shrink-0" />
+        <span>Firmar PDF<span class="hidden xl:inline"> Ahora</span></span>
       </a>
     </div>
   </div>
@@ -87,78 +99,90 @@ const { showCookieSettings = false, gitShortSha, commitUrl, repoUrl } = Astro.pr
   <slot />
 </main>
 
-<footer class="bg-slate-900 text-slate-400 py-12 border-t border-slate-800 text-sm">
+<footer class="bg-[#060a13] text-slate-400 py-14 border-t border-slate-800/80 text-sm">
   <div class="max-w-6xl mx-auto px-4 sm:px-6">
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-      <div>
-        <span class="font-bold text-white text-base">FirmarPDFCertificado.com</span>
-        <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">
+      <div class="space-y-3">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center">
+            <Icon name="brand-seal" class="w-4 h-4" />
+          </span>
+          <span class="font-bold text-white text-base tracking-tight">FirmarPDFCertificado.com</span>
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
           Sitio estático servido desde Cloudflare Pages, sin backend propio de procesamiento. Los documentos, certificados y contraseñas se procesan localmente en el navegador.
         </p>
-        <p class="text-[11px] text-slate-400 mt-3">
-          🛡️ <strong>Aviso anti-phishing:</strong> Usa esta herramienta únicamente en el dominio oficial <span class="text-slate-200 font-semibold">firmarpdfcertificado.com</span>. Proyecto verificable en repositorio público (sin auditoría externa independiente).
-        </p>
-        <p class="text-[11px] text-slate-400 mt-2">
-          ✉️ Contacto oficial: <a href="mailto:contacto@firmarpdfcertificado.com" class="text-blue-400 hover:underline">contacto@firmarpdfcertificado.com</a>
+        <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] text-slate-400 flex items-start gap-2">
+          <Icon name="shield-check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <p>
+            <strong class="text-slate-200">Aviso anti-phishing:</strong> Usa esta herramienta únicamente en el dominio oficial <span class="text-slate-100 font-semibold">firmarpdfcertificado.com</span>. Proyecto verificable en repositorio público (sin auditoría externa independiente).
+          </p>
+        </div>
+        <p class="text-[11px] text-slate-400 flex items-center gap-1.5">
+          <Icon name="mail" class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span>Contacto oficial: <a href="mailto:contacto@firmarpdfcertificado.com" class="text-blue-400 hover:underline">contacto@firmarpdfcertificado.com</a></span>
         </p>
       </div>
 
       <div>
         <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-3">Herramientas de Firma</h4>
         <ul class="space-y-2 text-xs">
-          <li><a href="/" class="hover:text-white">Firmar PDF con Certificado</a></li>
-          <li><a href="/firmar-pdf-certificado-online-gratis/" class="hover:text-white">Firmar PDF Online Gratis</a></li>
-          <li><a href="/firmar-pdf-sin-autofirma/" class="hover:text-white">Firmar sin AutoFirma</a></li>
-          <li><a href="/firmar-pdf-con-dnie/" class="hover:text-white">Firmar PDF con DNIe</a></li>
-          <li><a href="/poner-sello-firma-digital-pdf/" class="hover:text-white">Crear Sello Digital en PDF</a></li>
-          <li><a href="/cofirmar-pdf-dos-firmas/" class="hover:text-white">Cofirmar PDF (2 Firmas)</a></li>
-          <li><a href="/firmar-factura-contrato-pdf-certificado/" class="hover:text-white">Firmar Facturas y Contratos</a></li>
+          <li><a href="/" class="hover:text-white transition-colors">Firmar PDF con Certificado</a></li>
+          <li><a href="/firmar-pdf-certificado-online-gratis/" class="hover:text-white transition-colors">Firmar PDF Online Gratis</a></li>
+          <li><a href="/firmar-pdf-sin-autofirma/" class="hover:text-white transition-colors">Firmar sin AutoFirma</a></li>
+          <li><a href="/firmar-pdf-con-dnie/" class="hover:text-white transition-colors">Firmar PDF con DNIe</a></li>
+          <li><a href="/poner-sello-firma-digital-pdf/" class="hover:text-white transition-colors">Crear Sello Digital en PDF</a></li>
+          <li><a href="/cofirmar-pdf-dos-firmas/" class="hover:text-white transition-colors">Cofirmar PDF (2 Firmas)</a></li>
+          <li><a href="/firmar-factura-contrato-pdf-certificado/" class="hover:text-white transition-colors">Firmar Facturas y Contratos</a></li>
         </ul>
       </div>
 
       <div>
         <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-3">Verificación y Dispositivos</h4>
         <ul class="space-y-2 text-xs">
-          <li><a href="/validar-firma-digital-pdf/" class="hover:text-white">Comprobar Firma Digital PDF</a></li>
-          <li><a href="/comprobar-validez-certificado-digital/" class="hover:text-white">Comprobar Certificado Caducado</a></li>
-          <li><a href="/verificador-qr-verifactu/" class="hover:text-white">Verificador QR VeriFactu 2028</a></li>
-          <li><a href="/quitar-firma-digital-pdf/" class="hover:text-white">Quitar Firma Digital de PDF</a></li>
-          <li><a href="/firmar-pdf-certificado-android/" class="hover:text-white">Firmar en Android</a></li>
-          <li><a href="/firmar-pdf-certificado-mac-iphone/" class="hover:text-white">Firmar en Mac y iPhone</a></li>
-          <li><a href="/firmar-pdf-certificado-sin-adobe/" class="hover:text-white">Firmar sin Adobe Reader</a></li>
+          <li><a href="/validar-firma-digital-pdf/" class="hover:text-white transition-colors">Comprobar Firma Digital PDF</a></li>
+          <li><a href="/comprobar-validez-certificado-digital/" class="hover:text-white transition-colors">Comprobar Certificado Caducado</a></li>
+          <li><a href="/verificador-qr-verifactu/" class="hover:text-white transition-colors">Verificador QR VeriFactu 2028</a></li>
+          <li><a href="/quitar-firma-digital-pdf/" class="hover:text-white transition-colors">Quitar Firma Digital de PDF</a></li>
+          <li><a href="/firmar-pdf-certificado-android/" class="hover:text-white transition-colors">Firmar en Android</a></li>
+          <li><a href="/firmar-pdf-certificado-mac-iphone/" class="hover:text-white transition-colors">Firmar en Mac y iPhone</a></li>
+          <li><a href="/firmar-pdf-certificado-sin-adobe/" class="hover:text-white transition-colors">Firmar sin Adobe Reader</a></li>
         </ul>
       </div>
 
       <div>
         <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-3">Guías, Soporte y Legal</h4>
         <ul class="space-y-2 text-xs">
-          <li><a href="/blog/" class="hover:text-white font-medium text-blue-300">Blog y Normativa</a></li>
-          <li><a href="/blog/se-puede-firmar-pdf-con-midni-dnie-app-fnmt/" class="hover:text-white">¿Firmar con MiDNI o App FNMT?</a></li>
-          <li><a href="/ayuda/exportar-certificado-fnmt/" class="hover:text-white">Exportar Certificado FNMT</a></li>
-          <li><a href="/ayuda/error-saf-45/" class="hover:text-white">Solución Error SAF_45</a></li>
-          <li><a href="/sobre-nosotros/" class="hover:text-white">Sobre Nosotros</a></li>
-          <li><a href="/contacto/" class="hover:text-white">Contacto</a></li>
-          <li><a href="/privacy/" class="hover:text-white">Política de Privacidad</a></li>
-          <li><a href="/terms/" class="hover:text-white">Términos y Condiciones</a></li>
+          <li><a href="/blog/" class="hover:text-white font-medium text-blue-300 transition-colors">Blog y Normativa</a></li>
+          <li><a href="/blog/se-puede-firmar-pdf-con-midni-dnie-app-fnmt/" class="hover:text-white transition-colors">¿Firmar con MiDNI o App FNMT?</a></li>
+          <li><a href="/ayuda/exportar-certificado-fnmt/" class="hover:text-white transition-colors">Exportar Certificado FNMT</a></li>
+          <li><a href="/ayuda/error-saf-45/" class="hover:text-white transition-colors">Solución Error SAF_45</a></li>
+          <li><a href="/sobre-nosotros/" class="hover:text-white transition-colors">Sobre Nosotros</a></li>
+          <li><a href="/contacto/" class="hover:text-white transition-colors">Contacto</a></li>
+          <li><a href="/privacy/" class="hover:text-white transition-colors">Política de Privacidad</a></li>
+          <li><a href="/terms/" class="hover:text-white transition-colors">Términos y Condiciones</a></li>
         </ul>
       </div>
     </div>
 
-    <div class="border-t border-slate-800 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
-      <p>
+    <div class="border-t border-slate-800 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-3">
+      <p class="tabular-nums">
         © 2026 FirmarPDFCertificado.com · Código fuente público · Compilación{' '}
         <a
           href={commitUrl}
           target="_blank"
           rel="noopener noreferrer"
-          class="font-mono text-slate-400 hover:text-slate-200 underline"
+          class="font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-500 transition-colors"
           title="Commit de origen en GitHub correspondiente a esta compilación"
         >
           {gitShortSha}
         </a>
       </p>
       <div class="flex flex-wrap items-center gap-4">
-        <a href={repoUrl} target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:text-emerald-300 font-semibold">Código fuente público</a>
+        <a href={repoUrl} target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:text-emerald-300 font-semibold inline-flex items-center gap-1.5">
+          <Icon name="github" class="w-3.5 h-3.5" />
+          <span>Código fuente público</span>
+        </a>
         <a href="/.well-known/security.txt" class="hover:text-slate-300">security.txt</a>
         <a href="/sobre-nosotros/" class="hover:text-slate-300">Sobre Nosotros</a>
         <a href="/contacto/" class="hover:text-slate-300">Contacto</a>
