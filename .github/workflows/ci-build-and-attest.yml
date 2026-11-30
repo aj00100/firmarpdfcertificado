@@ -1,0 +1,80 @@
+name: CI Build, Security Verification & SLSA Provenance
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  verify-and-attest:
+    name: Build, Verify & Attest dist/
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Python 3.12 & pyHanko
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pyHanko for independent PAdES cross-check
+        run: python -m pip install --quiet pyhanko pyhanko-certvalidator
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build static site, check dist/ hygiene & generate SHA-256 runtime manifest
+        env:
+          CF_PAGES_COMMIT_SHA: ${{ github.sha }}
+        run: npm run build
+
+      - name: Run security, CSP, bundle isolation & runtime-manifest verification
+        run: node scripts/test-security-runtime.cjs
+
+      - name: Run RFC 9879 & legacy PKCS#12 conformance suite
+        run: node scripts/test-pkcs12-universal.cjs
+
+      - name: Run end-to-end PAdES-B-B signing & OpenSSL verification suite
+        run: node scripts/test-pades-e2e.cjs
+
+      - name: Run ValidatorStudio T1-T6 tamper matrix & pyHanko cross-check
+        run: node scripts/test-validator-studio.cjs --ci-synthetic
+
+      - name: Run JSDOM validator banner & adversarial DOM-XSS regression suite
+        run: node scripts/test-browser-dom-banner.cjs --ci-synthetic
+
+      - name: Create deterministic dist archive
+        run: |
+          tar --sort=name --mtime='UTC 2026-01-01' --owner=0 --group=0 --numeric-owner \
+            -czf firmarpdfcertificado-dist.tar.gz -C dist .
+          sha256sum dist/.well-known/runtime-manifest.json firmarpdfcertificado-dist.tar.gz
+
+      - name: Upload verified dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmarpdfcertificado-dist-${{ github.sha }}
+          path: |
+            dist/.well-known/runtime-manifest.json
+            firmarpdfcertificado-dist.tar.gz
+          retention-days: 90
+
+      - name: Generate SLSA Build Level 2 provenance attestation
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/.well-known/runtime-manifest.json
+            firmarpdfcertificado-dist.tar.gz

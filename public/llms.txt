@@ -4,8 +4,9 @@
 
 Notas importantes para agentes y auditores técnicos:
 
-- Código fuente público: El código completo del frontend, los módulos PAdES y la suite de pruebas criptográficas está disponible para inspección en `https://github.com/aj00100/firmarpdfcertificado` (licencia formal todavía pendiente de publicación; no es software con licencia OSI abierta asignada aún).
-- Aislamiento de herramientas: Todas las herramientas que procesan documentos o certificados cargan un layout dedicado (`ToolLayout.astro`) sin Google Analytics, sin telemetría de eventos ni captura de errores. Tras cargar la página estática, el flujo de firma/comprobación no realiza peticiones POST ni de subida de archivos o claves.
+- Código fuente público y CI reproducible: El código completo del frontend, los módulos PAdES y la suite de pruebas criptográficas está disponible para inspección en `https://github.com/aj00100/firmarpdfcertificado` con ejecución continua en GitHub Actions y atestación de artefactos SLSA Build Level 2 (licencia formal todavía pendiente de publicación; no es software con licencia OSI abierta asignada aún).
+- Aislamiento de herramientas y CSP estricta: Todas las herramientas que procesan documentos o certificados cargan un layout dedicado (`ToolLayout.astro`) sin Google Analytics, sin telemetría de eventos ni captura de errores, protegido por una cabecera HTTP `Content-Security-Policy` estricta en producción (`default-src 'self'; script-src 'self' 'wasm-unsafe-eval'` + hashes SHA-256 explícitos, sin `'unsafe-inline'`, sin `'unsafe-eval'` y sin CDN externos). Tras cargar la página estática, el flujo de firma/comprobación no realiza peticiones POST ni de subida de archivos o claves.
+- Manifiesto SHA-256 verificable: `https://firmarpdfcertificado.com/.well-known/runtime-manifest.json` publica el commit de compilación y los hashes SHA-256 de las 14 rutas de herramientas y todos los bundles `/_astro/*` y `_headers`.
 - Estado de auditoría externa: El código es público y verificable, pero todavía no ha pasado una auditoría de seguridad formal por un tercero independiente.
 - Divulgación de seguridad (RFC 9116): `https://firmarpdfcertificado.com/.well-known/security.txt`
 - Búsqueda para agentes: Consulta los contenidos indexados en Markdown mediante `GET https://firmarpdfcertificado.com/.well-known/search?q={consulta}` (o mediante el método HTTP `QUERY`).
@@ -13,9 +14,10 @@ Notas importantes para agentes y auditores técnicos:
 
 ## Código Fuente y Seguridad
 
-- [Repositorio GitHub — Código fuente público](https://github.com/aj00100/firmarpdfcertificado): Código completo de la aplicación Astro, módulos PAdES y suite de tests deterministas.
+- [Repositorio GitHub — Código fuente público](https://github.com/aj00100/firmarpdfcertificado): Código completo de la aplicación Astro, módulos PAdES, flujo CI/SLSA y suite de tests deterministas.
+- [Manifiesto criptográfico de build (runtime-manifest.json)](https://firmarpdfcertificado.com/.well-known/runtime-manifest.json): SHA-256 de las 14 rutas de herramientas, bundles `/_astro/*` y políticas `_headers`.
 - [Política de divulgación (security.txt)](https://firmarpdfcertificado.com/.well-known/security.txt): Contacto de seguridad y vigencia conforme a RFC 9116.
-- [Política de Privacidad y Arquitectura](https://firmarpdfcertificado.com/privacy/): Detalle técnico de ejecución local y ausencia de analíticas en rutas de herramientas.
+- [Política de Privacidad y Arquitectura](https://firmarpdfcertificado.com/privacy/): Detalle técnico de ejecución local, CSP estricta y ausencia de analíticas en rutas de herramientas.
 
 ## Herramientas Criptográficas Locales
 

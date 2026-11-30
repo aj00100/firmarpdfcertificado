@@ -12,7 +12,7 @@ Whenever an inline JavaScript or CSS block used by protected tool routes changes
 
 1. Build the Astro site and extract the exact inline script/style content from the final `dist/` HTML. Never calculate hashes from the `.astro` source.
 2. Calculate SHA-256 over the exact UTF-8 content and Base64-encode it to produce the CSP hash-source.
-3. Update the appropriate `script-src` or `style-src` directive in `public/_headers`, including the Report-Only policy. Update the enforced CSP only during an explicitly approved enforcement rollout.
+3. Update the enforced `Content-Security-Policy` `script-src` or `style-src` directive across the 8 protected tool route blocks (`/`, `/firmar-*`, `/cofirmar-*`, `/poner-sello-*`, `/validar-firma-*`, `/comprobar-validez-*`, `/quitar-firma-*`, `/verificador-qr-*`) in `public/_headers`. Never place `'unsafe-inline'` or `'unsafe-eval'` CSP rules on `/*` or any protected tool block (editorial CSP belongs only on explicit non-tool route blocks).
 4. Remove stale hashes and update the CSP regression tests.
 5. Rebuild and verify the actual emitted HTML and HTTP headers. Run Chromium tests and check for unexplained CSP violations.
 

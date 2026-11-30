@@ -131,6 +131,7 @@ async function testDomForFile(filePath, expectedType, testLabel) {
 }
 
 async function main() {
+  const ciSynthetic = process.argv.includes('--ci-synthetic');
   console.log('=====================================================================');
   console.log('=== STARTING BROWSER DOM BANNER & TAMPER UI INTEGRATION SUITE ===');
   console.log('=====================================================================');
@@ -151,22 +152,28 @@ async function main() {
   // 1. Positive Tests (Should render neutral slate banner)
   await testDomForFile('/tmp/pades_e2e_test/signed_pbmac1.pdf', 'NEUTRAL_VALID', 'Positive Synthetic PBMAC1');
   await testDomForFile('/tmp/pades_e2e_test/signed_legacy.pdf', 'NEUTRAL_VALID', 'Positive Synthetic Legacy 3DES');
-  await testDomForFile('/tmp/pades_e2e_test/signed_ecdsa_valid.pdf', 'NEUTRAL_VALID', 'Positive Synthetic ECDSA P-256');
+  if (!ciSynthetic) {
+    await testDomForFile('/tmp/pades_e2e_test/signed_ecdsa_valid.pdf', 'NEUTRAL_VALID', 'Positive Synthetic ECDSA P-256');
+  }
 
   // 2. Cryptographic Negative Tests (MUST render red alert banner)
   await testDomForFile('/tmp/tamper_tests/tamper_sig_pbmac1.pdf', 'ALERT_TAMPERED', 'T1: Flipped RSA Signature Byte');
   await testDomForFile('/tmp/tamper_tests/tamper_time_pbmac1.pdf', 'ALERT_TAMPERED', 'T2: Mutated signingTime in signedAttrs');
   await testDomForFile('/tmp/tamper_tests/tamper_content_pbmac1.pdf', 'ALERT_TAMPERED', 'T3: Mutated PDF Document Body');
-  await testDomForFile('/tmp/tamper_matrix_full/tamper_sha1_convenio.pdf', 'ALERT_TAMPERED', 'Real AutoFirma SHA-1 Mutated Body');
-  await testDomForFile('/tmp/tamper_matrix_full/tamper_sha512_dss.pdf', 'ALERT_TAMPERED', 'Real EU DSS SHA-512 Mutated Body');
-  await testDomForFile('/tmp/tamper_matrix_full/tamper_ecdsa_sig.pdf', 'ALERT_TAMPERED', 'Detached ECDSA Flipped Sig Byte');
+  if (!ciSynthetic) {
+    await testDomForFile('/tmp/tamper_matrix_full/tamper_sha1_convenio.pdf', 'ALERT_TAMPERED', 'Real AutoFirma SHA-1 Mutated Body');
+    await testDomForFile('/tmp/tamper_matrix_full/tamper_sha512_dss.pdf', 'ALERT_TAMPERED', 'Real EU DSS SHA-512 Mutated Body');
+    await testDomForFile('/tmp/tamper_matrix_full/tamper_ecdsa_sig.pdf', 'ALERT_TAMPERED', 'Detached ECDSA Flipped Sig Byte');
+  }
   await testDomForFile('/tmp/tamper_matrix_full/tamper_cert_substitution.pdf', 'ALERT_TAMPERED', 'T4: Certificate Substitution Attack');
 
-  // 3. Structural Negative Tests (MUST render red alert banner)
-  await testDomForFile('/tmp/negative_test_pdfs/dss_modified_after_sig.pdf', 'ALERT_TRAILING_DATA', 'EU DSS Modified After Signature');
-  await testDomForFile('/tmp/negative_test_pdfs/dss_pdf_corrupted.pdf', 'ALERT_TAMPERED', 'EU DSS Corrupted Document Stream');
-  await testDomForFile('/tmp/negative_test_pdfs/dss_out_of_byterange.pdf', 'ALERT_TAMPERED', 'EU DSS Out-of-ByteRange Modification');
-  await testDomForFile('/tmp/negative_test_pdfs/afirma_shadow_attack.pdf', 'ALERT_TRAILING_DATA', 'Spanish Gov Shadow Attack Revision');
+  if (!ciSynthetic) {
+    // 3. Structural Negative Tests (MUST render red alert banner)
+    await testDomForFile('/tmp/negative_test_pdfs/dss_modified_after_sig.pdf', 'ALERT_TRAILING_DATA', 'EU DSS Modified After Signature');
+    await testDomForFile('/tmp/negative_test_pdfs/dss_pdf_corrupted.pdf', 'ALERT_TAMPERED', 'EU DSS Corrupted Document Stream');
+    await testDomForFile('/tmp/negative_test_pdfs/dss_out_of_byterange.pdf', 'ALERT_TAMPERED', 'EU DSS Out-of-ByteRange Modification');
+    await testDomForFile('/tmp/negative_test_pdfs/afirma_shadow_attack.pdf', 'ALERT_TRAILING_DATA', 'Spanish Gov Shadow Attack Revision');
+  }
 
   // 4. Adversarial DOM-XSS Regression Test (untrusted HTML/JS payloads inside X.509 RDN fields & filename)
   await (async function runAdversarialXssTest() {
