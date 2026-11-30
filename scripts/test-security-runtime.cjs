@@ -209,12 +209,14 @@ console.log(`  ✅ All ${blogHelpHtmls.length} blog/ayuda pages + privacy disclo
 
 console.log('\n=== 3. Checking dist/_headers & telemetry.ts Allowlist ===');
 const headersTxt = fs.readFileSync(path.join(distDir, '_headers'), 'utf8');
-assert(headersTxt.includes('Content-Security-Policy:'), 'dist/_headers retains existing enforced CSP');
+assert(headersTxt.includes('Content-Security-Policy:'), 'dist/_headers enforces Content-Security-Policy');
+assert(!headersTxt.includes('Content-Security-Policy-Report-Only:'), 'dist/_headers promoted all Report-Only rules to enforced Content-Security-Policy');
 for (const prefix of ['/', '/firmar-*', '/cofirmar-*', '/poner-sello-*', '/validar-firma-*', '/comprobar-validez-*', '/quitar-firma-*', '/verificador-qr-*']) {
-  const idx = headersTxt.indexOf(`\n${prefix}\n  Content-Security-Policy-Report-Only:`);
-  assert(idx !== -1, `dist/_headers includes Content-Security-Policy-Report-Only for ${prefix}`);
+  const idx = headersTxt.indexOf(`\n${prefix}\n  Content-Security-Policy:`);
+  assert(idx !== -1, `dist/_headers enforces Content-Security-Policy for ${prefix}`);
 }
 assert(fs.existsSync(path.join(distDir, '.well-known/security.txt')), 'dist/.well-known/security.txt exists');
+assert(fs.existsSync(path.join(distDir, '.well-known/runtime-manifest.json')), 'dist/.well-known/runtime-manifest.json exists');
 
 // Verify telemetry.ts allowlist drops error_msg / error / arbitrary keys cleanly
 const telemSrc = fs.readFileSync(path.join(__dirname, '../src/utils/telemetry.ts'), 'utf8');
@@ -374,8 +376,8 @@ console.log('\n=== 6. Strict 1:1 CSP Hash Verification Across All 14 Protected R
   let curHeaders = {};
   for (const rawLine of headersTxt.split(/\r?\n/)) {
     const trimmed = rawLine.trim();
-    if (!trimmed) {
-      if (curPattern) {
+    if (!trimmed || trimmed.startsWith('#')) {
+      if (curPattern && !trimmed) {
         cspHeaderRules.push({ pattern: curPattern, headers: curHeaders });
         curPattern = null;
         curHeaders = {};
@@ -397,6 +399,13 @@ console.log('\n=== 6. Strict 1:1 CSP Hash Verification Across All 14 Protected R
   }
   if (curPattern) cspHeaderRules.push({ pattern: curPattern, headers: curHeaders });
 
+  const globalCatchAll = cspHeaderRules.find((r) => r.pattern === '/*');
+  assert(globalCatchAll, 'dist/_headers must define /* security headers');
+  assert(
+    !globalCatchAll.headers['content-security-policy'] && !globalCatchAll.headers['content-security-policy-report-only'],
+    'dist/_headers /* rule must NOT define Content-Security-Policy (would stack unsafe-inline onto tool routes)'
+  );
+
   const protectedToolRoutes = [
     '/',
     '/firmar-pdf-sin-autofirma/',
@@ -414,11 +423,19 @@ console.log('\n=== 6. Strict 1:1 CSP Hash Verification Across All 14 Protected R
     '/verificador-qr-verifactu/',
   ];
 
-  const reportOnlyRules = cspHeaderRules.filter(
-    (r) => !r.pattern.startsWith('http') && r.headers['content-security-policy-report-only']
+  const allEnforcedCspRules = cspHeaderRules.filter(
+    (r) => !r.pattern.startsWith('http') && r.headers['content-security-policy']
   );
-  const ruleSeenScriptHashes = new Map(reportOnlyRules.map((r) => [r.pattern, new Set()]));
-  const ruleSeenStyleHashes = new Map(reportOnlyRules.map((r) => [r.pattern, new Set()]));
+  const protectedPatternSet = new Set([
+    '/', '/firmar-*', '/cofirmar-*', '/poner-sello-*',
+    '/validar-firma-*', '/comprobar-validez-*', '/quitar-firma-*', '/verificador-qr-*',
+  ]);
+  const protectedCspRules = allEnforcedCspRules.filter((r) => protectedPatternSet.has(r.pattern));
+  const ruleSeenScriptHashes = new Map(protectedCspRules.map((r) => [r.pattern, new Set()]));
+  const ruleSeenStyleHashes = new Map(protectedCspRules.map((r) => [r.pattern, new Set()]));
+
+  const matchPattern = (pattern, route) =>
+    pattern.endsWith('*') ? route.startsWith(pattern.slice(0, -1)) : pattern === route;
 
   const parseDirectives = (policy) => {
     const map = {};
@@ -438,20 +455,19 @@ console.log('\n=== 6. Strict 1:1 CSP Hash Verification Across All 14 Protected R
     );
     const html = fs.readFileSync(htmlPath, 'utf8');
 
-    const matches = reportOnlyRules.filter((r) =>
-      r.pattern.endsWith('*') ? route.startsWith(r.pattern.slice(0, -1)) : r.pattern === route
-    );
-    assert(matches.length === 1, `${route}: expected exactly 1 Report-Only header rule, found ${matches.length}`);
+    const matches = allEnforcedCspRules.filter((r) => matchPattern(r.pattern, route));
+    assert(matches.length === 1, `${route}: expected exactly 1 enforced Content-Security-Policy rule (zero overlap), found ${matches.length}`);
     const rule = matches[0];
-    const policy = rule.headers['content-security-policy-report-only'];
-    assert(!/'unsafe-inline'|'unsafe-eval'/i.test(policy), `${route}: Report-Only CSP must NEVER allow unsafe-inline or unsafe-eval`);
+    assert(protectedPatternSet.has(rule.pattern), `${route}: matched non-tool CSP rule ${rule.pattern}`);
+    const policy = rule.headers['content-security-policy'];
+    assert(!/'unsafe-inline'|'unsafe-eval'|googletagmanager|googlesyndication|cloudflareinsights/i.test(policy), `${route}: enforced CSP must NEVER allow unsafe-inline, unsafe-eval, or third-party trackers`);
 
     const dirs = parseDirectives(policy);
     const scriptTokens = dirs['script-src'] || [];
     const styleTokens = dirs['style-src'] || [];
-    assert(scriptTokens.includes("'self'") && scriptTokens.includes("'wasm-unsafe-eval'"), `${route}: Report-Only script-src must enforce 'self' 'wasm-unsafe-eval'`);
-    assert(styleTokens.includes("'self'"), `${route}: Report-Only style-src must include 'self'`);
-    assert((dirs['object-src'] || []).includes("'none'") && (dirs['base-uri'] || []).includes("'self'"), `${route}: Report-Only must set object-src 'none' and base-uri 'self'`);
+    assert(scriptTokens.includes("'self'") && scriptTokens.includes("'wasm-unsafe-eval'"), `${route}: enforced script-src must enforce 'self' 'wasm-unsafe-eval'`);
+    assert(styleTokens.includes("'self'"), `${route}: enforced style-src must include 'self'`);
+    assert((dirs['object-src'] || []).includes("'none'") && (dirs['base-uri'] || []).includes("'self'"), `${route}: enforced CSP must set object-src 'none' and base-uri 'self'`);
 
     const scriptHashes = new Set();
     const sRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
@@ -464,20 +480,25 @@ console.log('\n=== 6. Strict 1:1 CSP Hash Verification Across All 14 Protected R
       const h = `'sha256-${nodeCrypto.createHash('sha256').update(body, 'utf8').digest('base64')}'`;
       scriptHashes.add(h);
       ruleSeenScriptHashes.get(rule.pattern).add(h);
-      assert(scriptTokens.includes(h), `${route}: Report-Only script-src missing emitted inline script hash ${h}`);
+      assert(scriptTokens.includes(h), `${route}: enforced script-src missing emitted inline script hash ${h}`);
     }
 
     const stRe = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
     while ((m = stRe.exec(html)) !== null) {
       const h = `'sha256-${nodeCrypto.createHash('sha256').update(m[1] || '', 'utf8').digest('base64')}'`;
       ruleSeenStyleHashes.get(rule.pattern).add(h);
-      assert(styleTokens.includes(h), `${route}: Report-Only style-src missing emitted inline style hash ${h}`);
+      assert(styleTokens.includes(h), `${route}: enforced style-src missing emitted inline style hash ${h}`);
     }
     assert(!/\sstyle\s*=\s*("[^"]*"|'[^']*')/i.test(html), `${route}: emitted HTML must contain zero inline style attributes`);
   }
 
-  for (const rule of reportOnlyRules) {
-    const dirs = parseDirectives(rule.headers['content-security-policy-report-only']);
+  for (const edRoute of [...editorialSampleRoutes, '/contacto/', '/privacy/', '/terms/', '/r/holded/', '/404', '/500']) {
+    const edMatches = allEnforcedCspRules.filter((r) => matchPattern(r.pattern, edRoute));
+    assert(edMatches.length === 1, `${edRoute}: expected exactly 1 editorial Content-Security-Policy rule, found ${edMatches.length}`);
+  }
+
+  for (const rule of protectedCspRules) {
+    const dirs = parseDirectives(rule.headers['content-security-policy']);
     const headerScriptHashes = (dirs['script-src'] || []).filter((t) => t.startsWith("'sha256-"));
     const headerStyleHashes = (dirs['style-src'] || []).filter((t) => t.startsWith("'sha256-"));
     const seenScripts = ruleSeenScriptHashes.get(rule.pattern);
@@ -490,7 +511,23 @@ console.log('\n=== 6. Strict 1:1 CSP Hash Verification Across All 14 Protected R
       assert(seenStyles.has(h), `${rule.pattern}: stale inline style hash ${h} no longer emitted in dist/`);
     }
   }
-  console.log(`  ✅ Exact 1:1 Report-Only CSP hashes verified across all ${protectedToolRoutes.length} protected tool routes (0 missing, 0 stale, 0 unsafe-inline).`);
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(distDir, '.well-known/runtime-manifest.json'), 'utf8'));
+  assert(manifest.schemaVersion === 1 && /^[0-9a-f]{7,40}$/i.test(manifest.commitSha), 'runtime-manifest.json has valid schemaVersion and commitSha');
+  assert(manifest.protectedToolRoutes.length === protectedToolRoutes.length, 'runtime-manifest.json covers all 14 protected tool routes');
+  for (const entry of manifest.protectedToolRoutes) {
+    const htmlBytes = fs.readFileSync(routeToHtmlPath(entry.route));
+    const expectedHex = nodeCrypto.createHash('sha256').update(htmlBytes).digest('hex');
+    assert(entry.htmlSha256 === expectedHex, `runtime-manifest.json htmlSha256 matches dist/ for ${entry.route}`);
+  }
+  for (const [assetPath, info] of Object.entries(manifest.bundleDigests)) {
+    const diskPath = path.join(distDir, assetPath.replace(/^\//, ''));
+    assert(fs.existsSync(diskPath), `runtime-manifest.json asset exists: ${assetPath}`);
+    const actualHex = nodeCrypto.createHash('sha256').update(fs.readFileSync(diskPath)).digest('hex');
+    assert(info.sha256 === actualHex, `runtime-manifest.json digest matches ${assetPath}`);
+  }
+
+  console.log(`  ✅ Exact 1:1 enforced strict CSP + runtime-manifest.json verified across all ${protectedToolRoutes.length} protected tool routes (0 missing, 0 stale, 0 unsafe-inline).`);
 }
 
 console.log(`\n✅ ALL SECURITY REGRESSION CHECKS PASSED: ${passed}/${passed} assertions (100%)`);

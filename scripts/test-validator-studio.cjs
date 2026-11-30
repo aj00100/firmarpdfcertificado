@@ -484,21 +484,21 @@ async function runNegativeAttackMatrix() {
   assert(t6Res.signatures[0].mathSignatureValid === null, 'T6: mathSignatureValid is null (unverified, not marked false/corrupt)');
 }
 
-async function runIndependentPyHankoAudit() {
+async function runIndependentPyHankoAudit(ciSynthetic = false) {
   console.log(`\n===============================================================`);
   console.log(`[INDEPENDENT AUDIT] Third-Party pyHanko Validation`);
   console.log(`===============================================================`);
+
+  const targetRows = ciSynthetic
+    ? '("/tmp/pades_e2e_test/signed_pbmac1.pdf", "PBMAC1"), ("/tmp/pades_e2e_test/signed_legacy.pdf", "Legacy 3DES")'
+    : '("/tmp/pades_e2e_test/signed_pbmac1.pdf", "PBMAC1"), ("/tmp/pades_e2e_test/signed_legacy.pdf", "Legacy 3DES"), ("/tmp/pades_e2e_test/signed_ecdsa_valid.pdf", "Detached ECDSA P-256")';
 
   const pyScript = `
 from pyhanko.pdf_utils.reader import PdfFileReader
 from pyhanko.sign import validation
 from pyhanko_certvalidator import ValidationContext
 
-targets = [
-    ("/tmp/pades_e2e_test/signed_pbmac1.pdf", "PBMAC1"),
-    ("/tmp/pades_e2e_test/signed_legacy.pdf", "Legacy 3DES"),
-    ("/tmp/pades_e2e_test/signed_ecdsa_valid.pdf", "Detached ECDSA P-256")
-]
+targets = [${targetRows}]
 
 for path, label in targets:
     with open(path, "rb") as f:
@@ -512,8 +512,9 @@ for path, label in targets:
         print(f"  pyHanko [PASS]: {label} -> intact={st.intact}, valid={st.valid}, coverage={st.coverage.name}")
 `;
 
+  const pyBin = process.env.PYHANKO_PYTHON || (fs.existsSync('/root/.venv-validator/bin/python') ? '/root/.venv-validator/bin/python' : 'python3');
   try {
-    const output = execSync(`/root/.venv-validator/bin/python -c '${pyScript.trim()}'`, { encoding: 'utf8' });
+    const output = execSync(`${pyBin} -c '${pyScript.trim()}'`, { encoding: 'utf8' });
     console.log(output.trim());
     assert(true, 'pyHanko independently confirmed cryptographic integrity and ENTIRE_FILE coverage on signed PDFs');
   } catch (err) {
@@ -523,6 +524,7 @@ for path, label in targets:
 }
 
 async function main() {
+  const ciSynthetic = process.argv.includes('--ci-synthetic');
   console.log(`=====================================================================`);
   console.log(`=== STARTING ENHANCED VALIDATOR AUDIT & SECURITY ATTACK MATRIX ===`);
   console.log(`=====================================================================`);
@@ -540,61 +542,63 @@ async function main() {
     { digestAlgorithm: 'SHA-256', isSha1: false, requireCertHashMatch: true }
   );
 
-  await runPositiveTest(
-    '/tmp/real_signed_pdfs/afirma_convenio_firmado.pdf',
-    'REAL-WORLD: Spanish Government AutoFirma Convenio (SHA-1)',
-    { digestAlgorithm: 'SHA-1', isSha1: true }
-  );
+  if (!ciSynthetic) {
+    await runPositiveTest(
+      '/tmp/real_signed_pdfs/afirma_convenio_firmado.pdf',
+      'REAL-WORLD: Spanish Government AutoFirma Convenio (SHA-1)',
+      { digestAlgorithm: 'SHA-1', isSha1: true }
+    );
 
-  await runPositiveTest(
-    '/tmp/real_signed_pdfs/afirma_abogacia_estado.pdf',
-    'REAL-WORLD: Spanish Government AutoFirma Abogacía del Estado (BER Indefinite Length)',
-    { digestAlgorithm: 'SHA-1', isSha1: true }
-  );
+    await runPositiveTest(
+      '/tmp/real_signed_pdfs/afirma_abogacia_estado.pdf',
+      'REAL-WORLD: Spanish Government AutoFirma Abogacía del Estado (BER Indefinite Length)',
+      { digestAlgorithm: 'SHA-1', isSha1: true }
+    );
 
-  await runPositiveTest(
-    '/tmp/real_signed_pdfs/pades_bes_dss.pdf',
-    'REAL-WORLD: European Commission DSS PAdES-BES (SHA-512)',
-    { digestAlgorithm: 'SHA-512', isSha1: false }
-  );
+    await runPositiveTest(
+      '/tmp/real_signed_pdfs/pades_bes_dss.pdf',
+      'REAL-WORLD: European Commission DSS PAdES-BES (SHA-512)',
+      { digestAlgorithm: 'SHA-512', isSha1: false }
+    );
 
-  await runPositiveTest(
-    '/tmp/pades_e2e_test/signed_ecdsa_valid.pdf',
-    'OUR ENGINE / INDEPENDENT: Detached ECDSA P-256 Signed PDF',
-    { digestAlgorithm: 'SHA-256', isSha1: false }
-  );
+    await runPositiveTest(
+      '/tmp/pades_e2e_test/signed_ecdsa_valid.pdf',
+      'OUR ENGINE / INDEPENDENT: Detached ECDSA P-256 Signed PDF',
+      { digestAlgorithm: 'SHA-256', isSha1: false }
+    );
 
-  // 2. Multi-Signature / Incremental Saves Suite
-  await runMultiSigTest(
-    '/tmp/real_signed_pdfs/pades_5_sigs_dss.pdf',
-    'REAL-WORLD: European Commission DSS Multi-Signature Document (6 signatures)'
-  );
+    // 2. Multi-Signature / Incremental Saves Suite
+    await runMultiSigTest(
+      '/tmp/real_signed_pdfs/pades_5_sigs_dss.pdf',
+      'REAL-WORLD: European Commission DSS Multi-Signature Document (6 signatures)'
+    );
 
-  // 3. Official External Negative Fixture Suite
-  await runNegativeFixture(
-    '/tmp/negative_test_pdfs/dss_modified_after_sig.pdf',
-    'OFFICIAL EU DSS: Modified After Signature (github.com/esig/dss)',
-    { hasTrailingData: true }
-  );
+    // 3. Official External Negative Fixture Suite
+    await runNegativeFixture(
+      '/tmp/negative_test_pdfs/dss_modified_after_sig.pdf',
+      'OFFICIAL EU DSS: Modified After Signature (github.com/esig/dss)',
+      { hasTrailingData: true }
+    );
 
-  await runNegativeFixture(
-    '/tmp/negative_test_pdfs/dss_pdf_corrupted.pdf',
-    'OFFICIAL EU DSS: Corrupted Document Content (github.com/esig/dss)',
-    { hashMatches: false }
-  );
+    await runNegativeFixture(
+      '/tmp/negative_test_pdfs/dss_pdf_corrupted.pdf',
+      'OFFICIAL EU DSS: Corrupted Document Content (github.com/esig/dss)',
+      { hashMatches: false }
+    );
 
-  await runNegativeFixture(
-    '/tmp/negative_test_pdfs/afirma_shadow_attack.pdf',
-    'OFFICIAL SPANISH GOV: Shadow Attack PDF (github.com/ctt-gob-es/clienteafirma)',
-    { hasTrailingData: true }
-  );
+    await runNegativeFixture(
+      '/tmp/negative_test_pdfs/afirma_shadow_attack.pdf',
+      'OFFICIAL SPANISH GOV: Shadow Attack PDF (github.com/ctt-gob-es/clienteafirma)',
+      { hasTrailingData: true }
+    );
+  }
 
   // 4. Negative Attack Matrix (T1 - T6)
   await runNegativeAttackMatrix();
 
   // Mirror freshly generated base & tamper test files to /sdcard/Download/pades_test/
   const sdcardDir = '/sdcard/Download/pades_test';
-  if (fs.existsSync('/sdcard/Download')) {
+  if (!ciSynthetic && fs.existsSync('/sdcard/Download')) {
     if (!fs.existsSync(sdcardDir)) fs.mkdirSync(sdcardDir, { recursive: true });
     fs.copyFileSync('/tmp/pades_e2e_test/signed_pbmac1.pdf', path.join(sdcardDir, 'signed_pbmac1.pdf'));
     fs.copyFileSync('/tmp/tamper_tests/tamper_sig_pbmac1.pdf', path.join(sdcardDir, 'tamper_sig_pbmac1.pdf'));
@@ -605,7 +609,7 @@ async function main() {
   }
 
   // 5. Independent pyHanko Cryptographic Audit
-  await runIndependentPyHankoAudit();
+  await runIndependentPyHankoAudit(ciSynthetic);
 
   console.log(`\n=====================================================================`);
   console.log(`=== ALL AUDITS PASSED: ${passedAssertions}/${totalAssertions} ASSERTIONS SUCCEEDED (100%) ===`);

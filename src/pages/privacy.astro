@@ -12,7 +12,7 @@ import Layout from '../layouts/Layout.astro';
   <article class="py-12 bg-white">
     <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-6 text-sm text-slate-700 leading-relaxed">
       <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">Política de Privacidad y Protección de Datos (RGPD)</h1>
-      <p class="text-xs text-slate-500">Última actualización: 29 de noviembre de 2026</p>
+      <p class="text-xs text-slate-500">Última actualización: 30 de noviembre de 2026</p>
 
       <h2 class="text-lg font-bold text-slate-900 pt-4">1. Procesamiento Local en el Navegador (Sin Backend Propio de Procesamiento)</h2>
       <p>
@@ -31,7 +31,7 @@ import Layout from '../layouts/Layout.astro';
 
       <h2 class="text-lg font-bold text-slate-900 pt-4">3. Analítica sin Rastreo en Herramientas y Consentimiento Editorial</h2>
       <p>
-        Para aislar las rutas sensibles que procesan documentos o certificados, <strong>las herramientas de firma, comprobación de certificados, validación y desbloqueo de PDF utilizan un layout dedicado (<code>ToolLayout</code>) que no carga scripts de Google Analytics, telemetría de eventos ni cookies analíticas</strong>. La cabecera HTTP <code>Content-Security-Policy</code> vigente en el sitio todavía incluye dominios heredados mientras evaluamos una política más estricta mediante <code>Content-Security-Policy-Report-Only</code> en las rutas de herramientas antes de aplicarla de forma coercitiva.
+        Para aislar las rutas sensibles que procesan documentos o certificados, <strong>las 14 rutas de herramientas de firma, comprobación de certificados, validación y desbloqueo de PDF utilizan un layout dedicado (<code>ToolLayout</code>) que no carga scripts de Google Analytics, telemetría de eventos ni cookies analíticas</strong>. Asimismo, en todas esas rutas de herramientas aplicamos de forma coercitiva una cabecera HTTP <code>Content-Security-Policy</code> estricta (<code>default-src 'self'; script-src 'self' 'wasm-unsafe-eval'</code> con hashes SHA-256 explícitos, sin <code>'unsafe-inline'</code>, sin <code>'unsafe-eval'</code> y sin dominios de analítica ni CDN externos) y publicamos los resúmenes SHA-256 verificables del build en <a href="/.well-known/runtime-manifest.json" class="text-blue-600 underline font-medium">/.well-known/runtime-manifest.json</a>.
       </p>
       <p>
         Únicamente en las páginas editoriales, de ayuda, de contacto y legales (<code>/blog/*</code>, <code>/ayuda/*</code>, <code>/sobre-nosotros/</code>, <code>/contacto/</code>, <code>/privacy/</code>, <code>/terms/</code> y páginas de error <code>404</code> / <code>500</code>) se utiliza analítica agregada mediante <strong>Google Analytics con Consent Mode v2 Basic</strong>, que permanece bloqueada hasta que el usuario pulsa «Aceptar analíticas». Además, incluso si aceptas cookies en una guía del blog y luego navegas hacia una herramienta de firma o validación, esa ruta protegida sigue sin cargar Google Analytics ni el gestor de cookies. De forma futura o en secciones editoriales compatibles podría mostrarse publicidad gestionada por <strong>Google AdSense</strong> sujeta al consentimiento correspondiente:
