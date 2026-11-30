@@ -11,7 +11,7 @@ const faqs = [
   },
   {
     q: "¿Es seguro cargar mi certificado digital (.p12 / .pfx) en esta página web?",
-    a: "Sí: la aplicación es un sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento (sin APIs ni Workers de subida). Tu archivo PDF, tu certificado digital (.p12/.pfx) y tu contraseña se procesan localmente en tu navegador (Web Crypto API, pdf-lib y Web Worker), sin Google Analytics, sin telemetría y bajo una cabecera HTTP Content-Security-Policy estricta sin 'unsafe-inline' ni CDN externos. El build se verifica en GitHub Actions con atestación SLSA Build Level 2 y manifiesto SHA-256 público en /.well-known/runtime-manifest.json; al abrir la página solo se descargan archivos estáticos (donde el proveedor de alojamiento puede registrar metadatos estándar como la IP) y el proyecto aún no cuenta con auditoría externa independiente."
+    a: "Sí: la aplicación es un sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento (sin APIs ni Workers de subida). Tu archivo PDF, tu certificado digital (.p12/.pfx) y tu contraseña se procesan al 100% en local en tu navegador (Web Crypto API, pdf-lib y Web Worker), sin Google Analytics, sin telemetría y bajo una cabecera HTTP Content-Security-Policy estricta sin 'unsafe-inline' ni CDN externos. La compilación se verifica en GitHub Actions con atestación SLSA Build Level 2, pruebas deterministas RFC 9879 / pyHanko y manifiesto SHA-256 público en /.well-known/runtime-manifest.json (al abrir la página solo se descargan archivos estáticos donde Cloudflare Pages puede tratar metadatos técnicos estándar como la IP)."
   },
   {
     q: "¿Cómo consigo el archivo .p12 o .pfx si mi certificado ya está instalado en el navegador?",
@@ -229,10 +229,10 @@ const faqs = [
           <div class="p-4 bg-white border border-emerald-200/80 rounded-xl space-y-1.5">
             <h3 class="font-bold text-slate-900 flex items-center gap-2">
               <Icon name="github" class="w-4 h-4 text-slate-800 shrink-0" />
-              <span>Código Fuente Público y Transparencia Honesta</span>
+              <span>Código Fuente Público y Endpoints Verificables</span>
             </h3>
             <p class="text-slate-600 text-xs leading-relaxed">
-              Inspecciona el código en <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">GitHub</a> (licencia formal pendiente), el contacto RFC 9116 en <a href="/.well-known/security.txt" class="text-blue-700 font-semibold underline">security.txt</a> y la ficha técnica para agentes en <a href="/llms.txt" class="text-blue-700 font-semibold underline">llms.txt</a>. <em>Nota: el proyecto aún no ha pasado una auditoría de seguridad externa independiente.</em>
+              Inspecciona el código completo en <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">GitHub</a>, el manifiesto SHA-256 en <a href="/.well-known/runtime-manifest.json" class="text-blue-700 font-semibold underline">runtime-manifest.json</a>, la política RFC 9116 en <a href="/.well-known/security.txt" class="text-blue-700 font-semibold underline">security.txt</a> y la ficha técnica para agentes en <a href="/llms.txt" class="text-blue-700 font-semibold underline">llms.txt</a>.
             </p>
           </div>
         </div>

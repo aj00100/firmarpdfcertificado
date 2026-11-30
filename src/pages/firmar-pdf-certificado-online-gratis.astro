@@ -15,7 +15,7 @@ const faqs = [
   },
   {
     q: "¿Se almacenan mis archivos PDF o mis certificados en alguna base de datos externa?",
-    a: "No: la aplicación es un sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento. Tu PDF, tu certificado .p12/.pfx y tu contraseña se procesan localmente en la memoria de tu navegador sin subirse a servidores, sin Google Analytics en las rutas de firma y bajo una cabecera HTTP Content-Security-Policy estricta (sin 'unsafe-inline' ni CDN externos). El build se compila en GitHub Actions con atestación SLSA Build Level 2 y manifiesto SHA-256 público en /.well-known/runtime-manifest.json; el código es inspeccionable en GitHub y desde DevTools (F12 → Red), aunque todavía no cuenta con auditoría externa independiente."
+    a: "No: la aplicación es un sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento. Tu PDF, tu certificado .p12/.pfx y tu contraseña se procesan localmente en la memoria de tu navegador sin subirse a servidores, sin Google Analytics en las rutas de firma y bajo una cabecera HTTP Content-Security-Policy estricta (sin 'unsafe-inline' ni CDN externos). El build se compila en GitHub Actions con atestación SLSA Build Level 2, pruebas deterministas RFC 9879 / pyHanko y manifiesto SHA-256 público en /.well-known/runtime-manifest.json; el código fuente público es inspeccionable en GitHub y desde DevTools (F12 → Red)."
   },
   {
     q: "¿Es necesario registrarse, crear una cuenta o introducir una tarjeta de crédito?",

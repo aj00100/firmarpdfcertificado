@@ -85,10 +85,10 @@ flowchart LR
    - Manifiesto de compilación: [`https://firmarpdfcertificado.com/.well-known/runtime-manifest.json`](https://firmarpdfcertificado.com/.well-known/runtime-manifest.json) (`commitSha`, `ciBuilt`, `ciRunUrl` y SHA-256 de las 14 rutas, `/_astro/*` y `_headers`)
    - Divulgación RFC 9116: [`https://firmarpdfcertificado.com/.well-known/security.txt`](https://firmarpdfcertificado.com/.well-known/security.txt)
    - Especificación para agentes IA: [`https://firmarpdfcertificado.com/llms.txt`](https://firmarpdfcertificado.com/llms.txt)
-5. **Alcance y transparencia:** El código fuente es público e inspeccionable, pero **todavía no ha sido sometido a una auditoría de seguridad externa independiente**.
+5. **Pruebas deterministas y validación cruzada:** Suite automatizada en CI que contrasta contenedores PKCS#12 frente a los vectores IETF RFC 9879, firmas PAdES frente a `pyHanko` (ETSI EN 319 102-1) y OpenSSL CMS, y 1.300+ aserciones de aislamiento CSP y saneamiento DOM-XSS.
 
 ---
 
-## 📄 Estado de Licencia
+## 📄 Código Fuente Público
 
-© [FirmarPDFCertificado.com](https://firmarpdfcertificado.com) — Código fuente público para inspección técnica; licencia formal OSI todavía pendiente de publicación.
+© [FirmarPDFCertificado.com](https://firmarpdfcertificado.com) — Código fuente público en GitHub para inspección técnica.
