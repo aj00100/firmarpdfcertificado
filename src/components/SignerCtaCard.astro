@@ -1,6 +1,8 @@
 ---
 // src/components/SignerCtaCard.astro
 // Safe editorial CTA card linking to the isolated, zero-analytics signing page (replaces inline signing widgets on blog/help pages).
+import Icon from './Icon.astro';
+
 interface Props {
   title?: string;
   subtitle?: string;
@@ -31,38 +33,49 @@ const resolvedLabel = ctaLabel || (showStampCustomizer ? 'Personalizar Sello y F
 const isValidatorCta = resolvedHref.includes('validar-firma');
 ---
 
-<section class="w-full max-w-4xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-md overflow-hidden my-6 not-prose">
-  <div class="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-2">
-    <div>
-      <h3 class="text-lg font-bold tracking-tight flex items-center gap-2">
-        <span>{isValidatorCta ? '🛡️' : '✍️'}</span> {resolvedTitle}
-      </h3>
-      <p class="text-xs text-slate-300 mt-0.5">{resolvedSubtitle}</p>
+<section class="w-full max-w-4xl mx-auto vault-card rounded-2xl overflow-hidden my-6 not-prose">
+  <div class="bg-[#091122] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
+    <div class="flex items-start gap-3">
+      <span class="w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-500/35 text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
+        <Icon name={isValidatorCta ? 'shield-check' : 'pen-nib'} class="w-4.5 h-4.5" />
+      </span>
+      <div>
+        <h3 class="text-base sm:text-lg font-bold tracking-tight text-white">{resolvedTitle}</h3>
+        <p class="text-xs text-slate-300 mt-0.5">{resolvedSubtitle}</p>
+      </div>
     </div>
-    <span class="text-xs bg-emerald-950/90 border border-emerald-700 text-emerald-300 px-3 py-1 rounded-full font-medium">
-      Sin analíticas en herramienta
+    <span class="text-[11px] bg-emerald-950/90 border border-emerald-700/80 text-emerald-300 px-3 py-1 rounded-full font-semibold inline-flex items-center gap-1.5 shrink-0">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+      <span>Sin analíticas en herramienta</span>
     </span>
   </div>
 
   <div class="p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 bg-gradient-to-br from-blue-50/60 to-white">
-    <div class="space-y-2 text-xs text-slate-700 leading-relaxed max-w-xl">
+    <div class="space-y-2.5 text-xs text-slate-700 leading-relaxed max-w-xl">
       <p>
         Por aislamiento de seguridad y privacidad, el selector e inspector local de {isValidatorCta ? 'documentos PDF firmados' : <>archivos PDF y tu certificado <code>.p12 / .pfx</code></>} operan únicamente en la página dedicada de la herramienta — separada de los artículos informativos y <strong>sin scripts de Google Analytics ni cookies de seguimiento</strong>.
       </p>
-      <div class="flex flex-wrap gap-2 text-[11px] font-medium text-slate-600">
-        <span class="px-2 py-0.5 bg-white border border-slate-200 rounded">✓ Estándar ETSI PAdES-B-B</span>
-        <span class="px-2 py-0.5 bg-white border border-slate-200 rounded">🔍 Verificable en F12 → Red</span>
-        <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-slate-400 underline">
-          💻 Código fuente público
+      <div class="flex flex-wrap gap-2 text-[11px] font-medium text-slate-700">
+        <span class="vault-pill px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5">
+          <Icon name="check" class="w-3.5 h-3.5 text-emerald-600" />
+          <span>Estándar ETSI PAdES-B-B</span>
+        </span>
+        <span class="vault-pill px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5">
+          <Icon name="search-check" class="w-3.5 h-3.5 text-blue-600" />
+          <span>Verificable en F12 → Red</span>
+        </span>
+        <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="vault-tile px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 hover:text-blue-700">
+          <Icon name="github" class="w-3.5 h-3.5" />
+          <span>Código fuente público</span>
         </a>
       </div>
     </div>
 
     <a
       href={resolvedHref}
-      class="shrink-0 w-full sm:w-auto text-center px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-md transition-colors"
+      class="shrink-0 w-full sm:w-auto text-center px-5 py-3 vault-btn-primary text-white text-sm font-bold rounded-xl inline-flex items-center justify-center gap-2"
     >
-      {resolvedLabel}
+      <span>{resolvedLabel}</span>
     </a>
   </div>
 </section>

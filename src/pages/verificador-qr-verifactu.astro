@@ -2,6 +2,7 @@
 // src/pages/verificador-qr-verifactu.astro
 import ToolLayout from '../layouts/ToolLayout.astro';
 import ToolFeedbackBar from '../components/ToolFeedbackBar.astro';
+import Icon from '../components/Icon.astro';
 
 const faqs = [
   {
@@ -29,44 +30,63 @@ const faqs = [
   canonicalPath="/verificador-qr-verifactu/"
 >
   <!-- Hero -->
-  <header class="py-10 sm:py-12 bg-gradient-to-b from-amber-50/70 to-transparent border-b border-slate-200">
+  <section class="hero-vault py-10 sm:py-12">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-      <div class="flex flex-wrap items-center justify-center gap-2 mb-3">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-900 rounded-full text-xs font-bold">
-          <span>⚖️</span> Orden HAC/1177/2024 (Art. 21) · RDL 43/2026 (BOE 25 Nov 2026)
+      <div class="flex flex-wrap items-center justify-center gap-2 mb-4">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-900 border border-amber-200 rounded-full text-xs font-bold">
+          <Icon name="qr-code" class="w-3.5 h-3.5 text-amber-700" />
+          <span>Orden HAC/1177/2024 (Art. 21) · RDL 43/2026 (BOE 25 Nov 2026)</span>
         </span>
-        <span class="inline-flex items-center px-2.5 py-1 bg-blue-50 text-blue-900 border border-blue-200 rounded-full text-[11px] font-bold">
+        <span class="vault-pill inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold text-blue-800 bg-blue-50 border-blue-200">
           Pendiente de convalidación parlamentaria (plazo 30 días)
         </span>
       </div>
       <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
         Verificador QR VeriFactu y Plazos 2028
       </h1>
-      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto">
+      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto leading-relaxed">
         Comprueba en tu navegador si la URL del <strong>QR tributario</strong> de una factura cumple los 4 parámetros de la AEAT (<code>nif</code>, <code>numserie</code>, <code>fecha</code>, <code>importe</code>) y calcula tu fecha límite bajo el <strong>Real Decreto-ley 43/2026</strong>.
       </p>
-      <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
-        <span class="px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full">✓ 30×30–40×40 mm · ISO/IEC 18004 Nivel M</span>
-        <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔒 Procesamiento local sin subida (Solo RAM)</span>
-        <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="px-3 py-1 bg-slate-900 text-white hover:bg-slate-800 rounded-full transition-colors">💻 Código fuente público ↗</a>
+      <div class="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
+        <span class="vault-pill px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border-emerald-200 tabular-nums">
+          <Icon name="check" class="w-3.5 h-3.5 text-emerald-600" />
+          <span>30×30–40×40 mm · ISO/IEC 18004 Nivel M</span>
+        </span>
+        <span class="vault-pill px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 bg-blue-50 text-blue-800 border-blue-200">
+          <Icon name="lock" class="w-3.5 h-3.5 text-blue-600" />
+          <span>Procesamiento local sin subida (Solo RAM)</span>
+        </span>
+        <span class="vault-pill px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
+          <Icon name="airplane" class="w-3.5 h-3.5 text-slate-600" />
+          <span>Modo Avión (tras cargar)</span>
+        </span>
+        <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-slate-900 text-white hover:bg-slate-800 border border-slate-700 rounded-full transition-colors inline-flex items-center gap-1.5">
+          <Icon name="github" class="w-3.5 h-3.5" />
+          <span>Código fuente público &rarr;</span>
+        </a>
       </div>
     </div>
-  </header>
+  </section>
 
   <!-- Main Interactive VeriFactu Inspector -->
   <section class="py-10 bg-slate-50 border-b border-slate-200">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
-      <div class="bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden">
-        <div class="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-lg font-bold tracking-tight flex items-center gap-2">
-              <span>📲</span> Auditor Técnico de QR Tributario VeriFactu (AEAT TIKE-CONT)
-            </h2>
-            <p class="text-xs text-slate-300 mt-0.5">
-              Pega la URL decodificada del QR o arrastra un PDF de factura / captura del código QR para inspeccionarla en memoria RAM.
-            </p>
+      <div class="vault-card rounded-2xl overflow-hidden">
+        <div class="bg-[#091122] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
+          <div class="flex items-start gap-3">
+            <span class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+              <Icon name="qr-code" class="w-5 h-5" />
+            </span>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold tracking-tight text-white">
+                Auditor Técnico de QR Tributario VeriFactu (AEAT TIKE-CONT)
+              </h2>
+              <p class="text-xs text-slate-300 mt-0.5">
+                Pega la URL decodificada del QR o arrastra un PDF de factura / captura del código QR para inspeccionarla en memoria RAM.
+              </p>
+            </div>
           </div>
-          <span class="text-xs bg-emerald-950 border border-emerald-700 text-emerald-300 px-3 py-1 rounded-full font-medium">
+          <span class="text-[11px] bg-emerald-950/90 border border-emerald-700/80 text-emerald-300 px-3 py-1.5 rounded-full font-semibold shrink-0">
             Orden HAC/1177/2024 · Local
           </span>
         </div>
@@ -88,21 +108,22 @@ const faqs = [
                 <button
                   id="vf-audit-btn"
                   type="button"
-                  class="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs rounded-lg shadow-xs transition-colors cursor-pointer"
+                  class="px-5 py-2.5 vault-btn-primary text-white font-bold text-xs rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  🔍 Auditar Parámetros QR
+                  <Icon name="search-check" class="w-4 h-4" />
+                  <span>Auditar Parámetros QR</span>
                 </button>
                 <button
                   type="button"
                   data-vf-sample="https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F2026-0042&fecha=29-11-2026&importe=121.00"
-                  class="vf-sample-btn px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] rounded-lg border border-slate-200 cursor-pointer"
+                  class="vf-sample-btn vault-tile px-3 py-2 text-slate-700 font-semibold text-[11px] rounded-xl cursor-pointer"
                 >
                   Ejemplo VERI*FACTU válido
                 </button>
                 <button
                   type="button"
                   data-vf-sample="https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQRNoVerifactu?nif=12345678Z&numserie=F2026-0043&fecha=2026-11-29&importe=1.250,50"
-                  class="vf-sample-btn px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-800 font-semibold text-[11px] rounded-lg border border-rose-200 cursor-pointer"
+                  class="vf-sample-btn px-3 py-2 bg-red-50 hover:bg-red-100 text-red-800 font-semibold text-[11px] rounded-xl border border-red-200 cursor-pointer"
                 >
                   Ejemplo con errores (fecha/coma)
                 </button>
@@ -117,10 +138,12 @@ const faqs = [
               <label
                 id="vf-file-dropzone"
                 for="vf-file-input"
-                class="flex flex-col items-center justify-center p-5 border-2 border-dashed border-slate-300 hover:border-blue-600 rounded-xl bg-slate-50/70 hover:bg-blue-50/40 cursor-pointer transition-all text-center min-h-[138px]"
+                class="vault-dropzone group flex flex-col items-center justify-center p-5 rounded-2xl cursor-pointer text-center min-h-[144px]"
               >
                 <input id="vf-file-input" type="file" accept=".pdf,image/png,image/jpeg,image/webp" class="sr-only" />
-                <span class="text-2xl mb-1.5">📄</span>
+                <span class="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                  <Icon name="qr-code" class="w-6 h-6" />
+                </span>
                 <span id="vf-file-title" class="text-xs font-bold text-slate-800">
                   Selecciona PDF o captura PNG/JPG del QR
                 </span>

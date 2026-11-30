@@ -2,6 +2,7 @@
 // src/pages/comprobar-validez-certificado-digital.astro
 import ToolLayout from '../layouts/ToolLayout.astro';
 import ToolFeedbackBar from '../components/ToolFeedbackBar.astro';
+import Icon from '../components/Icon.astro';
 
 const faqs = [
   {
@@ -29,48 +30,64 @@ const faqs = [
   canonicalPath="/comprobar-validez-certificado-digital/"
 >
   <!-- Hero Section -->
-  <header class="py-12 bg-gradient-to-b from-blue-50/70 to-transparent border-b border-slate-200">
+  <section class="hero-vault py-10 sm:py-12">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold mb-4">
-        <span>⏳</span> Diagnóstico de Vigencia X.509 &amp; Cifrado PKCS #12 · 100% Local
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-100 text-blue-800 border border-blue-200 rounded-full text-xs font-bold mb-4">
+        <Icon name="clock" class="w-3.5 h-3.5 text-blue-700" />
+        <span>Diagnóstico de Vigencia X.509 &amp; Cifrado PKCS #12 · 100% Local</span>
       </div>
       <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
         Comprobar Validez y Caducidad de tu Certificado Digital (.p12 / .pfx)
       </h1>
-      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto">
+      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto leading-relaxed">
         Comprueba al instante cuántos días faltan para que caduque tu certificado <strong>FNMT, DNIe, ACCV o Camerfirma</strong>, su número de serie, emisor y cifrado Windows 11 / OpenSSL 3 en memoria RAM local.
       </p>
-      <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
-        <span class="px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full">✓ Cuenta Atrás 60 Días FNMT</span>
-        <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔐 Diagnóstico PBES2 AES-256 vs. RC2</span>
-        <span class="px-3 py-1 bg-slate-100 text-slate-800 border border-slate-200 rounded-full">🛡️ RFC 9879 / PBMAC1</span>
+      <div class="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
+        <span class="vault-pill px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border-emerald-200 tabular-nums">
+          <Icon name="check" class="w-3.5 h-3.5 text-emerald-600" />
+          <span>Cuenta Atrás 60 Días FNMT</span>
+        </span>
+        <span class="vault-pill px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 bg-blue-50 text-blue-800 border-blue-200">
+          <Icon name="key" class="w-3.5 h-3.5 text-blue-600" />
+          <span>Diagnóstico PBES2 AES-256 vs. RC2</span>
+        </span>
+        <span class="vault-pill px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
+          <Icon name="shield-check" class="w-3.5 h-3.5 text-slate-600" />
+          <span>RFC 9879 / PBMAC1</span>
+        </span>
       </div>
     </div>
-  </header>
+  </section>
 
   <!-- Interactive Diagnostic Tool -->
   <section class="py-10 bg-slate-50 border-b border-slate-200">
     <div class="max-w-4xl mx-auto px-4 sm:px-6">
-      <div class="bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden">
-        <div class="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-lg font-bold tracking-tight flex items-center gap-2">
-              <span>🔎</span> Auditor de Vigencia de Certificado Digital (.p12 / .pfx)
-            </h2>
-            <p class="text-xs text-slate-300 mt-0.5">
-              Inspecciona el titular, NIF/CIF, autoridad emisora y días restantes de validez en memoria RAM.
-            </p>
+      <div class="vault-card rounded-2xl overflow-hidden">
+        <div class="bg-[#091122] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
+          <div class="flex items-start gap-3">
+            <span class="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/35 text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
+              <Icon name="cert" class="w-5 h-5" />
+            </span>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold tracking-tight text-white">
+                Auditor de Vigencia de Certificado Digital (.p12 / .pfx)
+              </h2>
+              <p class="text-xs text-slate-300 mt-0.5">
+                Inspecciona el titular, NIF/CIF, autoridad emisora y días restantes de validez en memoria RAM.
+              </p>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
             <a
               href="https://github.com/aj00100/firmarpdfcertificado"
               target="_blank"
               rel="noopener noreferrer"
-              class="text-xs bg-slate-800 border border-slate-600 hover:border-slate-400 text-slate-200 px-3 py-1 rounded-full font-medium underline decoration-slate-500"
+              class="text-xs bg-slate-800 border border-slate-600 hover:border-slate-400 text-slate-200 px-3 py-1 rounded-full font-medium inline-flex items-center gap-1.5 underline decoration-slate-500"
             >
-              Código fuente público
+              <Icon name="github" class="w-3.5 h-3.5" />
+              <span>Código fuente público</span>
             </a>
-            <span class="text-xs bg-emerald-950 border border-emerald-700 text-emerald-300 px-3 py-1 rounded-full font-medium">
+            <span class="text-xs bg-emerald-950/90 border border-emerald-700/80 text-emerald-300 px-3 py-1 rounded-full font-medium">
               Diseñado para no subir archivos
             </span>
           </div>
@@ -82,11 +99,11 @@ const faqs = [
             <label
               id="cert-check-dropzone"
               for="cert-check-input"
-              class="md:col-span-7 group flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 hover:border-blue-600 rounded-xl bg-slate-50/70 hover:bg-blue-50/40 cursor-pointer transition-all text-center min-h-[160px]"
+              class="md:col-span-7 vault-dropzone group flex flex-col items-center justify-center p-6 rounded-2xl cursor-pointer text-center min-h-[164px]"
             >
               <input id="cert-check-input" type="file" accept=".p12,.pfx,application/x-pkcs12" class="sr-only" />
-              <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-2xl mb-2.5 group-hover:scale-105 transition-transform">
-                🪪
+              <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                <Icon name="cert" class="w-6 h-6" />
               </div>
               <span class="text-sm font-bold text-slate-800" id="cert-check-title">
                 1. Selecciona o arrastra tu archivo .p12 o .pfx
@@ -97,7 +114,7 @@ const faqs = [
             </label>
 
             <!-- Password + Button -->
-            <div class="md:col-span-5 flex flex-col justify-between bg-slate-50 p-5 rounded-xl border border-slate-200 space-y-4">
+            <div class="md:col-span-5 flex flex-col justify-between bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
               <div>
                 <label for="cert-check-pass" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                   2. Contraseña del Certificado
@@ -106,7 +123,7 @@ const faqs = [
                   id="cert-check-pass"
                   type="password"
                   placeholder="Clave de tu archivo .p12..."
-                  class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none"
+                  class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 outline-none"
                 />
                 <p class="text-[11px] text-slate-500 mt-1.5">
                   Necesaria para desencriptar la bolsa PKCS#12 localmente.
@@ -116,9 +133,10 @@ const faqs = [
               <button
                 id="cert-check-btn"
                 type="button"
-                class="w-full py-3 px-4 bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm rounded-lg shadow-sm transition-colors cursor-pointer"
+                class="w-full py-3 px-4 vault-btn-primary text-white font-bold text-sm rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                🔍 Comprobar Estado y Caducidad
+                <Icon name="search-check" class="w-4 h-4" />
+                <span>Comprobar Estado y Caducidad</span>
               </button>
             </div>
           </div>

@@ -1,41 +1,290 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #1e3a8a;
-  --color-primary-hover: #172554;
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
   --color-accent: #2563eb;
+}
+
+:root {
+  --bg-canvas: #f6f8fc;
+  --surface-card: #ffffff;
+  --surface-elevated: #f8fafd;
+  --surface-muted: #eff3fa;
+  --surface-nav: rgba(255, 255, 255, 0.96);
+  --surface-pill: rgba(255, 255, 255, 0.92);
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.18);
+  --text-main: #0b1222;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --grid-line: rgba(30, 58, 138, 0.045);
+  --hero-glow: rgba(37, 99, 235, 0.11);
+  --focus-ring: rgba(37, 99, 235, 0.16);
+  --shadow-tile: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+  --shadow-studio: 0 1px 3px rgba(15, 23, 42, 0.06), 0 22px 46px -18px rgba(15, 23, 42, 0.14);
+}
+
+html.dark {
+  --bg-canvas: #070b14;
+  --surface-card: #0d1424;
+  --surface-elevated: #121b2f;
+  --surface-muted: #17233b;
+  --surface-nav: rgba(10, 15, 28, 0.96);
+  --surface-pill: rgba(19, 28, 49, 0.9);
+  --border-subtle: rgba(148, 163, 184, 0.15);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --text-main: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --grid-line: rgba(148, 163, 184, 0.055);
+  --hero-glow: rgba(59, 130, 246, 0.16);
+  --focus-ring: rgba(59, 130, 246, 0.28);
+  --shadow-tile: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px -8px rgba(0, 0, 0, 0.6);
+  --shadow-studio: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 24px 52px -14px rgba(0, 0, 0, 0.78);
 }
 
 @layer base {
   html {
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-main);
+    overflow-x: clip;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  code {
+    overflow-wrap: anywhere;
+  }
+
+  ::selection {
+    background: rgba(37, 99, 235, 0.2);
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
   }
 }
 
-/* Dark mode overrides toggled via html.dark (Button or 'D' key shortcut) */
-html.dark body {
-  background-color: #090d16;
-  color: #e2e8f0;
+@layer components {
+  /* Sticky frosted navigation chrome (distinct from page hero headers) */
+  .site-navbar {
+    background-color: var(--surface-nav);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  /* Architectural vault blueprint hero background (100% pure CSS, zero network assets) */
+  .hero-vault {
+    position: relative;
+    background-color: var(--bg-canvas);
+    background-image:
+      radial-gradient(65% 75% at 50% 0%, var(--hero-glow) 0%, transparent 72%),
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 100% 100%, 30px 30px, 30px 30px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .vault-card {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 1rem;
+    box-shadow: var(--shadow-studio);
+  }
+
+  .vault-tile {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-tile);
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .vault-tile:hover {
+    transform: translateY(-2px);
+    border-color: rgba(37, 99, 235, 0.45);
+    box-shadow: 0 8px 22px -8px rgba(37, 99, 235, 0.22);
+  }
+
+  .vault-dropzone {
+    background-color: var(--surface-elevated);
+    border: 1.5px dashed var(--border-strong);
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .vault-dropzone:hover,
+  .vault-dropzone:focus-within {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 4px var(--focus-ring);
+  }
+
+  .vault-btn-primary {
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 18px -6px rgba(29, 78, 216, 0.45);
+    transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .vault-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 12px 24px -8px rgba(29, 78, 216, 0.55);
+  }
+
+  .vault-btn-primary:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .vault-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.3125rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    font-weight: 700;
+    background-color: var(--surface-pill);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+  }
+
+  .vault-pill svg {
+    flex-shrink: 0;
+  }
 }
 
-html.dark header,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Comprehensive Obsidian Dark Mode parity across all cards, buttons, links, tables & alerts */
+html.dark body {
+  background-color: var(--bg-canvas);
+  color: var(--text-main);
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/80,
+html.dark .bg-white\/90,
+html.dark .bg-white\/95,
 html.dark article,
 html.dark section.bg-white,
-html.dark div.bg-white {
-  background-color: #0f172a !important;
-  color: #f1f5f9 !important;
-  border-color: #1e293b !important;
+html.dark div.bg-white,
+html.dark a.bg-white,
+html.dark button.bg-white,
+html.dark tbody.bg-white {
+  background-color: var(--surface-card) !important;
+  border-color: var(--border-subtle) !important;
 }
 
 html.dark .bg-slate-50,
-html.dark .bg-slate-50\/70 {
-  background-color: #131c31 !important;
-  border-color: #1e293b !important;
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/80 {
+  background-color: var(--surface-elevated) !important;
+  border-color: var(--border-subtle) !important;
 }
 
+html.dark .bg-slate-100,
+html.dark .bg-slate-200\/80 {
+  background-color: var(--surface-muted) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+html.dark .from-blue-50\/60,
+html.dark .from-blue-50\/70,
+html.dark .from-amber-50\/70,
+html.dark .from-emerald-50\/70,
+html.dark .from-indigo-50\/70,
+html.dark .from-rose-50\/70 {
+  --tw-gradient-from: rgba(30, 58, 138, 0.22) !important;
+  --tw-gradient-to: transparent !important;
+}
+
+html.dark .to-white {
+  --tw-gradient-to: #0b1120 !important;
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/90,
+html.dark .bg-blue-50\/70,
+html.dark .bg-blue-50\/60,
+html.dark .bg-blue-50\/50,
+html.dark .bg-blue-100,
+html.dark .bg-blue-200 {
+  background-color: rgba(30, 64, 175, 0.22) !important;
+  border-color: rgba(59, 130, 246, 0.35) !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-100,
+html.dark .bg-emerald-200 {
+  background-color: rgba(6, 78, 59, 0.34) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/90,
+html.dark .bg-amber-100,
+html.dark .bg-amber-200 {
+  background-color: rgba(120, 53, 15, 0.32) !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+
+html.dark .bg-red-50,
+html.dark .bg-red-100,
+html.dark .bg-red-200,
+html.dark .bg-rose-50,
+html.dark .bg-rose-100,
+html.dark .bg-rose-200 {
+  background-color: rgba(127, 29, 29, 0.35) !important;
+  border-color: rgba(248, 113, 113, 0.38) !important;
+}
+
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/70,
+html.dark .bg-indigo-100,
+html.dark .bg-indigo-200,
+html.dark .bg-purple-100 {
+  background-color: rgba(67, 56, 202, 0.28) !important;
+  border-color: rgba(129, 140, 248, 0.32) !important;
+}
+
+html.dark .hover\:bg-blue-50:hover,
+html.dark .hover\:bg-blue-50\/50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-200:hover {
+  background-color: rgba(30, 64, 175, 0.28) !important;
+}
+
+html.dark .text-slate-950,
 html.dark .text-slate-900,
 html.dark .text-slate-800 {
   color: #f8fafc !important;
+}
+
+html.dark .bg-amber-400.text-slate-950,
+html.dark .bg-amber-500.text-slate-950,
+html.dark .bg-emerald-400.text-slate-950,
+html.dark .bg-emerald-500.text-slate-950,
+html.dark .bg-amber-400.text-slate-900,
+html.dark .bg-amber-500.text-slate-900,
+html.dark .bg-emerald-400.text-slate-900,
+html.dark .bg-emerald-500.text-slate-900 {
+  color: #020617 !important;
 }
 
 html.dark .text-slate-700,
@@ -47,17 +296,133 @@ html.dark .text-slate-500 {
   color: #94a3b8 !important;
 }
 
+html.dark .text-blue-950,
+html.dark .text-blue-900,
+html.dark .text-blue-800,
+html.dark .text-blue-700,
+html.dark .text-blue-600 {
+  color: #93c5fd !important;
+}
+
+html.dark .text-indigo-950,
+html.dark .text-indigo-900,
+html.dark .text-indigo-800,
+html.dark .text-indigo-700,
+html.dark .text-indigo-600 {
+  color: #c7d2fe !important;
+}
+
+html.dark .text-emerald-950,
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700,
+html.dark .text-emerald-600 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .text-amber-950,
+html.dark .text-amber-900,
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
+  color: #fcd34d !important;
+}
+
+html.dark .text-red-950,
+html.dark .text-red-900,
+html.dark .text-red-800,
+html.dark .text-red-700,
+html.dark .text-red-600,
+html.dark .text-rose-950,
+html.dark .text-rose-900,
+html.dark .text-rose-800,
+html.dark .text-rose-700,
+html.dark .text-rose-600 {
+  color: #fca5a5 !important;
+}
+
 html.dark .border-slate-200,
-html.dark .border-slate-300 {
-  border-color: #1e293b !important;
+html.dark .border-slate-300,
+html.dark .divide-slate-200 > :not(:last-child) {
+  border-color: var(--border-subtle) !important;
+}
+
+html.dark .border-blue-200,
+html.dark .border-blue-200\/80 {
+  border-color: rgba(59, 130, 246, 0.35) !important;
+}
+
+html.dark .border-emerald-200,
+html.dark .border-emerald-200\/80 {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.dark .border-indigo-200,
+html.dark .border-indigo-200\/80 {
+  border-color: rgba(129, 140, 248, 0.35) !important;
+}
+
+html.dark .border-amber-200,
+html.dark .border-amber-200\/70,
+html.dark .border-amber-200\/80,
+html.dark .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.38) !important;
+}
+
+html.dark .border-rose-200,
+html.dark .border-rose-200\/80,
+html.dark .border-red-200 {
+  border-color: rgba(248, 113, 113, 0.38) !important;
+}
+
+/* Preserve physical archival paper contrast on official stamp preview in Dark Mode */
+html.dark .stamp-preview-paper {
+  background-color: #f7faff !important;
+  color: #0f172a !important;
+  border-color: #1e3a8a !important;
+}
+
+html.dark .stamp-preview-paper .text-slate-900 {
+  color: #0f172a !important;
+}
+
+html.dark .stamp-preview-paper .text-slate-700 {
+  color: #334155 !important;
+}
+
+html.dark .stamp-preview-paper .text-slate-500 {
+  color: #64748b !important;
+}
+
+html.dark .stamp-preview-paper .text-\[\#1e3a8a\] {
+  color: #1e3a8a !important;
 }
 
 html.dark input,
 html.dark select,
-html.dark textarea {
-  background-color: #090d16 !important;
+html.dark textarea,
+html.dark kbd {
+  background-color: #080d18 !important;
   color: #f8fafc !important;
-  border-color: #334155 !important;
+  border-color: #293548 !important;
+}
+
+html.dark .prose {
+  color: #cbd5e1;
+}
+
+html.dark .prose h1,
+html.dark .prose h2,
+html.dark .prose h3,
+html.dark .prose h4,
+html.dark .prose strong {
+  color: #f8fafc;
+}
+
+html.dark .prose code {
+  background-color: #162033;
+  color: #93c5fd;
+  padding: 0.125rem 0.35rem;
+  border-radius: 0.3rem;
 }
 
 /* Smooth fade-in for dynamic status panels */

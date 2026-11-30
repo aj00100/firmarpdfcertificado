@@ -1,6 +1,7 @@
 ---
 // src/pages/500.astro
 import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
 ---
 
 <Layout
@@ -8,9 +9,9 @@ import Layout from '../layouts/Layout.astro';
   description="Se ha producido un error inesperado al cargar la vista. Tus archivos locales permanecen seguros en tu dispositivo."
   noindex={true}
 >
-  <section class="py-20 bg-white text-center">
-    <div class="max-w-xl mx-auto px-4 sm:px-6 space-y-6">
-      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-100 text-amber-800 text-3xl font-extrabold">
+  <section class="hero-vault py-20 text-center">
+    <div class="max-w-xl mx-auto px-4 sm:px-6 space-y-6 relative z-10">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-100 text-amber-800 text-3xl font-extrabold tabular-nums">
         500
       </div>
       <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">
@@ -22,15 +23,17 @@ import Layout from '../layouts/Layout.astro';
       <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
         <a
           href="/"
-          class="px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition-colors"
+          class="vault-btn-primary inline-flex items-center gap-2 px-5 py-3 text-white text-xs sm:text-sm font-bold rounded-xl"
         >
-          🔄 Volver al Inicio y Recargar
+          <Icon name="arrow-right" class="w-4 h-4" />
+          <span>Volver al Inicio y Recargar</span>
         </a>
         <a
           href="/contacto/"
-          class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold rounded-xl transition-colors"
+          class="vault-tile inline-flex items-center gap-2 px-5 py-3 text-slate-800 text-xs sm:text-sm font-bold rounded-xl"
         >
-          ✉️ Contactar con Soporte
+          <Icon name="mail" class="w-4 h-4 text-blue-600" />
+          <span>Contactar con Soporte</span>
         </a>
       </div>
     </div>

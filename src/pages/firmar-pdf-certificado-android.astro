@@ -2,6 +2,7 @@
 // src/pages/firmar-pdf-certificado-android.astro
 import ToolLayout from '../layouts/ToolLayout.astro';
 import SigningStudio from '../components/SigningStudio.astro';
+import Icon from '../components/Icon.astro';
 
 const faqs = [
   {
@@ -28,24 +29,22 @@ const faqs = [
   description="Firma documentos PDF con tu certificado digital FNMT (.p12 / .pfx) directamente desde tu móvil o tablet Android. Sin descargar apps pesadas y 100% privado en tu navegador."
   canonicalPath="/firmar-pdf-certificado-android/"
 >
-  <!-- Hero Section -->
-  <header class="py-12 bg-gradient-to-b from-emerald-50/70 to-transparent border-b border-slate-200">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-semibold mb-4">
-        <span>📱</span> Optimizado para Smartphones y Tablets Android (Chrome / Samsung / Xiaomi)
+  <!-- Hero Section & Interactive Studio -->
+  <section class="hero-vault py-8 sm:py-12">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 relative z-10">
+      <div class="text-center max-w-3xl mx-auto mb-7">
+        <span class="vault-pill bg-emerald-50 text-emerald-800 border-emerald-200 mb-3.5">
+          <Icon name="android" class="w-3.5 h-3.5 text-emerald-600" />
+          <span>Optimizado para Smartphones y Tablets Android (Chrome / Samsung / Xiaomi)</span>
+        </span>
+        <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+          Firmar PDF con Certificado Digital en Android Online
+        </h1>
+        <p class="text-sm sm:text-base text-slate-600 mt-2.5 leading-relaxed max-w-2xl mx-auto">
+          ¿Necesitas firmar un contrato, hoja padronal o solicitud urgente desde tu móvil <strong>Samsung Galaxy, Xiaomi Redmi, Google Pixel o Motorola</strong>? Hazlo en 3 segundos en tu navegador sin instalar aplicaciones de Google Play.
+        </p>
       </div>
-      <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-        Firmar PDF con Certificado Digital en Android Online
-      </h1>
-      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto">
-        ¿Necesitas firmar un contrato, hoja padronal o solicitud urgente desde tu móvil <strong>Samsung Galaxy, Xiaomi Redmi, Google Pixel o Motorola</strong>? Hazlo en 3 segundos en tu navegador sin instalar aplicaciones de Google Play.
-      </p>
-    </div>
-  </header>
 
-  <!-- Interactive Studio -->
-  <section class="py-10 bg-slate-50 border-b border-slate-200">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6">
       <SigningStudio
         title="Firmador Móvil PAdES-B-B para Android"
         subtitle="Toca para seleccionar tu archivo PDF y tu certificado .p12/.pfx desde la carpeta Descargas de tu teléfono."
@@ -54,7 +53,7 @@ const faqs = [
   </section>
 
   <!-- Editorial Section: Android Guide -->
-  <article class="py-12 bg-white">
+  <article class="py-12 bg-white border-t border-slate-200">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-10 text-slate-700 text-sm sm:text-base leading-relaxed">
 
       <div class="space-y-4">

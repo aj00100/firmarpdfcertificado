@@ -2,6 +2,7 @@
 // src/pages/cofirmar-pdf-dos-firmas.astro
 import ToolLayout from '../layouts/ToolLayout.astro';
 import SigningStudio from '../components/SigningStudio.astro';
+import Icon from '../components/Icon.astro';
 
 const faqs = [
   {
@@ -28,24 +29,22 @@ const faqs = [
   description="Añade una segunda o tercera firma digital con certificado FNMT o DNIe a un PDF ya firmado. Firma contratos de alquiler, compraventa de coches y actas entre dos partes."
   canonicalPath="/cofirmar-pdf-dos-firmas/"
 >
-  <!-- Hero Section -->
-  <header class="py-12 bg-gradient-to-b from-blue-50/70 to-transparent border-b border-slate-200">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold mb-4">
-        <span>👥</span> Firma Múltiple Secuencial / Cofirma Incremental PAdES-B-B
+  <!-- Hero Section & Interactive Studio Pre-configured for 2nd Signature (bottom-left) -->
+  <section class="hero-vault py-8 sm:py-12">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 relative z-10">
+      <div class="text-center max-w-3xl mx-auto mb-7">
+        <span class="vault-pill bg-blue-50 text-blue-800 border-blue-200 mb-3.5">
+          <Icon name="users" class="w-3.5 h-3.5 text-blue-600" />
+          <span>Firma Múltiple Secuencial / Cofirma Incremental PAdES-B-B</span>
+        </span>
+        <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+          Cofirmar PDF: Añadir Segunda Firma Digital a un Documento Ya Firmado
+        </h1>
+        <p class="text-sm sm:text-base text-slate-600 mt-2.5 leading-relaxed max-w-2xl mx-auto">
+          ¿Has recibido un contrato de alquiler, compraventa o acuerdo societario que ya viene firmado digitalmente por la otra parte? Estampa tu certificado como <strong>segundo firmante</strong> sin corromper ni solapar la firma previa.
+        </p>
       </div>
-      <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-        Cofirmar PDF: Añadir Segunda Firma Digital a un Documento Ya Firmado
-      </h1>
-      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto">
-        ¿Has recibido un contrato de alquiler, compraventa o acuerdo societario que ya viene firmado digitalmente por la otra parte? Estampa tu certificado como <strong>segundo firmante</strong> sin corromper ni solapar la firma previa.
-      </p>
-    </div>
-  </header>
 
-  <!-- Interactive Studio Pre-configured for 2nd Signature (bottom-left) -->
-  <section class="py-10 bg-slate-50 border-b border-slate-200">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6">
       <SigningStudio
         title="Estampar Segunda Firma Digital (Cofirma PAdES sin Invalidar la 1ª)"
         subtitle="Posición preseleccionada: Abajo Izquierda (2ª Firma) para que ambos sellos queden visibles uno al lado del otro."
@@ -55,7 +54,7 @@ const faqs = [
   </section>
 
   <!-- Technical & Legal Guide -->
-  <article class="py-12 bg-white">
+  <article class="py-12 bg-white border-t border-slate-200">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-10 text-slate-700 text-sm sm:text-base leading-relaxed">
 
       <!-- How it works -->

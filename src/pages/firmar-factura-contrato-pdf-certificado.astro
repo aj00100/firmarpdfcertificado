@@ -2,6 +2,7 @@
 // src/pages/firmar-factura-contrato-pdf-certificado.astro
 import ToolLayout from '../layouts/ToolLayout.astro';
 import SigningStudio from '../components/SigningStudio.astro';
+import Icon from '../components/Icon.astro';
 
 const faqs = [
   {
@@ -28,24 +29,22 @@ const faqs = [
   description="Firma facturas emitidas, facturas rectificativas, contratos comerciales y de alquiler en PDF con certificado digital FNMT o de Representante conforme a eIDAS y VeriFactu."
   canonicalPath="/firmar-factura-contrato-pdf-certificado/"
 >
-  <!-- Hero Section -->
-  <header class="py-12 bg-gradient-to-b from-blue-50/70 to-transparent border-b border-slate-200">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold mb-4">
-        <span>💼</span> Cumplimiento Fiscal y Mercantil · Autónomos, Gestorías y Pymes (B2B)
+  <!-- Hero Section & Interactive Studio with Custom Role/Reason enabled for B2B users -->
+  <section class="hero-vault py-8 sm:py-12">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 relative z-10">
+      <div class="text-center max-w-3xl mx-auto mb-7">
+        <span class="vault-pill bg-blue-50 text-blue-800 border-blue-200 mb-3.5">
+          <Icon name="file-pdf" class="w-3.5 h-3.5 text-blue-600" />
+          <span>Cumplimiento Fiscal y Mercantil · Autónomos, Gestorías y Pymes (B2B)</span>
+        </span>
+        <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+          Firmar Facturas y Contratos PDF con Certificado Digital
+        </h1>
+        <p class="text-sm sm:text-base text-slate-600 mt-2.5 leading-relaxed max-w-2xl mx-auto">
+          Estampa un sello administrativo oficial con tu <strong>Nombre o Razón Social, NIF/CIF y huella SHA-256</strong> en facturas ordinarias, facturas rectificativas y contratos con plena validez probatoria ante la AEAT y los Tribunales.
+        </p>
       </div>
-      <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-        Firmar Facturas y Contratos PDF con Certificado Digital
-      </h1>
-      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto">
-        Estampa un sello administrativo oficial con tu <strong>Nombre o Razón Social, NIF/CIF y huella SHA-256</strong> en facturas ordinarias, facturas rectificativas y contratos con plena validez probatoria ante la AEAT y los Tribunales.
-      </p>
-    </div>
-  </header>
 
-  <!-- Interactive Studio with Custom Role/Reason enabled for B2B users -->
-  <section class="py-10 bg-slate-50 border-b border-slate-200">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6">
       <SigningStudio
         title="Firma Digital PAdES-B-B para Facturas, Presupuestos y Contratos"
         subtitle="Personaliza tu cargo societario o concepto fiscal en el sello rectangular oficial · 100% privado en tu navegador."
@@ -55,13 +54,15 @@ const faqs = [
   </section>
 
   <!-- Legal & B2B Compliance Article -->
-  <article class="py-12 bg-white">
+  <article class="py-12 bg-white border-t border-slate-200">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-10 text-slate-700 text-sm sm:text-base leading-relaxed">
 
       <!-- VeriFactu Callout Box (High-Ticket Affiliate Placement) -->
-      <div class="p-6 bg-amber-50 border-2 border-amber-300 rounded-2xl shadow-sm">
+      <div class="p-6 bg-amber-50 border border-amber-300 rounded-2xl shadow-xs">
         <div class="flex items-start gap-4">
-          <div class="text-3xl">⚠️</div>
+          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <Icon name="alert" class="w-5 h-5" />
+          </div>
           <div>
             <div class="flex flex-wrap items-center gap-2 mb-1">
               <span class="inline-block px-2.5 py-0.5 bg-amber-200 text-amber-900 text-xs font-bold rounded">
