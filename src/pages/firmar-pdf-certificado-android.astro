@@ -1,6 +1,6 @@
 ---
 // src/pages/firmar-pdf-certificado-android.astro
-import Layout from '../layouts/Layout.astro';
+import ToolLayout from '../layouts/ToolLayout.astro';
 import SigningStudio from '../components/SigningStudio.astro';
 
 const faqs = [
@@ -14,7 +14,7 @@ const faqs = [
   },
   {
     q: "¿Es seguro cargar mi certificado .p12 desde el teléfono móvil?",
-    a: "Sí, totalmente seguro. El archivo .p12 se lee exclusivamente en la memoria RAM de tu teléfono móvil mediante Web Workers locales. Ni el PDF ni tu certificado se transmiten por datos móviles ni Wi-Fi a ningún servidor. De hecho, una vez abierta esta página, puedes activar el 'Modo Avión' de tu Android y comprobarás que el documento se firma al instante sin conexión."
+    a: "Tu PDF, tu archivo .p12 y tu contraseña se procesan localmente en tu navegador y la aplicación de firma no los sube a ningún servidor, sin Google Analytics ni telemetría de errores. Ten en cuenta que al cargar la página web se realizan peticiones HTTP normales para descargar HTML, CSS y scripts estáticos ante la infraestructura de alojamiento; código fuente público en GitHub, todavía sin auditoría externa independiente."
   },
   {
     q: "¿Cómo paso mi certificado digital del ordenador a mi móvil Android?",
@@ -23,7 +23,7 @@ const faqs = [
 ];
 ---
 
-<Layout
+<ToolLayout
   title="Firmar PDF con Certificado Digital en Android (Sin Apps ni Registro)"
   description="Firma documentos PDF con tu certificado digital FNMT (.p12 / .pfx) directamente desde tu móvil o tablet Android. Sin descargar apps pesadas y 100% privado en tu navegador."
   canonicalPath="/firmar-pdf-certificado-android/"
@@ -176,4 +176,4 @@ const faqs = [
 
     </div>
   </article>
-</Layout>
+</ToolLayout>

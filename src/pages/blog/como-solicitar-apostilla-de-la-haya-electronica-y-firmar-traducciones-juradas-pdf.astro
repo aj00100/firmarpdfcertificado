@@ -1,8 +1,8 @@
 ---
 // src/pages/blog/como-solicitar-apostilla-de-la-haya-electronica-y-firmar-traducciones-juradas-pdf.astro
 import Layout from '../../layouts/Layout.astro';
-import SigningStudio from '../../components/SigningStudio.astro';
-import ValidatorStudio from '../../components/ValidatorStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 
 const faqs = [
   {
@@ -98,7 +98,7 @@ const faqs = [
           Si eres traductor jurado y necesitas sellar digitalmente tu traducción con tu certificado FNMT o DNIe, genera la firma cualificada PAdES directamente en memoria local:
         </p>
 
-        <SigningStudio
+        <SignerCtaCard
           title="Firmar Traducción Jurada o Documento Legal en PDF"
           subtitle="Sello profesional homologado con NIF, fecha y huella criptográfica SHA-256 · 100% privado en memoria RAM."
           showStampCustomizer={true}
@@ -114,7 +114,9 @@ const faqs = [
           ¿Has recibido una Traducción Jurada en PDF o una e-Apostilla y quieres auditar su validez formal? Utiliza nuestro <a href="/validar-firma-digital-pdf/" class="text-blue-600 font-bold underline">validador de firma digital PDF online para verificar la firma de una traducción jurada o Apostilla e-APP</a> antes de aportarla a la <a href="/blog/como-firmar-subir-documentos-plataforma-mercurio-extranjeria/" class="text-blue-600 font-bold underline">Plataforma Mercurio de Extranjería</a> o al Registro Civil:
         </p>
 
-        <ValidatorStudio
+        <SignerCtaCard
+          ctaHref="/validar-firma-digital-pdf/"
+          ctaLabel="Validar Firma PDF en Herramienta Segura →"
           title="Verificador de Apostillas Electrónicas y Traducciones Juradas PDF"
           subtitle="Comprueba el certificado X.509 del Traductor Jurado o del Ministerio de Justicia 100% en tu navegador."
         />

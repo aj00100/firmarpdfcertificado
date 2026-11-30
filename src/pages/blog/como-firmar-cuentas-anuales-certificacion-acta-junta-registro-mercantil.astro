@@ -2,7 +2,7 @@
 // blog-drafts/como-firmar-cuentas-anuales-certificacion-acta-junta-registro-mercantil.astro
 // (Move to src/pages/blog/ on Day 23)
 import Layout from '../../layouts/Layout.astro';
-import SigningStudio from '../../components/SigningStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 
 const faqs = [
   {
@@ -83,7 +83,7 @@ const faqs = [
           Indica tu cargo societario (ej. <em>Administrador Único</em> o <em>Secretario del Consejo</em>) en el personalizador de sello inferior y estampa la firma PAdES-B-B en segundos desde Windows o <a href="/firmar-pdf-certificado-mac-iphone/" class="text-blue-600 font-bold underline">Mac</a>:
         </p>
 
-        <SigningStudio
+        <SignerCtaCard
           title="Firmar Certificación Societaria o Cuentas Anuales PDF"
           subtitle="Sello rectangular homologado con cargo societario, NIF/CIF y huella SHA-256 · 100% confidencial en RAM."
           showStampCustomizer={true}

@@ -1,0 +1,86 @@
+---
+// src/components/BaseHead.astro
+// Shared static SEO, meta, canonical, dark-mode FOUC, and schema.org head markup (zero analytics).
+interface Props {
+  computedTitle: string;
+  description: string;
+  canonicalUrl: string;
+  ogImageUrl: string;
+  noindex?: boolean;
+  schemaGraph: Record<string, unknown>[];
+}
+
+const { computedTitle, description, canonicalUrl, ogImageUrl, noindex = false, schemaGraph } = Astro.props;
+---
+
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{computedTitle}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonicalUrl} />
+{noindex && <meta name="robots" content="noindex, follow" />}
+
+<!-- Canonical Domain Guard: Immediately redirect staging/dev domains to canonical firmarpdfcertificado.com -->
+<script is:inline>
+  (function () {
+    const host = window.location.hostname;
+    if (
+      host.endsWith('.workers.dev') ||
+      host.endsWith('.pages.dev') ||
+      host === 'www.firmarpdfcertificado.com'
+    ) {
+      window.location.replace('https://firmarpdfcertificado.com' + window.location.pathname + window.location.search + window.location.hash);
+    }
+  })();
+</script>
+
+<!-- Hreflang Internationalization Tags (Spain & Global Spanish) -->
+<link rel="alternate" hreflang="es" href={canonicalUrl} />
+<link rel="alternate" hreflang="es-ES" href={canonicalUrl} />
+<link rel="alternate" hreflang="x-default" href={canonicalUrl} />
+
+<!-- Open Graph -->
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="FirmarPDFCertificado" />
+<meta property="og:locale" content="es_ES" />
+<meta property="og:title" content={computedTitle} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonicalUrl} />
+<meta property="og:image" content={ogImageUrl} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={computedTitle} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={ogImageUrl} />
+
+<!-- Favicon Suite & Manifest -->
+<link rel="icon" type="image/x-icon" href="/favicon.ico" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<meta name="theme-color" content="#1e3a8a" />
+
+<!-- Dark Mode Persistence Script (Runs before paint to prevent FOUC) -->
+<script is:inline>
+  (function () {
+    try {
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
+    } catch (_) {}
+  })();
+</script>
+
+<!-- Structured Data: Unified @graph -->
+<script type="application/ld+json" set:html={JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': schemaGraph,
+})} />

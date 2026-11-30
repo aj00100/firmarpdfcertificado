@@ -1,6 +1,6 @@
 ---
 // src/pages/verificador-qr-verifactu.astro
-import Layout from '../layouts/Layout.astro';
+import ToolLayout from '../layouts/ToolLayout.astro';
 import ToolFeedbackBar from '../components/ToolFeedbackBar.astro';
 
 const faqs = [
@@ -23,7 +23,7 @@ const faqs = [
 ];
 ---
 
-<Layout
+<ToolLayout
   title="Verificador QR VeriFactu y Calculadora Plazos RDL 43/2026 (RAM)"
   description="Audita gratis en tu navegador la URL y parámetros del QR VeriFactu (Orden HAC/1177/2024: nif, numserie, fecha, importe) y calcula tu fecha límite RDL 43/2026 (2028)."
   canonicalPath="/verificador-qr-verifactu/"
@@ -47,7 +47,8 @@ const faqs = [
       </p>
       <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-700">
         <span class="px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full">✓ 30×30–40×40 mm · ISO/IEC 18004 Nivel M</span>
-        <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔒 0 Bytes Subidos (Solo RAM)</span>
+        <span class="px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full">🔒 Procesamiento local sin subida (Solo RAM)</span>
+        <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="px-3 py-1 bg-slate-900 text-white hover:bg-slate-800 rounded-full transition-colors">💻 Código fuente público ↗</a>
       </div>
     </div>
   </header>
@@ -284,13 +285,10 @@ const faqs = [
       </section>
     </div>
   </article>
-</Layout>
+</ToolLayout>
 
 <script>
   import { auditVerifactuQrUrl, extractVerifactuUrlsFromPdfBytes } from '../utils/verifactu-qr';
-  import { trackEvent } from '../utils/telemetry';
-
-  trackEvent('tool_view', { studio: 'verifactu_qr' });
 
   const urlInput = document.getElementById('vf-url-input') as HTMLTextAreaElement;
   const auditBtn = document.getElementById('vf-audit-btn') as HTMLButtonElement;
@@ -377,11 +375,6 @@ const faqs = [
       row.appendChild(span);
       checksList.appendChild(row);
     }
-
-    trackEvent('verifactu_qr_checked', {
-      outcome: res.overall,
-      modality: res.modality,
-    });
   }
 
   auditBtn?.addEventListener('click', () => runAudit(urlInput.value));
@@ -492,13 +485,6 @@ const faqs = [
           `<p><strong>Factura Electrónica B2B:</strong> ${p.b2b}</p>` +
           `<p class="text-xs text-slate-600"><strong>Régimen sancionador:</strong> ${p.fine}</p>`;
       }
-    });
-  });
-
-  document.querySelectorAll('.vf-aff-link').forEach((el) => {
-    el.addEventListener('click', () => {
-      const partner = (el as HTMLElement).dataset.affPartner || 'unknown';
-      trackEvent('affiliate_click', { partner, source_path: window.location.pathname });
     });
   });
 </script>

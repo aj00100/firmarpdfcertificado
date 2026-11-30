@@ -2,7 +2,7 @@
 // blog-drafts/como-verificar-codigo-seguro-verificacion-csv-notificaciones-dehu.astro
 // (Move to src/pages/blog/ on Day 18)
 import Layout from '../../layouts/Layout.astro';
-import ValidatorStudio from '../../components/ValidatorStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 
 const faqs = [
   {
@@ -92,7 +92,9 @@ const faqs = [
           Arrastra aquí cualquier notificación descargada de DEHú, certificado de Hacienda, resolución de la Seguridad Social o contrato en PDF para comprobar su firma digital y verificar que el archivo es 100% íntegro:
         </p>
 
-        <ValidatorStudio
+        <SignerCtaCard
+          ctaHref="/validar-firma-digital-pdf/"
+          ctaLabel="Validar Firma PDF en Herramienta Segura →"
           title="Verificador de Documentos PDF Oficiales y Firmas PAdES"
           subtitle="Comprueba el sello criptográfico del organismo emisor y la huella SHA-256 sin subir el archivo a internet."
         />

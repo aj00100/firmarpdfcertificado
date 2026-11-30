@@ -1,7 +1,7 @@
 ---
 // src/pages/blog/como-firmar-acuerdos-justificacion-kit-digital-kit-consulting-red-es.astro
 import Layout from '../../layouts/Layout.astro';
-import SigningStudio from '../../components/SigningStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 
 const faqs = [
   {
@@ -86,7 +86,7 @@ const faqs = [
           Si eres el primer firmante, deja la posición en <em>"Abajo Derecha"</em>. Si eres el segundo firmante (sobre un PDF que ya viene firmado por la otra parte), selecciona <em>"Abajo Izquierda (2ª Firma / Cofirma)"</em> para no invalidar el sello anterior y evitar el <a href="/ayuda/error-saf-45/" class="text-blue-600 font-bold underline">Error SAF_45 de AutoFirma</a>:
         </p>
 
-        <SigningStudio
+        <SignerCtaCard
           title="Firmador PAdES-B-B para Expedientes Kit Digital / Red.es"
           subtitle="Cumple con los requisitos de firma electrónica avanzada/cualificada de Red.es · Procesamiento 100% local."
           showStampCustomizer={true}

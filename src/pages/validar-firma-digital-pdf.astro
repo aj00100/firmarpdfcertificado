@@ -1,6 +1,6 @@
 ---
 // src/pages/validar-firma-digital-pdf.astro
-import Layout from '../layouts/Layout.astro';
+import ToolLayout from '../layouts/ToolLayout.astro';
 import ValidatorStudio from '../components/ValidatorStudio.astro';
 
 const faqs = [
@@ -14,7 +14,7 @@ const faqs = [
   },
   {
     q: "¿Es seguro subir contratos o documentos confidenciales a este verificador?",
-    a: "Sí, es 100% privado y seguro. A diferencia de otras webs que suben tus archivos a servidores externos, nuestro auditor ejecuta toda la criptografía (análisis ASN.1, cálculo de hashes SHA-256 y lectura de certificados X.509) directamente en la memoria RAM de tu navegador mediante WebAssembly y la API Web Crypto. Tu documento jamás sale de tu ordenador ni pasa por Internet."
+    a: "Tu PDF se procesa localmente en la memoria de tu navegador y la aplicación no lo sube a ningún servidor, sin Google Analytics ni telemetría. Al abrir la página se realizan únicamente las peticiones HTTP normales de carga de recursos estáticos del sitio web (donde la infraestructura de alojamiento puede registrar metadatos estándar de conexión como la IP). Su código fuente es público en GitHub, aunque todavía no ha sido sometido a una auditoría de seguridad externa independiente."
   },
   {
     q: "¿Qué certificados reconoce?",
@@ -44,7 +44,7 @@ const faqSchema = {
 };
 ---
 
-<Layout
+<ToolLayout
   title="Comprobar Firma Digital PDF Online: Inspector Criptográfico Local (Sin Subir Archivos)"
   description="Comprueba la firma digital de un PDF online y gratis en tu navegador. Inspector criptográfico local de integridad de bytes, hashes SHA-256 y certificados X.509 sin subir archivos."
   canonicalPath="/validar-firma-digital-pdf/"
@@ -63,12 +63,20 @@ const faqSchema = {
           Inspector de Firmas Digitales PDF
         </h1>
         <p class="text-slate-300 text-base md:text-lg max-w-3xl mx-auto leading-relaxed">
-          Inspecciona en tu navegador la integridad matemática de documentos PDF firmados con <strong>Certificado Digital FNMT, DNIe o ACCV</strong>. Comprueba la correspondencia del <code>/ByteRange</code>, verifica firmas RSA y ECDSA, y extrae los datos del certificado sin que tus archivos salgan de tu dispositivo.
+          Inspecciona en tu navegador la integridad matemática de documentos PDF firmados con <strong>Certificado Digital FNMT, DNIe o ACCV</strong>. Comprueba la correspondencia del <code>/ByteRange</code>, verifica firmas RSA y ECDSA, y extrae los datos del certificado sin subir archivos a servidores externos.
         </p>
         <div class="mt-5 flex flex-wrap justify-center gap-2 text-xs text-slate-300">
           <span class="px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700">
             🛡️ Verificación de firmas PAdES contrastada con pyHanko (ETSI EN 319 102-1)
           </span>
+          <a
+            href="https://github.com/aj00100/firmarpdfcertificado"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-700 text-emerald-300 hover:text-emerald-200 font-semibold"
+          >
+            💻 Código fuente público en GitHub ↗
+          </a>
           <span class="px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700">
             🔒 Ejecución local en memoria RAM (sin consulta OCSP/CRL externa)
           </span>
@@ -228,4 +236,4 @@ const faqSchema = {
       </div>
     </section>
   </div>
-</Layout>
+</ToolLayout>

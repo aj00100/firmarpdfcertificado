@@ -1,6 +1,6 @@
 ---
 // src/pages/firmar-pdf-sin-autofirma.astro
-import Layout from '../layouts/Layout.astro';
+import ToolLayout from '../layouts/ToolLayout.astro';
 import SigningStudio from '../components/SigningStudio.astro';
 
 const faqs = [
@@ -23,7 +23,7 @@ const faqs = [
 ];
 ---
 
-<Layout
+<ToolLayout
   title="Firmar PDF sin AutoFirma — Alternativa Web en Navegador (Sin Java)"
   description="¿AutoFirma no abre, se queda cargando o falla en Mac y Windows 11? Firma tus documentos PDF con certificado digital FNMT directamente online sin instalar programas ni Java."
   canonicalPath="/firmar-pdf-sin-autofirma/"
@@ -200,4 +200,4 @@ const faqs = [
       "acceptedAnswer": { "@type": "Answer", "text": f.a }
     }))
   })} />
-</Layout>
+</ToolLayout>

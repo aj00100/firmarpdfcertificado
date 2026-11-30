@@ -2,7 +2,7 @@
 // blog-drafts/solucion-autofirma-junta-de-andalucia-gva-madrid.astro
 // (Move to src/pages/blog/ on Day 6)
 import Layout from '../../layouts/Layout.astro';
-import SigningStudio from '../../components/SigningStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 
 const faqs = [
   {
@@ -60,7 +60,7 @@ const faqs = [
               Alternativa Inmediata Sin Instalaciones
             </span>
             <h2 class="text-base sm:text-lg font-bold mt-1">
-              Firma tu solicitud, anexo o recurso PDF aquí mismo en 3 segundos
+              Alternativa web para firmar tu solicitud, anexo o recurso PDF sin AutoFirma
             </h2>
             <p class="text-xs text-blue-200 mt-0.5">
               Válido para adjuntar en la Presentación Electrónica General (PEG Andalucía), Trámite Z (GVA) y Registro de la Comunidad de Madrid.
@@ -74,9 +74,9 @@ const faqs = [
           </a>
         </div>
 
-        <SigningStudio
+        <SignerCtaCard
           title="Firmador Web PAdES-B-B para Sedes Autonómicas"
-          subtitle="Sube tu PDF y tu certificado .p12/.pfx. Se genera el sello administrativo oficial sin abrir AutoFirma."
+          subtitle="Pulsa para abrir el firmador dedicado y generar el sello administrativo oficial sin instalar AutoFirma."
         />
       </div>
 

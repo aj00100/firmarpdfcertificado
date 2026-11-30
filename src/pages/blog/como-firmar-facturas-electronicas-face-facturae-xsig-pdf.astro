@@ -2,7 +2,7 @@
 // blog-drafts/como-firmar-facturas-electronicas-face-facturae-xsig-pdf.astro
 // (Move to src/pages/blog/ on Day 21)
 import Layout from '../../layouts/Layout.astro';
-import SigningStudio from '../../components/SigningStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 
 const faqs = [
   {
@@ -136,7 +136,7 @@ const faqs = [
           Sube aquí tu factura en PDF, declaración responsable de licitación o albarán de entrega y estampa tu firma criptográfica PAdES con <a href="/poner-sello-firma-digital-pdf/" class="text-blue-600 font-bold underline">sello de empresa personalizado</a> <a href="/firmar-pdf-sin-autofirma/" class="text-blue-600 font-bold underline">sin instalar AutoFirma</a>:
         </p>
 
-        <SigningStudio
+        <SignerCtaCard
           title="Firmar Factura PDF, Albarán o Anexo de Licitación Pública (PAdES-B-B)"
           subtitle="Compatible con certificados FNMT, Representante de Persona Jurídica y Camerfirma · 100% en RAM."
           showStampCustomizer={true}

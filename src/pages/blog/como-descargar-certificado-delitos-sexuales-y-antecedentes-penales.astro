@@ -2,7 +2,7 @@
 // blog-drafts/como-descargar-certificado-delitos-sexuales-y-antecedentes-penales.astro
 // (Move to src/pages/blog/ on Day 8)
 import Layout from '../../layouts/Layout.astro';
-import ValidatorStudio from '../../components/ValidatorStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 
 const faqs = [
   {
@@ -15,7 +15,7 @@ const faqs = [
   },
   {
     q: "¿Cómo verifica una empresa o colegio que el certificado PDF descargado es auténtico?",
-    a: "Todos los certificados expedidos por el Ministerio de Justicia incorporan una firma electrónica oficial PAdES/CSV en el margen del documento. Puedes subir el archivo PDF a nuestro verificador criptográfico gratuito en esta misma página para auditar al instante que no ha sido modificado."
+    a: "Todos los certificados expedidos por el Ministerio de Justicia incorporan una firma electrónica oficial PAdES/CSV en el margen del documento. Puedes comprobar el archivo PDF localmente en nuestro verificador criptográfico dedicado para auditar que no ha sido modificado."
   }
 ];
 ---
@@ -125,7 +125,9 @@ const faqs = [
           Si eres el responsable de Recursos Humanos de un centro educativo, club deportivo o empresa y deseas <a href="/validar-firma-digital-pdf/" class="text-blue-600 font-bold underline">validar el sello electrónico del Ministerio de Justicia en tu certificado PDF</a> para asegurar que es íntegro y no ha sido alterado, audítalo gratis aquí (o ve a nuestro <a href="/" class="text-blue-600 font-bold underline">Firmador de PDF</a> si eres trabajador y necesitas firmar tu contrato o declaración responsable):
         </p>
 
-        <ValidatorStudio
+        <SignerCtaCard
+          ctaHref="/validar-firma-digital-pdf/"
+          ctaLabel="Validar Firma PDF en Herramienta Segura →"
           title="Verificador de Certificados Oficiales y Contratos en PDF"
           subtitle="Auditoría local SHA-256 sin subir datos personales ni antecedentes a servidores externos."
         />

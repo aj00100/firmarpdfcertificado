@@ -2,7 +2,7 @@
 // blog-drafts/como-obtener-certificado-estar-al-corriente-seguridad-social-hacienda.astro
 // (Move to src/pages/blog/ on Day 4)
 import Layout from '../../layouts/Layout.astro';
-import ValidatorStudio from '../../components/ValidatorStudio.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
 
 const faqs = [
   {
@@ -159,7 +159,9 @@ const faqs = [
           Antes de pagar una factura a un subcontratista, puedes <a href="/validar-firma-digital-pdf/" class="text-blue-600 font-bold underline">comprobar la validez criptográfica del certificado de estar al corriente en PDF</a> para asegurarte de que no ha sido alterado y conserva intacta la firma oficial emitida por la administración:
         </p>
 
-        <ValidatorStudio
+        <SignerCtaCard
+          ctaHref="/validar-firma-digital-pdf/"
+          ctaLabel="Validar Firma PDF en Herramienta Segura →"
           title="Verificador de Integridad de Certificados y Contratos PDF"
           subtitle="Comprueba que el documento PDF no ha sufrido alteraciones posteriores a su firma oficial."
         />

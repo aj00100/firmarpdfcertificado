@@ -24,7 +24,7 @@ const resolvedTitle = title || headline || 'Firmar PDF con Certificado Digital (
 const resolvedSubtitle =
   subtitle ||
   subheadline ||
-  '100% privado en tu navegador. Tus archivos y tu certificado jamás salen de tu dispositivo.';
+  'Diseñado para ejecutarse en tu navegador sin subir tus archivos ni certificados a servidores.';
 ---
 
 <section class="w-full max-w-4xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden my-6">
@@ -197,16 +197,29 @@ const resolvedSubtitle =
       </div>
     </div>
 
-    <!-- Modo Avión (100% Privado) Absolute Trust Badge & Separated Standards Proof -->
+    <!-- Verificación técnica en navegador (DevTools Red/Network), higiene de certificado y código fuente público -->
     <div class="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col gap-2.5 text-left">
       <div class="flex items-start gap-3">
-        <span class="text-emerald-700 text-lg select-none">✈️</span>
-        <div class="text-xs text-emerald-950 leading-relaxed">
-          <strong class="font-bold text-emerald-900">Prueba del Modo Avión (100% Privado):</strong> 
-          ¿Desconfías de cargar tu certificado o tus documentos? <span class="underline decoration-emerald-500 font-semibold">Desconecta tu conexión Wi-Fi o datos ahora mismo</span>. Esta herramienta continuará funcionando y firmando tu PDF a la perfección porque todo el procesamiento criptográfico PAdES se ejecuta dentro de la memoria RAM de tu propio navegador, sin transferir jamás ningún archivo ni clave privada a ningún servidor.
+        <span class="text-emerald-700 text-lg select-none">🔍</span>
+        <div class="text-xs text-emerald-950 leading-relaxed space-y-1.5">
+          <p>
+            <strong class="font-bold text-emerald-900">Cómo verificarlo tú mismo (<kbd class="px-1 py-0.5 bg-white border border-emerald-300 rounded font-mono text-[10px]">F12 → Red</kbd>):</strong>
+            Tu PDF, tu certificado digital y tu contraseña se procesan localmente en tu navegador y la aplicación de firma no los sube a ningún servidor, sin Google Analytics ni telemetría de errores. Ten en cuenta que al abrir cualquier web se realizan peticiones HTTP normales para descargar la página y su código estático (los proveedores de infraestructura pueden tratar metadatos de conexión como tu dirección IP). Abre <strong>Red / Network</strong> antes de pulsar firmar y comprueba que la aplicación no envía tus archivos ni claves. <em>Nota: código fuente público y verificable, todavía sin auditoría externa independiente.</em>
+          </p>
+          <p class="text-[11px] text-emerald-900">
+            <strong>Protección anti-phishing y de tu <code>.p12</code>:</strong> Comprueba siempre que la URL sea <code>https://firmarpdfcertificado.com</code>, exporta tu certificado con contraseña robusta y revócalo ante tu autoridad de certificación si alguna vez sospechas un uso indebido.
+          </p>
         </div>
       </div>
       <div class="flex flex-wrap gap-2 pt-1 border-t border-emerald-200/80 text-[11px] text-emerald-900">
+        <a
+          href="https://github.com/aj00100/firmarpdfcertificado"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-2 py-0.5 bg-white border border-emerald-300 hover:border-emerald-500 rounded-md font-bold text-emerald-900 underline decoration-emerald-400"
+        >
+          💻 Código fuente público en GitHub
+        </a>
         <span class="px-2 py-0.5 bg-white/80 border border-emerald-200 rounded-md font-medium">
           🔐 Compatible con PKCS #12 moderno (RFC 9879 / PBMAC1)
         </span>
@@ -349,10 +362,6 @@ const resolvedSubtitle =
 
 <script>
   import SignerWorker from '../workers/signer.worker.ts?worker';
-  import { trackEvent } from '../utils/telemetry';
-
-  // Initialize tool view
-  trackEvent('tool_view', { studio: 'signer' });
 
   const pdfInput = document.getElementById('pdf-input') as HTMLInputElement;
   const p12Input = document.getElementById('p12-input') as HTMLInputElement;
@@ -389,7 +398,6 @@ const resolvedSubtitle =
     if (isHidden) {
       p12HelpContent?.classList.remove('hidden');
       p12HelpArrow?.classList.add('rotate-180');
-      trackEvent('p12_help_expanded');
     } else {
       p12HelpContent?.classList.add('hidden');
       p12HelpArrow?.classList.remove('rotate-180');
@@ -408,7 +416,6 @@ const resolvedSubtitle =
 
       p12TabContents.forEach((c) => c.classList.add('hidden'));
       document.getElementById(`tab-${targetTab}-content`)?.classList.remove('hidden');
-      trackEvent('p12_help_tab_switched', { os_tab: targetTab || 'unknown' });
     });
   });
 
@@ -447,10 +454,6 @@ const resolvedSubtitle =
     pdfTitle.textContent = `✅ ${file.name}`;
     pdfSub.textContent = `${(file.size / 1024).toFixed(1)} KB · Listo para firmar`;
     pdfDropzone.classList.add('border-emerald-500', 'bg-emerald-50/30');
-
-    trackEvent('pdf_loaded', {
-      size_kb: Math.round(file.size / 1024),
-    });
   }
 
   function handleP12File(file: File) {
@@ -458,11 +461,6 @@ const resolvedSubtitle =
     p12Title.textContent = `✅ ${file.name}`;
     p12Sub.textContent = `Certificado PKCS#12 cargado en memoria local`;
     p12Dropzone.classList.add('border-emerald-500', 'bg-emerald-50/30');
-
-    trackEvent('p12_loaded', {
-      size_kb: Math.round(file.size / 1024),
-      is_pfx: file.name.toLowerCase().endsWith('.pfx'),
-    });
   }
 
   pdfInput?.addEventListener('change', () => {
@@ -513,11 +511,6 @@ const resolvedSubtitle =
     showStatus('⏳ Inicializando motor criptográfico PAdES-B-B en tu navegador...', 'info');
 
     const pos = positionSelect.value;
-    trackEvent('sign_attempt', {
-      position: pos,
-      co_sign: pos === 'bottom-left' || pos === 'bottom-center',
-      has_custom_role: Boolean(customRoleInput?.value),
-    });
 
     try {
       const [pdfBuffer, p12Buffer] = await Promise.all([
@@ -574,19 +567,11 @@ const resolvedSubtitle =
             signedMetaSummary.textContent = `Firmado por ${metadata.signer} (NIF: ${metadata.nif}) · Emisor: ${metadata.issuer}`;
           }
 
-          trackEvent('sign_success', {
-            issuer: metadata?.issuer || 'desconocido',
-            output_kb: Math.round(signedPdf.byteLength / 1024),
-          });
-
           resultContainer.classList.remove('hidden');
           worker.terminate();
         } else if (status === 'error') {
           signBtn.disabled = false;
           showStatus(`❌ ${error}`, 'error');
-          const errCode = (code as any) || 'sign_err_unknown';
-          trackEvent('sign_error', { error_code: errCode, error_msg: String(error) });
-          trackEvent(errCode as any);
           worker.terminate();
         }
       };
@@ -594,8 +579,6 @@ const resolvedSubtitle =
       worker.onerror = (err) => {
         signBtn.disabled = false;
         showStatus(`❌ Error crítico en el Web Worker: ${err.message}`, 'error');
-        trackEvent('sign_error', { error_code: 'sign_err_worker_crash', error_msg: err.message });
-        trackEvent('sign_err_worker_crash');
         worker.terminate();
       };
 
@@ -611,8 +594,6 @@ const resolvedSubtitle =
     } catch (err: any) {
       signBtn.disabled = false;
       showStatus(`❌ Error al leer los archivos locales: ${err?.message}`, 'error');
-      trackEvent('sign_error', { error_code: 'sign_err_read_failure', error_msg: err?.message });
-      trackEvent('sign_err_p12_format');
     }
   });
 
@@ -662,8 +643,29 @@ const resolvedSubtitle =
       p.appendChild(a);
       diagAnswerBox.appendChild(p);
       diagAnswerBox.classList.remove('hidden');
-
-      trackEvent('diagnostic_helper_select', { issue, tool_name: 'signer' });
     });
   });
+
+  // Apple ecosystem Mac/iOS switcher (externalized into SigningStudio bundle for strict CSP)
+  (function initAppleEcosystemToggle() {
+    const btnMac = document.getElementById('btn-switch-mac');
+    const btnIos = document.getElementById('btn-switch-ios');
+    const noticeMac = document.getElementById('notice-mac');
+    const noticeIos = document.getElementById('notice-ios');
+    if (!btnMac || !btnIos) return;
+
+    const setActive = (target: 'mac' | 'ios') => {
+      const activeBtn = target === 'mac' ? btnMac : btnIos;
+      const idleBtn = target === 'mac' ? btnIos : btnMac;
+      activeBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
+      activeBtn.classList.remove('text-slate-600', 'font-medium');
+      idleBtn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
+      idleBtn.classList.add('text-slate-600', 'font-medium');
+      noticeMac?.classList.toggle('hidden', target !== 'mac');
+      noticeIos?.classList.toggle('hidden', target !== 'ios');
+    };
+
+    btnMac.addEventListener('click', () => setActive('mac'));
+    btnIos.addEventListener('click', () => setActive('ios'));
+  })();
 </script>
