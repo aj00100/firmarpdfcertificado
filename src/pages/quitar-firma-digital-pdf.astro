@@ -127,9 +127,10 @@ const faqs = [
               </div>
               <a
                 href="/"
-                class="px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg transition-colors shrink-0"
+                class="px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg transition-colors shrink-0 inline-flex items-center gap-1.5"
               >
-                ✍️ Ir al Firmador Principal →
+                <Icon name="pen-nib" class="w-3.5 h-3.5" />
+                <span>Ir al Firmador Principal &rarr;</span>
               </a>
             </div>
 
@@ -170,23 +171,29 @@ const faqs = [
       </div>
 
       <!-- Common Scenarios -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4">
-        <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
-          <div class="text-2xl mb-2">🏷️</div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
+        <div class="vault-tile p-5 rounded-xl">
+          <div class="w-9 h-9 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mb-3">
+            <Icon name="alert" class="w-4 h-4" />
+          </div>
           <h3 class="font-bold text-slate-900 text-sm">Sello Mal Posicionado</h3>
           <p class="text-xs text-slate-600 mt-1 leading-relaxed">
             Si el sello de firma se estampó sobre el número de cuenta bancaria o el texto del contrato, retira la firma y vuelve a estamparlo en la zona correcta.
           </p>
         </div>
-        <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
-          <div class="text-2xl mb-2">👤</div>
+        <div class="vault-tile p-5 rounded-xl">
+          <div class="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center mb-3">
+            <Icon name="users" class="w-4 h-4" />
+          </div>
           <h3 class="font-bold text-slate-900 text-sm">Certificado Equivocado</h3>
           <p class="text-xs text-slate-600 mt-1 leading-relaxed">
             Si firmaste como persona física cuando debías firmar como representante de persona jurídica (CIF de empresa), desbloquea el PDF en segundos.
           </p>
         </div>
-        <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
-          <div class="text-2xl mb-2">✏️</div>
+        <div class="vault-tile p-5 rounded-xl">
+          <div class="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center mb-3">
+            <Icon name="pen-nib" class="w-4 h-4" />
+          </div>
           <h3 class="font-bold text-slate-900 text-sm">Corrección de Cláusulas</h3>
           <p class="text-xs text-slate-600 mt-1 leading-relaxed">
             Modifica cualquier importe o fecha en el borrador antes de enviar la versión definitiva a la otra parte firmante.

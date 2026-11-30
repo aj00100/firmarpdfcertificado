@@ -12,7 +12,8 @@ interface Props {
   ariaLabel?: string;
 }
 
-const { name, class: className = 'w-5 h-5 shrink-0', ariaLabel } = Astro.props;
+const { name, class: rawClassName = 'w-5 h-5', ariaLabel } = Astro.props;
+const className = rawClassName.includes('shrink-') ? rawClassName : `${rawClassName} shrink-0`;
 const a11yAttrs = ariaLabel
   ? { role: 'img', 'aria-label': ariaLabel }
   : { 'aria-hidden': 'true' };

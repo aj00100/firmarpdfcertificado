@@ -192,14 +192,17 @@ const faqs = [
         </p>
         <div class="p-5 bg-amber-50 border border-amber-200 rounded-xl space-y-3 not-prose">
           <div class="flex items-center gap-2">
-            <span class="text-lg">⚠️</span>
+            <Icon name="alert" class="w-4 h-4 text-amber-600 shrink-0" />
             <h3 class="font-bold text-amber-950 text-sm">El aviso "Perfil descargado - Revisar el perfil en Ajustes"</h3>
           </div>
           <p class="text-xs text-amber-900 leading-relaxed">
             Por defecto, cuando Safari en iOS o iPadOS detecta un archivo <code>.p12</code> o <code>.pfx</code>, intenta instalarlo como perfil de configuración de red en <em>Ajustes &rarr; General &rarr; VPN y gestión de dispositivos</em>. Sin embargo, <strong>Apple aísla los perfiles de certificados dentro del Keychain interno de iOS</strong>, bloqueando su acceso a las páginas web y haciendo imposible firmar documentos en sedes autonómicas o ministeriales.
           </p>
           <div class="bg-white p-3.5 rounded-lg border border-amber-200 text-xs text-slate-700 space-y-1.5">
-            <p class="font-bold text-slate-900">💡 La Solución Rápida en 10 segundos:</p>
+            <p class="font-bold text-slate-900 flex items-center gap-1.5">
+              <Icon name="sparkles" class="w-4 h-4 text-blue-600 shrink-0" />
+              <span>La Solución Rápida en 10 segundos:</span>
+            </p>
             <ol class="list-decimal pl-5 space-y-1">
               <li>En lugar de pulsar sobre el certificado para instalarlo como perfil, mantén pulsado el archivo <code>.p12</code> o <code>.pfx</code> y selecciona <strong>"Guardar en Archivos"</strong> (en iCloud Drive o <em>En mi iPhone/iPad</em>).</li>
               <li>Si lo recibes por AirDrop desde tu Mac, pulsa <strong>Guardar en Archivos</strong> al recibir la transferencia.</li>
@@ -214,7 +217,7 @@ const faqs = [
         Adobe Acrobat Reader para macOS requiere una instalación superior a 500 MB y solicita continuamente permisos de actualización en segundo plano. Por su parte, AutoFirma sufre frecuentes desincronizaciones cada vez que Apple publica una actualización de seguridad del sistema.
       </p>
 
-      <div class="overflow-x-auto not-prose border border-slate-200 rounded-xl my-6">
+      <div class="vault-card overflow-x-auto not-prose my-6">
         <table class="w-full text-left text-xs sm:text-sm">
           <thead class="bg-slate-900 text-white">
             <tr>
@@ -224,29 +227,29 @@ const faqs = [
               <th class="p-3 font-bold text-slate-300">Adobe Reader DC Mac</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-200 text-slate-700">
+          <tbody class="divide-y divide-slate-200 text-slate-700 bg-white">
             <tr>
               <td class="p-3 font-medium">Instalación y espacio</td>
-              <td class="p-3 text-emerald-600 font-bold">0 MB (Web instantánea)</td>
-              <td class="p-3 text-rose-600">~220 MB + JRE</td>
-              <td class="p-3 text-rose-600">~550 MB</td>
+              <td class="p-3 text-emerald-600 font-bold tabular-nums">0 MB (Web instantánea)</td>
+              <td class="p-3 text-rose-600 tabular-nums">~220 MB + JRE</td>
+              <td class="p-3 text-rose-600 tabular-nums">~550 MB</td>
             </tr>
             <tr>
               <td class="p-3 font-medium">Compatibilidad iPhone / iPad</td>
-              <td class="p-3 text-emerald-600 font-bold">✅ 100% Funcional</td>
-              <td class="p-3 text-rose-600">❌ Incompatible en navegadores</td>
+              <td class="p-3 text-emerald-600 font-bold"><span class="inline-flex items-center gap-1.5"><Icon name="check" class="w-4 h-4 shrink-0" /><span>100% Funcional</span></span></td>
+              <td class="p-3 text-rose-600"><span class="inline-flex items-center gap-1.5"><Icon name="alert" class="w-4 h-4 shrink-0" /><span>Incompatible en navegadores</span></span></td>
               <td class="p-3 text-amber-600">Limitada (Plan de pago)</td>
             </tr>
             <tr>
               <td class="p-3 font-medium">Errores de puertos / Sockets</td>
-              <td class="p-3 text-emerald-600 font-bold">✅ Cero errores (Sin sockets)</td>
+              <td class="p-3 text-emerald-600 font-bold"><span class="inline-flex items-center gap-1.5"><Icon name="check" class="w-4 h-4 shrink-0" /><span>Cero errores (Sin sockets)</span></span></td>
               <td class="p-3 text-rose-600">Frecuente ("Broken pipe")</td>
               <td class="p-3 text-slate-600">No aplica</td>
             </tr>
             <tr>
               <td class="p-3 font-medium">Privacidad (Sin backend de subida)</td>
-              <td class="p-3 text-emerald-600 font-bold">✅ 100% Local en RAM</td>
-              <td class="p-3 text-emerald-600 font-bold">✅ Local</td>
+              <td class="p-3 text-emerald-600 font-bold"><span class="inline-flex items-center gap-1.5"><Icon name="check" class="w-4 h-4 shrink-0" /><span>100% Local en RAM</span></span></td>
+              <td class="p-3 text-emerald-600 font-bold"><span class="inline-flex items-center gap-1.5"><Icon name="check" class="w-4 h-4 shrink-0" /><span>Local</span></span></td>
               <td class="p-3 text-amber-600">Sincroniza con Document Cloud</td>
             </tr>
           </tbody>
@@ -261,9 +264,10 @@ const faqs = [
         </div>
         <a
           href="/validar-firma-digital-pdf/"
-          class="shrink-0 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg transition-colors"
+          class="shrink-0 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg transition-colors inline-flex items-center gap-1.5"
         >
-          🔍 Validar Firma Digital →
+          <Icon name="search-check" class="w-4 h-4" />
+          <span>Validar Firma Digital &rarr;</span>
         </a>
       </div>
 
