@@ -41,7 +41,7 @@ const profileSchema = {
 
 <Layout
   title="Sobre Nosotros — Arquitectura Criptográfica Local y Misión"
-  description="Conoce el equipo técnico y la arquitectura sin backend propio de procesamiento (sitio estático en Cloudflare Pages con ejecución local en el navegador) de FirmarPDFCertificado.com."
+  description="Conoce el equipo técnico y la arquitectura sin backend propio de procesamiento (sitio estático compilado con Astro en Cloudflare Pages con ejecución 100% local en el navegador) de FirmarPDFCertificado.com."
   canonicalPath="/sobre-nosotros/"
 >
   <script type="application/ld+json" set:html={JSON.stringify(profileSchema)} />
@@ -76,7 +76,7 @@ const profileSchema = {
       <section class="space-y-4">
         <h2 class="text-2xl font-bold text-slate-900">2. Arquitectura Local en Navegador y Código Fuente Público</h2>
         <p>
-          <strong>Sin backend propio de procesamiento.</strong> La aplicación se sirve como sitio estático desde Cloudflare Pages. Los documentos, certificados y contraseñas se procesan localmente en el navegador:
+          <strong>Sin backend propio de procesamiento.</strong> La aplicación es un sitio estático compilado con <strong>Astro</strong> y servido desde <strong>Cloudflare Pages</strong>. Los documentos, certificados y contraseñas se procesan de forma 100% local en el navegador:
         </p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
           <div class="vault-tile p-5 rounded-xl">
@@ -85,7 +85,7 @@ const profileSchema = {
               <span>Código Fuente Público</span>
             </h3>
             <p class="text-xs text-slate-600 leading-relaxed">
-              El código del cliente web y de los módulos de firma está publicado para inspección técnica en <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">github.com/aj00100/firmarpdfcertificado</a> (licencia formal pendiente de publicación; consulta los términos de uso del repositorio).
+              El código del cliente web Astro y de los módulos de firma está publicado para inspección técnica en <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">github.com/aj00100/firmarpdfcertificado</a> (licencia formal pendiente de publicación; consulta los términos de uso del repositorio).
             </p>
           </div>
           <div class="vault-tile p-5 rounded-xl">
@@ -100,15 +100,15 @@ const profileSchema = {
           <div class="vault-tile p-5 rounded-xl">
             <h3 class="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
               <Icon name="shield-check" class="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>CSP Estricta, CI y Manifiesto SHA-256</span>
+              <span>CSP Estricta, SLSA L2 y Manifiesto SHA-256</span>
             </h3>
             <p class="text-xs text-slate-600 leading-relaxed">
-              Las 14 herramientas de firma, validación y desbloqueo de PDF cargan en un layout aislado sin Google Analytics ni telemetría, protegidas por una cabecera <code>Content-Security-Policy</code> estricta (sin <code>'unsafe-inline'</code> ni CDN externos) y hashes verificables en <a href="/.well-known/runtime-manifest.json" class="text-blue-700 font-semibold underline">runtime-manifest.json</a> con pruebas continuas en GitHub Actions.
+              Las 14 herramientas de firma, validación y desbloqueo de PDF cargan en un layout aislado sin Google Analytics ni telemetría, protegidas por una cabecera <code>Content-Security-Policy</code> estricta (sin <code>'unsafe-inline'</code> ni CDN externos), compilación verificada en GitHub Actions con atestación <strong>SLSA Build Level 2</strong> y hashes públicos en <a href="/.well-known/runtime-manifest.json" class="text-blue-700 font-semibold underline">runtime-manifest.json</a>.
             </p>
           </div>
         </div>
         <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950 leading-relaxed">
-          <strong>Nota de transparencia y alcance:</strong> Aunque el código fuente es público, se compila mediante GitHub Actions y es verificable en el navegador, el proyecto <strong>no ha sido sometido todavía a una auditoría de seguridad externa independiente</strong>. Usa esta herramienta únicamente en el dominio oficial <code>firmarpdfcertificado.com</code>, protege siempre tu <code>.p12</code> con una contraseña robusta y revoca el certificado si sospechas un uso indebido. Para reportar vulnerabilidades, consulta nuestro <a href="/.well-known/security.txt" class="font-semibold underline text-amber-900">security.txt</a>.
+          <strong>Nota de transparencia y alcance:</strong> Aunque el código fuente es público, se compila mediante GitHub Actions con procedencia SLSA Build Level 2 y es verificable en el navegador, el proyecto <strong>no ha sido sometido todavía a una auditoría de seguridad externa independiente</strong>. Usa esta herramienta únicamente en el dominio oficial <code>firmarpdfcertificado.com</code>, protege siempre tu <code>.p12</code> con una contraseña robusta y revoca el certificado si sospechas un uso indebido. Para reportar vulnerabilidades, consulta nuestro <a href="/.well-known/security.txt" class="font-semibold underline text-amber-900">security.txt</a>.
         </div>
       </section>
 

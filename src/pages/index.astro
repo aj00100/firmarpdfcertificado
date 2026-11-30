@@ -11,7 +11,7 @@ const faqs = [
   },
   {
     q: "¿Es seguro cargar mi certificado digital (.p12 / .pfx) en esta página web?",
-    a: "Tu archivo PDF, tu certificado digital (.p12/.pfx) y tu contraseña se procesan localmente en tu navegador y la aplicación de firma no los sube a ningún servidor, sin Google Analytics ni telemetría en la herramienta. Ten en cuenta que al cargar la página web se realizan peticiones HTTP normales para descargar HTML, CSS y scripts estáticos (donde la infraestructura de alojamiento puede registrar datos estándar de acceso como la IP). Puedes revisar el código fuente público en GitHub y comprobar en DevTools (F12 → Red) que no se envían tus documentos ni claves durante la firma, teniendo presente que el proyecto aún no cuenta con auditoría externa independiente."
+    a: "Sí: la aplicación es un sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento (sin APIs ni Workers de subida). Tu archivo PDF, tu certificado digital (.p12/.pfx) y tu contraseña se procesan localmente en tu navegador (Web Crypto API, pdf-lib y Web Worker), sin Google Analytics, sin telemetría y bajo una cabecera HTTP Content-Security-Policy estricta sin 'unsafe-inline' ni CDN externos. El build se verifica en GitHub Actions con atestación SLSA Build Level 2 y manifiesto SHA-256 público en /.well-known/runtime-manifest.json; al abrir la página solo se descargan archivos estáticos (donde el proveedor de alojamiento puede registrar metadatos estándar como la IP) y el proyecto aún no cuenta con auditoría externa independiente."
   },
   {
     q: "¿Cómo consigo el archivo .p12 o .pfx si mi certificado ya está instalado en el navegador?",
@@ -75,7 +75,11 @@ const faqs = [
         </span>
         <span class="vault-pill bg-blue-50 text-blue-800 border-blue-200">
           <Icon name="lock" class="w-3.5 h-3.5 text-blue-600 shrink-0" />
-          <span>Diseñado para no subir archivos (Solo RAM)</span>
+          <span>Procesamiento 100% local (Solo RAM)</span>
+        </span>
+        <span class="vault-pill bg-indigo-50 text-indigo-800 border-indigo-200">
+          <Icon name="shield-check" class="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+          <span>Astro + Cloudflare Pages · Sin backend · CSP estricta</span>
         </span>
         <span class="vault-pill">
           <Icon name="airplane" class="w-3.5 h-3.5 text-slate-600 shrink-0" />
@@ -96,8 +100,8 @@ const faqs = [
         </span>
       </div>
 
-      <!-- Visible Above-the-Fold Trust & Policy Links -->
-      <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5 text-[11px] font-semibold text-slate-500">
+      <!-- Visible Above-the-Fold Trust, Provenance & Policy Links -->
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-semibold text-slate-500">
         <a href="/sobre-nosotros/" class="hover:text-blue-600 underline underline-offset-2">Sobre Nosotros</a>
         <span>·</span>
         <a href="/contacto/" class="hover:text-blue-600 underline underline-offset-2">Contacto y Soporte</a>
@@ -105,6 +109,12 @@ const faqs = [
         <a href="/privacy/" class="hover:text-blue-600 underline underline-offset-2">Privacidad RGPD</a>
         <span>·</span>
         <a href="/terms/" class="hover:text-blue-600 underline underline-offset-2">Términos Legales</a>
+        <span>·</span>
+        <a href="/.well-known/runtime-manifest.json" class="hover:text-blue-600 underline underline-offset-2">Manifiesto SHA-256 (SLSA)</a>
+        <span>·</span>
+        <a href="/.well-known/security.txt" class="hover:text-blue-600 underline underline-offset-2">security.txt</a>
+        <span>·</span>
+        <a href="/llms.txt" class="hover:text-blue-600 underline underline-offset-2">llms.txt</a>
       </div>
     </div>
   </section>
@@ -168,6 +178,64 @@ const faqs = [
         <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
           La firma electrónica avanzada en formato <strong>PAdES-B-B</strong> (estándar europeo ETSI EN 319 142-1 e ISO 32000-1) realizada directamente en el navegador tiene exactamente la misma validez jurídica que AutoFirma o Adobe Acrobat Reader en España. Al utilizar un certificado cualificado X.509 emitido por la <a href="https://www.sede.fnmt.gob.es/certificados/persona-fisica" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">FNMT-RCM</a>, DNIe, Camerfirma o ACCV junto al atributo obligatorio <code>signingCertificateV2</code> y huella SHA-256, el PDF resultante cumple íntegramente el <a href="https://www.boe.es/buscar/doc.php?id=DOUE-L-2014-81824" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Reglamento (UE) 910/2014 (eIDAS)</a> y la <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2020-14046" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Ley 6/2020</a>. Como el descifrado PKCS#12 y el cálculo criptográfico ocurren al 100% en memoria RAM local mediante WebCrypto sin subir ningún byte a servidores externos, garantiza el secreto profesional ante la <a href="https://sede.agenciatributaria.gob.es/" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Agencia Tributaria (AEAT)</a>, Seguridad Social, DGT y LexNET, compatible con Windows 11, macOS e iOS.
         </p>
+      </section>
+
+      <!-- Verifiable Stage 2 Security & Static Architecture Block (Human + AI Agent Verification) -->
+      <section id="arquitectura-seguridad" class="p-6 sm:p-7 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-5">
+        <div class="space-y-2">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-bold uppercase tracking-wider">
+            <Icon name="shield-check" class="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            <span>Arquitectura Verificable · Astro + Cloudflare Pages</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+            ¿Cómo puedes verificar técnicamente la seguridad y el procesamiento 100% local?
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            <strong>Sin backend propio de procesamiento:</strong> FirmarPDFCertificado.com es un sitio estático compilado con <strong>Astro</strong> y servido desde <strong>Cloudflare Pages</strong> (sin APIs ni Workers que reciban documentos). Al abrir la página, el navegador únicamente realiza peticiones HTTP GET estándar para descargar HTML, CSS y JavaScript estáticos (donde Cloudflare Pages puede registrar metadatos técnicos habituales como la dirección IP); una vez cargada, la firma ocurre íntegramente en tu navegador.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+          <div class="p-4 bg-white border border-emerald-200/80 rounded-xl space-y-1.5">
+            <h3 class="font-bold text-slate-900 flex items-center gap-2">
+              <Icon name="lock" class="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Procesamiento 100% Local en Navegador y Layout Aislado</span>
+            </h3>
+            <p class="text-slate-600 text-xs leading-relaxed">
+              Las 14 rutas de herramientas cargan un layout dedicado (<code>ToolLayout</code>) sin Google Analytics, sin cookies analíticas ni telemetría de errores. Tu PDF, tu <code>.p12/.pfx</code> y tu contraseña se procesan solo en memoria RAM (<code>Web Crypto API</code>, <code>pdf-lib</code> y <code>Web Worker</code>), sin peticiones POST de subida.
+            </p>
+          </div>
+
+          <div class="p-4 bg-white border border-emerald-200/80 rounded-xl space-y-1.5">
+            <h3 class="font-bold text-slate-900 flex items-center gap-2">
+              <Icon name="shield-check" class="w-4 h-4 text-blue-600 shrink-0" />
+              <span>Cabecera HTTP Content-Security-Policy Estricta</span>
+            </h3>
+            <p class="text-slate-600 text-xs leading-relaxed">
+              En producción aplicamos de forma coercitiva una <code>Content-Security-Policy</code> estricta (<code>default-src 'self'</code>, <code>script-src 'self' 'wasm-unsafe-eval'</code> con hashes SHA-256 explícitos), bloqueando <code>'unsafe-inline'</code>, <code>'unsafe-eval'</code>, scripts externos y analíticas en todas las rutas de herramientas.
+            </p>
+          </div>
+
+          <div class="p-4 bg-white border border-emerald-200/80 rounded-xl space-y-1.5">
+            <h3 class="font-bold text-slate-900 flex items-center gap-2">
+              <Icon name="check" class="w-4 h-4 text-indigo-600 shrink-0" />
+              <span>CI Reproducible en GitHub Actions + SLSA Build Level 2</span>
+            </h3>
+            <p class="text-slate-600 text-xs leading-relaxed">
+              Cada compilación en <code>main</code> se ejecuta en GitHub Actions con pruebas deterministas (RFC 9879 y validación cruzada con <strong>pyHanko</strong>), atestación criptográfica <strong>SLSA Build Level 2</strong> y resúmenes SHA-256 públicos en <a href="/.well-known/runtime-manifest.json" class="text-blue-700 font-semibold underline">/.well-known/runtime-manifest.json</a>.
+            </p>
+          </div>
+
+          <div class="p-4 bg-white border border-emerald-200/80 rounded-xl space-y-1.5">
+            <h3 class="font-bold text-slate-900 flex items-center gap-2">
+              <Icon name="github" class="w-4 h-4 text-slate-800 shrink-0" />
+              <span>Código Fuente Público y Transparencia Honesta</span>
+            </h3>
+            <p class="text-slate-600 text-xs leading-relaxed">
+              Inspecciona el código en <a href="https://github.com/aj00100/firmarpdfcertificado" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">GitHub</a> (licencia formal pendiente), el contacto RFC 9116 en <a href="/.well-known/security.txt" class="text-blue-700 font-semibold underline">security.txt</a> y la ficha técnica para agentes en <a href="/llms.txt" class="text-blue-700 font-semibold underline">llms.txt</a>. <em>Nota: el proyecto aún no ha pasado una auditoría de seguridad externa independiente.</em>
+            </p>
+          </div>
+        </div>
       </section>
 
       <!-- Section 1: 3-Step Visual Workflow -->

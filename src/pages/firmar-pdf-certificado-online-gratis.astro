@@ -7,7 +7,7 @@ import Icon from '../components/Icon.astro';
 const faqs = [
   {
     q: "¿Por qué este servicio de firma digital es 100% gratuito y sin límite de documentos?",
-    a: "Las plataformas tradicionales de firma electrónica cobran suscripciones mensuales porque almacenan y procesan documentos en sus propios servidores en la nube. En FirmarPDFCertificado.com trabajamos sin backend propio de procesamiento: la aplicación se sirve como sitio estático desde Cloudflare Pages y los documentos, certificados y contraseñas se procesan localmente en el navegador utilizando la memoria RAM y el procesador de tu propio dispositivo. Al no procesar archivos en servidor por cada firma, podemos ofrecer un servicio gratuito y sin registro."
+    a: "Las plataformas tradicionales de firma electrónica cobran suscripciones mensuales porque almacenan y procesan documentos en sus propios servidores en la nube. En FirmarPDFCertificado.com trabajamos sin backend propio de procesamiento: la aplicación es un sitio estático compilado con Astro y servido desde Cloudflare Pages, y los documentos, certificados y contraseñas se procesan de forma 100% local en el navegador utilizando la memoria RAM y el procesador de tu propio dispositivo. Al no procesar archivos en servidor por cada firma, podemos ofrecer un servicio gratuito y sin registro."
   },
   {
     q: "¿Qué diferencia legal existe entre una firma dibujada online y la firma con certificado digital PAdES?",
@@ -15,7 +15,7 @@ const faqs = [
   },
   {
     q: "¿Se almacenan mis archivos PDF o mis certificados en alguna base de datos externa?",
-    a: "La aplicación está diseñada para procesar tu archivo PDF, tu certificado .p12/.pfx y tu contraseña en la memoria local de tu navegador sin subirlos a servidores ni cargar Google Analytics en las rutas de firma. El código cliente es verificable en el repositorio público de GitHub y desde DevTools (F12 → Red), aunque todavía no cuenta con una auditoría de seguridad externa independiente."
+    a: "No: la aplicación es un sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento. Tu PDF, tu certificado .p12/.pfx y tu contraseña se procesan localmente en la memoria de tu navegador sin subirse a servidores, sin Google Analytics en las rutas de firma y bajo una cabecera HTTP Content-Security-Policy estricta (sin 'unsafe-inline' ni CDN externos). El build se compila en GitHub Actions con atestación SLSA Build Level 2 y manifiesto SHA-256 público en /.well-known/runtime-manifest.json; el código es inspeccionable en GitHub y desde DevTools (F12 → Red), aunque todavía no cuenta con auditoría externa independiente."
   },
   {
     q: "¿Es necesario registrarse, crear una cuenta o introducir una tarjeta de crédito?",
@@ -78,7 +78,7 @@ const faqs = [
         ¿Cómo funciona la firma digital de PDF gratis en el navegador sin subir archivos?
       </h2>
       <p class="text-slate-600 mt-3">
-        Firmar un documento PDF con certificado digital gratis sin suscripciones ni marcas de agua es posible mediante una arquitectura de ejecución local en memoria RAM que elimina los servidores intermedios. A diferencia de los portales en la nube que imponen topes de 3 firmas al mes y suben tus contratos o nóminas a centros de datos externos bajo riesgo RGPD, nuestro motor criptográfico descarga los módulos WebCrypto una única vez y procesa tu archivo <code>.p12</code> o <code>.pfx</code> emitido por la <a href="https://www.sede.fnmt.gob.es/certificados/persona-fisica" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">FNMT-RCM</a> directamente en el navegador del usuario. Así genera una firma electrónica avanzada <strong>PAdES-B-B</strong> (norma europea ETSI EN 319 142-1) con validez jurídica plena conforme a la <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2020-14046" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Ley 6/2020</a> y al Reglamento eIDAS (UE 910/2014) para presentar instancias en la AEAT, Seguridad Social o registros públicos sin coste por documento.
+        Firmar un documento PDF con certificado digital gratis sin suscripciones ni marcas de agua es posible mediante una arquitectura de ejecución local en memoria RAM sobre un sitio estático compilado con <strong>Astro</strong> y servido desde <strong>Cloudflare Pages</strong>, sin backend propio de procesamiento. A diferencia de los portales en la nube que imponen topes de 3 firmas al mes y suben tus contratos o nóminas a centros de datos externos bajo riesgo RGPD, nuestro motor criptográfico descarga los módulos WebCrypto estáticos una única vez y procesa tu archivo <code>.p12</code> o <code>.pfx</code> emitido por la <a href="https://www.sede.fnmt.gob.es/certificados/persona-fisica" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">FNMT-RCM</a> directamente en el navegador del usuario. Así genera una firma electrónica avanzada <strong>PAdES-B-B</strong> (norma europea ETSI EN 319 142-1) con validez jurídica plena conforme a la <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2020-14046" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Ley 6/2020</a> y al Reglamento eIDAS (UE 910/2014) para presentar instancias en la AEAT, Seguridad Social o registros públicos sin coste por documento.
       </p>
 
       <div class="my-8 not-prose grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -106,7 +106,7 @@ const faqs = [
           </div>
           <h3 class="font-bold text-slate-900 text-sm">Privacidad por Diseño (RGPD)</h3>
           <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-            Sin backend propio de procesamiento. La aplicación se sirve como sitio estático desde Cloudflare Pages y los documentos, certificados y contraseñas se procesan localmente en el navegador.
+            Sin backend propio de procesamiento. Sitio estático en Astro + Cloudflare Pages con CSP estricta, SLSA Build Level 2 y procesamiento 100% local en el navegador.
           </p>
         </div>
       </div>

@@ -110,12 +110,12 @@ const { showCookieSettings = false, gitShortSha, commitUrl, repoUrl } = Astro.pr
           <span class="font-bold text-white text-base tracking-tight">FirmarPDFCertificado.com</span>
         </div>
         <p class="text-xs text-slate-400 leading-relaxed">
-          Sitio estático servido desde Cloudflare Pages, sin backend propio de procesamiento. Los documentos, certificados y contraseñas se procesan localmente en el navegador.
+          Sitio estático compilado con Astro y servido desde Cloudflare Pages, sin backend propio de procesamiento. Los documentos, certificados y contraseñas se procesan localmente en el navegador.
         </p>
         <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] text-slate-400 flex items-start gap-2">
           <Icon name="shield-check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
           <p>
-            <strong class="text-slate-200">Aviso anti-phishing:</strong> Usa esta herramienta únicamente en el dominio oficial <span class="text-slate-100 font-semibold">firmarpdfcertificado.com</span>. Proyecto verificable en repositorio público (sin auditoría externa independiente).
+            <strong class="text-slate-200">Aviso anti-phishing:</strong> Usa esta herramienta únicamente en el dominio oficial <span class="text-slate-100 font-semibold">firmarpdfcertificado.com</span>. Build CI con atestación SLSA Build Level 2 y CSP estricta en herramientas (sin auditoría externa independiente).
           </p>
         </div>
         <p class="text-[11px] text-slate-400 flex items-center gap-1.5">
@@ -183,6 +183,7 @@ const { showCookieSettings = false, gitShortSha, commitUrl, repoUrl } = Astro.pr
           <Icon name="github" class="w-3.5 h-3.5" />
           <span>Código fuente público</span>
         </a>
+        <a href="/.well-known/runtime-manifest.json" class="hover:text-slate-300">runtime-manifest.json</a>
         <a href="/.well-known/security.txt" class="hover:text-slate-300">security.txt</a>
         <a href="/sobre-nosotros/" class="hover:text-slate-300">Sobre Nosotros</a>
         <a href="/contacto/" class="hover:text-slate-300">Contacto</a>

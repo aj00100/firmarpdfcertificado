@@ -15,7 +15,7 @@ const faqs = [
   },
   {
     q: "¿Es seguro cargar mi certificado .p12 desde el teléfono móvil?",
-    a: "Tu PDF, tu archivo .p12 y tu contraseña se procesan localmente en tu navegador y la aplicación de firma no los sube a ningún servidor, sin Google Analytics ni telemetría de errores. Ten en cuenta que al cargar la página web se realizan peticiones HTTP normales para descargar HTML, CSS y scripts estáticos ante la infraestructura de alojamiento; código fuente público en GitHub, todavía sin auditoría externa independiente."
+    a: "Sí: la aplicación es un sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento. Tu PDF, tu archivo .p12 y tu contraseña se procesan de forma 100% local en tu navegador, sin Google Analytics ni telemetría y bajo una cabecera HTTP Content-Security-Policy estricta (sin 'unsafe-inline' ni CDN externos). El build se verifica en GitHub Actions con atestación SLSA Build Level 2 y manifiesto SHA-256 en /.well-known/runtime-manifest.json; al abrir la web solo se descargan archivos estáticos ante Cloudflare Pages y el código público aún no cuenta con auditoría externa independiente."
   },
   {
     q: "¿Cómo paso mi certificado digital del ordenador a mi móvil Android?",
