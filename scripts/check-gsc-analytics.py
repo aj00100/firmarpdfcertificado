@@ -147,9 +147,12 @@ def query_search_analytics(token: str, site_url: str, body: dict) -> tuple[list[
     encoded_site = urllib.parse.quote(site_url, safe="")
     url = f"https://www.googleapis.com/webmasters/v3/sites/{encoded_site}/searchAnalytics/query"
 
+    payload = dict(body)
+    payload.setdefault("dataState", "final")
+
     req = urllib.request.Request(
         url,
-        data=json.dumps(body).encode("utf-8"),
+        data=json.dumps(payload).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json"
@@ -170,12 +173,10 @@ def query_search_analytics(token: str, site_url: str, body: dict) -> tuple[list[
         return [{"error": str(e)}], 0
 
 
-def format_date_range(days: int) -> tuple[str, str]:
-    """
-    Computes GSC start and end dates accounting for the standard 2-3 day reporting lag.
-    """
+def format_date_range(days: int, lag_days: int = 3) -> tuple[str, str]:
+    """Computes finalized GSC start and end dates accounting for 3-day reporting lag."""
     today = datetime.now(timezone.utc).date()
-    end_date = today - timedelta(days=2)
+    end_date = today - timedelta(days=lag_days)
     start_date = end_date - timedelta(days=days - 1)
     return start_date.strftime("%Y-%m-%d"), end_date.strftime("%Y-%m-%d")
 
@@ -442,14 +443,14 @@ def display_branded(token: str, site_url: str, start_d: str, end_d: str, filter_
     print("=========================================================================================\n")
 
 
-def display_ai_proxy_alerts(token: str, site_url: str, days: int, filter_groups: list = None):
+def display_ai_proxy_alerts(token: str, site_url: str, days: int, filter_groups: list = None, lag_days: int = 3):
     """
     Flags URLs exhibiting rising Web impressions paired with declining CTR vs. the prior
-    equal-length window -- a proxy signature for Google AI Overview / AI Mode citations
+    equal-length finalized window -- a proxy signature for Google AI Overview / AI Mode citations
     since searchanalytics.query does not yet expose aiOverview/aiMode dimensions.
     """
     today = datetime.now(timezone.utc).date()
-    end_dt = today - timedelta(days=2)
+    end_dt = today - timedelta(days=lag_days)
     start_dt = end_dt - timedelta(days=days - 1)
     prev_end_dt = start_dt - timedelta(days=1)
     prev_start_dt = prev_end_dt - timedelta(days=days - 1)
@@ -505,11 +506,76 @@ def display_ai_proxy_alerts(token: str, site_url: str, days: int, filter_groups:
     print("=========================================================================================\n")
 
 
+def display_deploy_comparison(
+    token: str,
+    site_url: str,
+    deploy_date_str: str,
+    max_days: int = 28,
+    lag_days: int = 3,
+    min_finalized_days: int = 7,
+    filter_groups: list = None,
+):
+    """Compare finalized equal-length pre-deploy vs post-deploy periods, excluding deploy day."""
+    deploy_dt = datetime.strptime(deploy_date_str, "%Y-%m-%d").date()
+    today = datetime.now(timezone.utc).date()
+    finalized_end = today - timedelta(days=lag_days)
+    post_start = deploy_dt + timedelta(days=1)
+
+    print("=========================================================================================")
+    print(f"📊 GSC PRE- vs. POST-DEPLOY EQUIVALENT COMPARISON (Deploy Excluded: {deploy_date_str})")
+    print(f"   Finalized Cutoff (lag={lag_days}d, dataState=final): {finalized_end}")
+    print("=========================================================================================")
+
+    if finalized_end < post_start:
+        earliest_7d = (post_start + timedelta(days=min_finalized_days - 1 + lag_days)).strftime("%Y-%m-%d")
+        print(f"⏳ Insufficient finalized post-deploy GSC data (post_start={post_start} > finalized_end={finalized_end}).")
+        print(f"   Do NOT judge performance on incomplete recent/deploy-day data. Earliest finalized {min_finalized_days}d readout: {earliest_7d}.")
+        print("=========================================================================================\n")
+        return
+
+    avail_days = (finalized_end - post_start).days + 1
+    n_days = min(avail_days, max_days)
+    post_end = post_start + timedelta(days=n_days - 1)
+    pre_end = deploy_dt - timedelta(days=1)
+    pre_start = pre_end - timedelta(days=n_days - 1)
+
+    if avail_days < min_finalized_days:
+        earliest_7d = (post_start + timedelta(days=min_finalized_days - 1 + lag_days)).strftime("%Y-%m-%d")
+        print(f"⚠️  Only {avail_days} finalized post-deploy day(s) ({post_start}..{finalized_end}) available; minimum {min_finalized_days}d required for decisions.")
+        print(f"   Wait until {earliest_7d} for a clean {min_finalized_days}d finalized comparison ({post_start}..{post_start + timedelta(days=min_finalized_days - 1)} vs {deploy_dt - timedelta(days=min_finalized_days)}..{pre_end}).")
+        print("=========================================================================================\n")
+        return
+
+    def fetch_totals(s_d: str, e_d: str) -> dict:
+        body = {"startDate": s_d, "endDate": e_d, "dimensions": [], "dataState": "final", "rowLimit": 1}
+        if filter_groups:
+            body["dimensionFilterGroups"] = filter_groups
+        rows, status = query_search_analytics(token, site_url, body)
+        if status == 200 and isinstance(rows, list) and rows:
+            r = rows[0]
+            return {
+                "impr": int(r.get("impressions", 0)),
+                "clicks": int(r.get("clicks", 0)),
+                "ctr": float(r.get("ctr", 0.0)) * 100,
+                "pos": float(r.get("position", 0.0)),
+            }
+        return {"impr": 0, "clicks": 0, "ctr": 0.0, "pos": 0.0}
+
+    pre = fetch_totals(pre_start.strftime("%Y-%m-%d"), pre_end.strftime("%Y-%m-%d"))
+    post = fetch_totals(post_start.strftime("%Y-%m-%d"), post_end.strftime("%Y-%m-%d"))
+    print(f"Pre-Deploy  ({pre_start} .. {pre_end}, {n_days}d): impr={pre['impr']:,} | clicks={pre['clicks']:,} | CTR={pre['ctr']:.2f}% | pos={pre['pos']:.1f}")
+    print(f"Post-Deploy ({post_start} .. {post_end}, {n_days}d): impr={post['impr']:,} | clicks={post['clicks']:,} | CTR={post['ctr']:.2f}% | pos={post['pos']:.1f}")
+    print(f"Delta: impr={post['impr'] - pre['impr']:+,} | clicks={post['clicks'] - pre['clicks']:+,} | CTR={post['ctr'] - pre['ctr']:+.2f}pp | pos={post['pos'] - pre['pos']:+.1f}")
+    print("=========================================================================================\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Google Search Console Analytics Monitor")
     parser.add_argument("--creds", type=str, default=DEFAULT_CREDS_PATH, help="Path to Service Account JSON key")
     parser.add_argument("--site", type=str, default=DEFAULT_SITE_URL, help="Target GSC Site Property URL")
     parser.add_argument("--days", type=int, default=7, help="Date range duration in days (default: 7)")
+    parser.add_argument("--lag-days", type=int, default=3, help="GSC finalization lag in days (default: 3)")
+    parser.add_argument("--compare-deploy", type=str, default=None, help="Compare finalized equal-length pre/post windows around YYYY-MM-DD deploy date")
     parser.add_argument("--pages", action="store_true", help="Display page-level metrics")
     parser.add_argument("--queries", action="store_true", help="Display top search queries")
     parser.add_argument("--page-queries", type=str, default=None, help="Display top queries for a specific URL/path")
@@ -564,10 +630,10 @@ def main():
         else:
             out_dir = args.export_lab
         export_gsc_lab(query_search_analytics, token, site_url, out_dir)
-        if not (args.pages or args.queries or args.complex_queries or args.devices or args.multimodal or args.branded or args.ai_proxy or args.page_queries):
+        if not (args.pages or args.queries or args.complex_queries or args.devices or args.multimodal or args.branded or args.ai_proxy or args.page_queries or args.compare_deploy):
             return
 
-    start_d, end_d = format_date_range(args.days)
+    start_d, end_d = format_date_range(args.days, lag_days=args.lag_days)
 
     # 3. Construct Nov 2026 filterLists
     filter_lists = []
@@ -591,6 +657,16 @@ def main():
 
     dimension_filter_groups = [{"filterLists": filter_lists}] if filter_lists else None
 
+    if args.compare_deploy:
+        display_deploy_comparison(
+            token,
+            site_url,
+            args.compare_deploy,
+            max_days=args.days,
+            lag_days=args.lag_days,
+            filter_groups=dimension_filter_groups,
+        )
+
     # 4. Multimodal & Branded reporting
     if args.multimodal:
         display_multimodal(token, site_url, start_d, end_d, dimension_filter_groups)
@@ -599,7 +675,7 @@ def main():
         display_branded(token, site_url, start_d, end_d, dimension_filter_groups)
 
     if args.ai_proxy:
-        display_ai_proxy_alerts(token, site_url, args.days, dimension_filter_groups)
+        display_ai_proxy_alerts(token, site_url, args.days, dimension_filter_groups, lag_days=args.lag_days)
 
     # 5. Page-specific deep dive
     if args.page_queries:
@@ -607,7 +683,7 @@ def main():
         return
 
     # 6. Standard reporting
-    is_targeted_view = args.pages or args.queries or args.complex_queries or args.devices or args.multimodal or args.branded or args.ai_proxy
+    is_targeted_view = args.pages or args.queries or args.complex_queries or args.devices or args.multimodal or args.branded or args.ai_proxy or bool(args.compare_deploy)
     show_all = not is_targeted_view and not args.countries
 
     # If --countries passed without --pages/--queries, show Country Breakdown
