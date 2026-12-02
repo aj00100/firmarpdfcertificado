@@ -28,7 +28,7 @@ const resolvedSubtitle =
   'Diseñado para ejecutarse en tu navegador sin subir tus archivos ni certificados a servidores.';
 ---
 
-<section class="w-full max-w-4xl mx-auto vault-card rounded-2xl overflow-hidden my-6">
+<section id="signing-studio" class="scroll-mt-20 w-full max-w-4xl mx-auto vault-card rounded-2xl overflow-hidden my-6">
   <!-- Top Trust Header -->
   <div class="bg-[#091122] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
     <div class="flex items-start gap-3">
@@ -62,7 +62,7 @@ const resolvedSubtitle =
         <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform shadow-2xs">
           <Icon name="file-pdf" class="w-6 h-6" />
         </div>
-        <span class="text-sm font-bold text-slate-900" id="pdf-label-title">
+        <span class="text-sm font-bold text-slate-900 break-all" id="pdf-label-title">
           1. Selecciona o arrastra tu archivo PDF.
         </span>
         <span class="text-xs text-slate-500 mt-1 block" id="pdf-label-sub">
@@ -84,7 +84,7 @@ const resolvedSubtitle =
           <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform shadow-2xs">
             <Icon name="cert" class="w-6 h-6" />
           </div>
-          <span class="text-sm font-bold text-slate-900" id="p12-label-title">
+          <span class="text-sm font-bold text-slate-900 break-all" id="p12-label-title">
             2. Carga tu Certificado Digital (.p12 o .pfx).
           </span>
           <span class="text-xs text-slate-500 mt-1 block" id="p12-label-sub">
@@ -112,7 +112,7 @@ const resolvedSubtitle =
 
           <div id="p12-help-content" class="hidden mt-2 p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700">
             <!-- OS Selection Tabs -->
-            <div class="flex gap-2 border-b border-slate-200 pb-2 mb-2 font-medium">
+            <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-2 mb-2 font-medium">
               <button type="button" class="p12-tab-btn active text-blue-700 font-bold border-b-2 border-blue-700 pb-1 cursor-pointer" data-tab="win">Windows (Chrome / Edge)</button>
               <button type="button" class="p12-tab-btn text-slate-500 hover:text-slate-800 pb-1 cursor-pointer" data-tab="mac">Mac (Acceso a Llaveros)</button>
               <button type="button" class="p12-tab-btn text-slate-500 hover:text-slate-800 pb-1 cursor-pointer" data-tab="ff">Firefox</button>
