@@ -110,8 +110,10 @@ function decodePdfHexUri(rawHex: string): string {
 }
 
 function extractUrlsFromPdfText(text: string, found: Set<string>): void {
-  const bareUrlRe = /https?:\/\/(?:www2\.agenciatributaria\.gob\.es|prewww2\.aeat\.es|www2\.aeat\.es)\/wlpl\/TIKE-CONT\/ValidarQR[^\s)>\]"'\\]+/gi;
-  const literalUrlRe = /https?:\/\/(?:www2\.agenciatributaria\.gob\.es|prewww2\.aeat\.es|www2\.aeat\.es)\/wlpl\/TIKE-CONT\/ValidarQR[^\s"'<>]+/gi;
+  const bareUrlRe =
+    /https?:\/\/(?:(?:www2\.agenciatributaria\.gob\.es|prewww2\.aeat\.es|www2\.aeat\.es)\/wlpl\/TIKE-CONT\/[^\s)>\]"'\\]+|[^\s)>\]"'\\\/]+\/wlpl\/TIKE-CONT\/ValidarQR[^\s)>\]"'\\]*)/gi;
+  const literalUrlRe =
+    /https?:\/\/(?:(?:www2\.agenciatributaria\.gob\.es|prewww2\.aeat\.es|www2\.aeat\.es)\/wlpl\/TIKE-CONT\/[^\s"'<>]+|[^\s"'<>\/]+\/wlpl\/TIKE-CONT\/ValidarQR[^\s"'<>]*)/gi;
 
   // Extract hex-encoded /URI <...> link annotations per ISO 32000-1 §12.6.4.7
   const hexUriRe = /\/URI\s*<([0-9A-Fa-f\s]+)>/gi;

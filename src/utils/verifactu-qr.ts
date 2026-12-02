@@ -261,6 +261,13 @@ export function auditVerifactuQrUrl(rawInput: string): VerifactuAuditResult {
       status: 'error',
       message: 'El parámetro nif contiene espacios iniciales o finales sin recortar.',
     });
+  } else if (/[\s-]/.test(nif)) {
+    checks.push({
+      field: 'Parámetro nif',
+      status: 'error',
+      message:
+        'El parámetro nif no debe contener guiones ni espacios internos (Orden HAC/1177/2024 exige 9 caracteres continuos, ej. 12345678Z).',
+    });
   } else {
     const nifRes = validateSpanishTaxId(nif);
     checks.push({

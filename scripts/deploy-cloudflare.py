@@ -223,10 +223,13 @@ def verify_predeploy_gate(branch: str, allow_local_preview: bool) -> None:
             run_checked(attest_cmd, "GitHub SLSA attestation signature check")
         elif repo_slug and verify_slsa_via_github_api(repo_slug, manifest_sha, head_sha, manifest.get("ciRunUrl", "")):
             pass
-        elif os.environ.get("ALLOW_UNVERIFIED_SLSA") == "1":
-            print("⚠️ ALLOW_UNVERIFIED_SLSA=1 set: bypassing failed/unavailable SLSA attestation verification.")
+        elif (
+            branch != "main"
+            and os.environ.get("ALLOW_UNVERIFIED_SLSA") == "1"
+        ):
+            print("⚠️ ALLOW_UNVERIFIED_SLSA=1 set on non-main branch: bypassing SLSA verification.")
         else:
-            print("❌ Refusing production deploy: SLSA attestation verification failed (set ALLOW_UNVERIFIED_SLSA=1 only for emergency break-glass).")
+            print("❌ Refusing production deploy: SLSA attestation verification failed.")
             sys.exit(1)
 
     # Reject unexpected files in dist/_astro/ and forbid dist/functions/

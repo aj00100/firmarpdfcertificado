@@ -25,7 +25,12 @@ const {
   rgb,
 } = require('../node_modules/pdf-lib');
 
-// 1. Transpile pkcs12-universal.ts
+// 1. Transpile verifactu-qr.ts + pkcs12-universal.ts
+const vfQrPath = path.join(__dirname, '../src/utils/verifactu-qr.ts');
+const vfQrJs = esbuild.transformSync(fs.readFileSync(vfQrPath, 'utf8'), { loader: 'ts', format: 'cjs' }).code;
+const vfQrMod = { exports: {} };
+new Function('module', 'exports', 'require', vfQrJs)(vfQrMod, vfQrMod.exports, require);
+
 const tsPath = path.join(__dirname, '../src/utils/pkcs12-universal.ts');
 const tsCode = fs.readFileSync(tsPath, 'utf8');
 const jsCode = esbuild.transformSync(tsCode, { loader: 'ts', format: 'cjs' }).code;
@@ -34,6 +39,7 @@ const m = { exports: {} };
 const fn = new Function('module', 'exports', 'require', 'globalThis', jsCode);
 fn(m, m.exports, (id) => {
   if (id === 'node-forge') return forge;
+  if (id === './verifactu-qr') return vfQrMod.exports;
   return require(id);
 }, globalThis);
 

@@ -42,7 +42,7 @@ jobs:
       - name: Generate CycloneDX SBOM for production dependencies
         run: npm sbom --sbom-format cyclonedx --omit=dev > firmarpdfcertificado-sbom.cdx.json
 
-      - name: Build static site, check dist/ hygiene & generate SHA-256 runtime manifest
+      - name: Typecheck (tsc --noEmit), build static site, check dist/ hygiene & generate SHA-256 runtime manifest
         env:
           CF_PAGES_COMMIT_SHA: ${{ github.sha }}
         run: npm run build

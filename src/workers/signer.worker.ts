@@ -341,7 +341,7 @@ self.onmessage = async (e: MessageEvent<SignRequest>) => {
       dynamicHexCapacity
     );
 
-    self.postMessage(
+    (self as unknown as { postMessage: (msg: unknown, transfer?: Transferable[]) => void }).postMessage(
       {
         status: 'done',
         signedPdf: signedPdfBytes,
@@ -353,7 +353,7 @@ self.onmessage = async (e: MessageEvent<SignRequest>) => {
           integrity: identity.integrity,
         },
       },
-      [signedPdfBytes.buffer]
+      [signedPdfBytes.buffer as ArrayBuffer]
     );
   } catch (err: any) {
     const rawMsg = err?.message || 'Error al procesar el certificado digital o firmar el PDF.';
@@ -503,10 +503,22 @@ function formatPdfDateWithOffset(date: Date): string {
 function safeLookup<T>(
   ctx: PDFDocument['context'],
   val: any,
-  ctor: new (...args: any[]) => T
+  ctor: Function & { prototype: T }
 ): T | null {
   const resolved = ctx.lookup(val);
-  return resolved instanceof ctor ? resolved : null;
+  return resolved instanceof (ctor as any) ? (resolved as T) : null;
+}
+
+function resolveStampDimensions(stampConfig: NonNullable<SignRequest['stampConfig']>): {
+  stampWidth: number;
+  stampHeight: number;
+} {
+  const rawStampW = stampConfig.width == null ? NaN : Number(stampConfig.width);
+  const rawStampH = stampConfig.height == null ? NaN : Number(stampConfig.height);
+  return {
+    stampWidth: Number.isFinite(rawStampW) ? Math.max(100, Math.min(rawStampW, 500)) : 220,
+    stampHeight: Number.isFinite(rawStampH) ? Math.max(55, Math.min(rawStampH, 300)) : 75,
+  };
 }
 
 async function prepareInitialSignedPdf(
@@ -534,8 +546,7 @@ async function prepareInitialSignedPdf(
       : pages.length - 1;
   const targetPage = pages[targetPageIndex];
 
-  const stampWidth = stampConfig.width ?? 220;
-  const stampHeight = stampConfig.height ?? 75;
+  const { stampWidth, stampHeight } = resolveStampDimensions(stampConfig);
   const { stampX, stampY, rectWidth, rectHeight, transformationMatrix } = resolveStampCoordinates(
     targetPage,
     stampWidth,
@@ -677,8 +688,7 @@ async function prepareIncrementalCoSignedPdf(
   const targetPage = pages[targetPageIndex];
   const targetPageRef = targetPage.ref;
 
-  const stampWidth = stampConfig.width ?? 220;
-  const stampHeight = stampConfig.height ?? 75;
+  const { stampWidth, stampHeight } = resolveStampDimensions(stampConfig);
   const { stampX, stampY, rectWidth, rectHeight, transformationMatrix } = resolveStampCoordinates(
     targetPage,
     stampWidth,
@@ -706,10 +716,6 @@ async function prepareIncrementalCoSignedPdf(
       if (infoMatch) {
         infoLine = `/Info ${infoMatch[1]}\n`;
       }
-      const idMatch = lastTrailerSlice.match(/\/ID\s*(\[\s*<[^>]+>\s*<[^>]+>\s*\])/);
-      if (idMatch) {
-        idRawBytes = new TextEncoder().encode(idMatch[1]);
-      }
     }
   } else {
     const sizeMatch = prevHeaderBeforeStream.match(/\/Size\s+(\d+)/);
@@ -721,10 +727,12 @@ async function prepareIncrementalCoSignedPdf(
       infoLine = `/Info ${ir.objectNumber} ${ir.generationNumber} R\n`;
     }
   }
-  if (!idRawBytes && pdfDoc.context.trailerInfo.ID) {
-    const idObj = pdfDoc.context.trailerInfo.ID;
-    const idBuf = new Uint8Array(idObj.sizeInBytes());
-    idObj.copyBytesInto(idBuf, 0);
+  const resolvedIdObj = pdfDoc.context.trailerInfo.ID
+    ? pdfDoc.context.lookup(pdfDoc.context.trailerInfo.ID)
+    : undefined;
+  if (resolvedIdObj instanceof PDFArray) {
+    const idBuf = new Uint8Array(resolvedIdObj.sizeInBytes());
+    resolvedIdObj.copyBytesInto(idBuf, 0);
     idRawBytes = idBuf;
   }
 
@@ -1225,6 +1233,9 @@ async function createOfficialSpanishStamp(
     str
       .replace(/\u20AC/g, 'EUR')
       .replace(/[\u00A0\u202F]/g, ' ')
+      .replace(/[\u2013\u2014]/g, '-')
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
       .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
       .slice(0, maxLen);
 
@@ -1485,12 +1496,6 @@ function readDerElementAt(
   return { tag, start: pos, end };
 }
 
-function stripLeadingZeroBytes(bytes: Uint8Array): Uint8Array {
-  let i = 0;
-  while (i < bytes.length - 1 && bytes[i] === 0x00) i++;
-  return i === 0 ? bytes : bytes.subarray(i);
-}
-
 function sliceTbsIssuerAndSerial(
   certDer: Uint8Array
 ): { issuerTlv: Uint8Array; serialTlv: Uint8Array } | null {
@@ -1635,6 +1640,9 @@ function buildPAdESDetachedCmsHex(
         .toDer(forge.pki.distinguishedNameToAsn1({ attributes: identity.signerCertForge.issuer.attributes }))
         .getBytes()
     );
+  const expectedSerialBytes = derBinToU8(
+    encodePositiveDerIntegerBytes(identity.signerCertForge.serialNumber)
+  );
   const serialTlv = slicedIds?.serialTlv || derWrap(0x02, expectedSerialBytes);
 
   // 7. Assemble SignerInfo, SignedData (embedding verbatim raw cert DERs), and ContentInfo

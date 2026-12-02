@@ -217,4 +217,25 @@ console.log('=== VeriFactu QR & PDF Stream Extraction Regression Tests ===');
   check(utf16Urls.length === 1 && utf16Urls[0] === utf16Target, 'Extracted UTF-16BE BOM hex-encoded /URI <FEFF...> VeriFactu link');
 }
 
+// 11. Regression: Reject hyphenated/internal-space nif & extract malformed AEAT/unofficial TIKE-CONT PDF URLs
+{
+  for (const badNif of ['12345678-Z', '12345678 Z', 'B-12345674']) {
+    const res = auditVerifactuQrUrl(`https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=${encodeURIComponent(badNif)}&numserie=F1&fecha=01-12-2026&importe=10.00`);
+    const nifCheck = res.checks.find((c) => c.field === 'Parámetro nif');
+    check(res.overall === 'invalid' && nifCheck?.status === 'error', `Rejected hyphenated/spaced nif "${badNif}"`);
+  }
+
+  const badEndpointUrl = 'https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarTYPO?nif=12345678Z&numserie=F1&fecha=01-12-2026&importe=10.00';
+  const spoofDomainUrl = 'https://evil-portal.example/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F2&fecha=01-12-2026&importe=10.00';
+  const malformedPdf = Buffer.from(
+    `%PDF-1.4\n1 0 obj\n<< /S /URI /URI (${badEndpointUrl}) >>\nendobj\n2 0 obj\n<< /S /URI /URI (${spoofDomainUrl}) >>\nendobj\n%%EOF\n`,
+    'latin1'
+  );
+  const extractedBad = extractVerifactuUrlsFromPdfBytes(new Uint8Array(malformedPdf));
+  check(
+    extractedBad.includes(badEndpointUrl) && extractedBad.includes(spoofDomainUrl),
+    'Captured malformed AEAT endpoint & unofficial TIKE-CONT URLs from PDF for audit'
+  );
+}
+
 console.log(`\n=== ALL VERIFACTU QR TESTS PASSED: ${passed}/${total} ===`);

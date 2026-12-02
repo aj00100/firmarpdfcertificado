@@ -18,7 +18,12 @@ globalThis.crypto = webcrypto;
 const esbuild = require('../node_modules/esbuild');
 const forge = require('../node_modules/node-forge');
 
-// Transpile pkcs12-universal.ts
+// Transpile verifactu-qr.ts + pkcs12-universal.ts
+const vfQrPath = path.join(__dirname, '../src/utils/verifactu-qr.ts');
+const vfQrJs = esbuild.transformSync(fs.readFileSync(vfQrPath, 'utf8'), { loader: 'ts', format: 'cjs' }).code;
+const vfQrMod = { exports: {} };
+new Function('module', 'exports', 'require', vfQrJs)(vfQrMod, vfQrMod.exports, require);
+
 const tsPath = path.join(__dirname, '../src/utils/pkcs12-universal.ts');
 const tsCode = fs.readFileSync(tsPath, 'utf8');
 const jsCode = esbuild.transformSync(tsCode, { loader: 'ts', format: 'cjs' }).code;
@@ -27,6 +32,7 @@ const m = { exports: {} };
 const fn = new Function('module', 'exports', 'require', 'globalThis', jsCode);
 fn(m, m.exports, (id) => {
   if (id === 'node-forge') return forge;
+  if (id === './verifactu-qr') return vfQrMod.exports;
   return require(id);
 }, globalThis);
 
@@ -1118,6 +1124,83 @@ async function runAllTests() {
     }
   } catch (e) {
     console.error(`[FAIL ❌] Raw DER preservation test errored: ${e.message}`);
+  }
+
+  // Test 26: T61String (tag 20) attribute decoding (UTF-8 octets & Latin-1 octets)
+  total++;
+  try {
+    const t61Keys = forge.pki.rsa.generateKeyPair(1024);
+    const t61Cert = forge.pki.createCertificate();
+    t61Cert.publicKey = t61Keys.publicKey;
+    t61Cert.serialNumber = '01';
+    t61Cert.validity.notBefore = new Date();
+    t61Cert.validity.notAfter = new Date(Date.now() + 86400000);
+    t61Cert.setSubject([
+      { name: 'commonName', value: 'AAAA' },
+      { name: 'organizationName', value: 'BBBB' },
+    ]);
+    t61Cert.setIssuer([{ name: 'commonName', value: 'AAAA' }]);
+    t61Cert.sign(t61Keys.privateKey, forge.md.sha256.create());
+
+    const t61Asn1 = forge.pki.certificateToAsn1(t61Cert);
+    for (const rdn of t61Asn1.value[0].value[5].value) {
+      const tv = rdn.value[0];
+      const oid = forge.asn1.derToOid(tv.value[0].value);
+      if (oid === '2.5.4.3') {
+        // UTF-8 octets inside ASN.1 T61String (tag 20)
+        tv.value[1] = forge.asn1.create(forge.asn1.Class.UNIVERSAL, 20, false, forge.util.encodeUtf8('PEÑA NÚÑEZ'));
+      } else if (oid === '2.5.4.10') {
+        // Latin-1 octets inside ASN.1 T61String (tag 20)
+        tv.value[1] = forge.asn1.create(forge.asn1.Class.UNIVERSAL, 20, false, 'ESPA\xD1A');
+      }
+    }
+    const t61Der = forge.asn1.toDer(t61Asn1).getBytes();
+    const parsedT61 = forge.pki.certificateFromAsn1(forge.asn1.fromDer(forge.util.createBuffer(t61Der)));
+    const t61Cn = decodeForgeAttributeValue(parsedT61.subject.getField('CN'));
+    const t61O = decodeForgeAttributeValue(parsedT61.subject.getField('O'));
+    if (t61Cn === 'PEÑA NÚÑEZ' && t61O === 'ESPAÑA') {
+      console.log(`[PASS ✅] T61String (tag 20) decoded cleanly for both UTF-8 ("${t61Cn}") and Latin-1 ("${t61O}")`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] T61String decoding failed: cn="${t61Cn}", o="${t61O}"`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] T61String test errored: ${e.message}`);
+  }
+
+  // Test 27: Two-pass checksum-validated tax ID priority + syntactic fallback
+  total++;
+  try {
+    const taxCertValidPriority = {
+      subject: {
+        getField(spec) {
+          const k = typeof spec === 'string' ? spec : spec.type;
+          if (k === '2.5.4.97') return { value: '11111111A', valueTagClass: forge.asn1.Type.UTF8 };
+          if (k === '2.5.4.5' || k === 'serialNumber') return { value: 'IDCES-12345678Z', valueTagClass: forge.asn1.Type.UTF8 };
+          if (k === 'CN') return { value: 'JUAN PEREZ', valueTagClass: forge.asn1.Type.UTF8 };
+          return null;
+        },
+      },
+    };
+    const taxCertSyntheticFallback = {
+      subject: {
+        getField(spec) {
+          const k = typeof spec === 'string' ? spec : spec.type;
+          if (k === 'CN') return { value: 'SYNTHETIC TEST 11111111A', valueTagClass: forge.asn1.Type.UTF8 };
+          return null;
+        },
+      },
+    };
+    const resPriority = extractSpanishTaxIdFromSubject(taxCertValidPriority);
+    const resFallback = extractSpanishTaxIdFromSubject(taxCertSyntheticFallback);
+    if (resPriority === '12345678Z' && resFallback === '11111111A') {
+      console.log(`[PASS ✅] extractSpanishTaxIdFromSubject prioritizes checksum-valid ID (${resPriority}) and preserves synthetic fallback (${resFallback})`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] Tax ID priority failed: priority="${resPriority}", fallback="${resFallback}"`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Tax ID priority test errored: ${e.message}`);
   }
 
   console.log(`\n===============================================================`);
