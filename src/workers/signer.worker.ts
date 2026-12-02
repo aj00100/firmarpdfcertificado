@@ -134,7 +134,22 @@ function hasStrictLockInSigOrField(dictObj: any, ctx: PDFDocument['context']): b
   const dict = ctx.lookup(dictObj);
   if (!(dict instanceof PDFDict)) return false;
 
-  // 1. Check /Reference for /DocMDP /P 1 or /FieldMDP /Action /All
+  const isLockActionAll = (d: PDFDict): boolean => {
+    const action = ctx.lookup(d.get(PDFName.of('Action')));
+    const pVal = ctx.lookup(d.get(PDFName.of('P')));
+    const fieldsArr = ctx.lookup(d.get(PDFName.of('Fields')));
+    const excludeAll =
+      action instanceof PDFName &&
+      action.toString() === '/Exclude' &&
+      (!(fieldsArr instanceof PDFArray) || fieldsArr.size() === 0);
+    return (
+      (action instanceof PDFName && action.toString() === '/All') ||
+      excludeAll ||
+      (pVal instanceof PDFNumber && pVal.asNumber() === 1)
+    );
+  };
+
+  // 1. Check /Reference for /DocMDP /P 1 or /FieldMDP /Action /All (or /Exclude [])
   const refArr = ctx.lookup(dict.get(PDFName.of('Reference')));
   if (refArr instanceof PDFArray) {
     for (let i = 0; i < refArr.size(); i++) {
@@ -148,30 +163,29 @@ function hasStrictLockInSigOrField(dictObj: any, ctx: PDFDocument['context']): b
         const pVal = ctx.lookup(params.get(PDFName.of('P')));
         if (pVal instanceof PDFNumber && pVal.asNumber() === 1) return true;
       }
-      if (method instanceof PDFName && method.toString() === '/FieldMDP') {
-        const action = ctx.lookup(params.get(PDFName.of('Action')));
-        const pVal = ctx.lookup(params.get(PDFName.of('P')));
-        if (
-          (action instanceof PDFName && action.toString() === '/All') ||
-          (pVal instanceof PDFNumber && pVal.asNumber() === 1)
-        ) {
-          return true;
-        }
+      if (method instanceof PDFName && method.toString() === '/FieldMDP' && isLockActionAll(params)) {
+        return true;
       }
     }
   }
 
-  // 2. Check /Lock << /Action /All >> (or /P 1) on already-signed signature widget fields
+  // 2. Check /Lock on already-signed signature fields (including split parent/widget hierarchies)
   const lockDict = ctx.lookup(dict.get(PDFName.of('Lock')));
-  const vDict = ctx.lookup(dict.get(PDFName.of('V')));
-  if (lockDict instanceof PDFDict && vDict instanceof PDFDict) {
-    const action = ctx.lookup(lockDict.get(PDFName.of('Action')));
-    const pVal = ctx.lookup(lockDict.get(PDFName.of('P')));
-    if (
-      (action instanceof PDFName && action.toString() === '/All') ||
-      (pVal instanceof PDFNumber && pVal.asNumber() === 1)
-    ) {
-      return true;
+  if (lockDict instanceof PDFDict && isLockActionAll(lockDict)) {
+    const seen = new Set<PDFDict>();
+    let cur: PDFDict | null = dict;
+    for (let depth = 0; depth < 16 && cur && !seen.has(cur); depth++) {
+      seen.add(cur);
+      if (ctx.lookup(cur.get(PDFName.of('V'))) instanceof PDFDict) return true;
+      const p: any = ctx.lookup(cur.get(PDFName.of('Parent')));
+      cur = p instanceof PDFDict ? p : null;
+    }
+    const kids = ctx.lookup(dict.get(PDFName.of('Kids')));
+    if (kids instanceof PDFArray) {
+      for (let i = 0; i < kids.size(); i++) {
+        const k = ctx.lookup(kids.get(i));
+        if (k instanceof PDFDict && ctx.lookup(k.get(PDFName.of('V'))) instanceof PDFDict) return true;
+      }
     }
   }
   return false;
@@ -198,7 +212,9 @@ function assertCoSigningPermitted(pdfDoc: PDFDocument): void {
     if (!(obj instanceof PDFDict)) continue;
     const ft = ctx.lookup(obj.get(PDFName.of('FT')));
     const isSigField = ft instanceof PDFName && ft.toString() === '/Sig';
-    if ((isSignatureDict(obj, ctx) || isSigField) && hasStrictLockInSigOrField(obj, ctx)) {
+    const subtype = ctx.lookup(obj.get(PDFName.of('Subtype')));
+    const isWidget = subtype instanceof PDFName && subtype.toString() === '/Widget';
+    if ((isSignatureDict(obj, ctx) || isSigField || isWidget) && hasStrictLockInSigOrField(obj, ctx)) {
       throwLocked();
     }
   }
@@ -216,7 +232,9 @@ function assertCoSigningPermitted(pdfDoc: PDFDocument): void {
       } else if (resolved instanceof PDFDict) {
         const ft = ctx.lookup(resolved.get(PDFName.of('FT')));
         const isSigField = ft instanceof PDFName && ft.toString() === '/Sig';
-        if ((isSignatureDict(resolved, ctx) || isSigField) && hasStrictLockInSigOrField(resolved, ctx)) {
+        const subtype = ctx.lookup(resolved.get(PDFName.of('Subtype')));
+        const isWidget = subtype instanceof PDFName && subtype.toString() === '/Widget';
+        if ((isSignatureDict(resolved, ctx) || isSigField || isWidget) && hasStrictLockInSigOrField(resolved, ctx)) {
           throwLocked();
         }
         const v = resolved.get(PDFName.of('V'));
@@ -334,7 +352,7 @@ self.onmessage = async (e: MessageEvent<SignRequest>) => {
 
     self.postMessage({ status: 'signing', message: 'Calculando firma criptográfica PAdES-B-B (SHA-256)...' });
 
-    const signedPdfBytes = signPdfBufferInPlace(
+    const signedPdfBytes = await signPdfBufferInPlace(
       preparedPdfBytes,
       identity,
       signDate,
@@ -765,7 +783,7 @@ async function prepareIncrementalCoSignedPdf(
     transformationMatrix,
   });
 
-  await scratchDoc.save();
+  await scratchDoc.save({ useObjectStreams: false });
 
   const scratchMap = new Map<number, PDFRef>();
   const reachableScratchNums: number[] = [];
@@ -892,14 +910,16 @@ async function prepareIncrementalCoSignedPdf(
   const resolvedAcroForm =
     acroFormEntry instanceof PDFRef ? safeLookup(pdfDoc.context, acroFormEntry, PDFDict) : acroFormEntry;
   if (acroFormEntry instanceof PDFRef && resolvedAcroForm instanceof PDFDict) {
-    resolvedAcroForm.set(PDFName.of('SigFlags'), PDFNumber.of(3));
+    const curSigFlags = safeLookup(pdfDoc.context, resolvedAcroForm.get(PDFName.of('SigFlags')), PDFNumber);
+    const sigFlagsChanged = !curSigFlags || curSigFlags.asNumber() !== 3;
+    if (sigFlagsChanged) resolvedAcroForm.set(PDFName.of('SigFlags'), PDFNumber.of(3));
     const fieldsEntry = resolvedAcroForm.get(PDFName.of('Fields'));
     const resolvedFieldsArr =
       fieldsEntry instanceof PDFRef ? safeLookup(pdfDoc.context, fieldsEntry, PDFArray) : null;
     if (fieldsEntry instanceof PDFRef && resolvedFieldsArr) {
       resolvedFieldsArr.push(widgetRef);
       incrementalObjects.push({ ref: fieldsEntry, obj: resolvedFieldsArr });
-      incrementalObjects.push({ ref: acroFormEntry, obj: resolvedAcroForm });
+      if (sigFlagsChanged) incrementalObjects.push({ ref: acroFormEntry, obj: resolvedAcroForm });
     } else if (fieldsEntry instanceof PDFArray) {
       fieldsEntry.push(widgetRef);
       incrementalObjects.push({ ref: acroFormEntry, obj: resolvedAcroForm });
@@ -908,14 +928,16 @@ async function prepareIncrementalCoSignedPdf(
       incrementalObjects.push({ ref: acroFormEntry, obj: resolvedAcroForm });
     }
   } else if (resolvedAcroForm instanceof PDFDict) {
-    resolvedAcroForm.set(PDFName.of('SigFlags'), PDFNumber.of(3));
+    const curSigFlags = safeLookup(pdfDoc.context, resolvedAcroForm.get(PDFName.of('SigFlags')), PDFNumber);
+    const sigFlagsChanged = !curSigFlags || curSigFlags.asNumber() !== 3;
+    if (sigFlagsChanged) resolvedAcroForm.set(PDFName.of('SigFlags'), PDFNumber.of(3));
     const fieldsEntry = resolvedAcroForm.get(PDFName.of('Fields'));
     const resolvedFieldsArr =
       fieldsEntry instanceof PDFRef ? safeLookup(pdfDoc.context, fieldsEntry, PDFArray) : null;
     if (fieldsEntry instanceof PDFRef && resolvedFieldsArr) {
       resolvedFieldsArr.push(widgetRef);
       incrementalObjects.push({ ref: fieldsEntry, obj: resolvedFieldsArr });
-      incrementalObjects.push({ ref: rootRef, obj: pdfDoc.catalog });
+      if (sigFlagsChanged) incrementalObjects.push({ ref: rootRef, obj: pdfDoc.catalog });
     } else if (fieldsEntry instanceof PDFArray) {
       fieldsEntry.push(widgetRef);
       incrementalObjects.push({ ref: rootRef, obj: pdfDoc.catalog });
@@ -1149,6 +1171,11 @@ async function extractPkcs12Identity(
   for (let i = 0; i < certs.length; i++) {
     pushCertDer(resolveRawDer(certs[i], i));
   }
+  if (Array.isArray(certDers)) {
+    for (const der of certDers) {
+      if (der && der.length > 0) pushCertDer(der);
+    }
+  }
 
   const cnAttr = signerCert.subject.getField('CN');
   const commonName = cnAttr ? decodeForgeAttributeValue(cnAttr) : 'Titular de Certificado Digital';
@@ -1225,6 +1252,7 @@ async function createOfficialSpanishStamp(
 
   const cleanText = (str: string, maxLen: number) =>
     str
+      .normalize('NFC')
       .replace(/\u20AC/g, 'EUR')
       .replace(/[\u00A0\u202F]/g, ' ')
       .replace(/[\u2013\u2014]/g, '-')
@@ -1233,72 +1261,50 @@ async function createOfficialSpanishStamp(
       .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
       .slice(0, maxLen);
 
-  tempPage.drawText('DOCUMENTO FIRMADO DIGITALMENTE', {
-    x: 10,
-    y: opts.height - 13,
-    size: 7,
-    font: fontBold,
-    color: rgb(0.12, 0.23, 0.54),
-  });
+  const drawFittedText = (
+    text: string,
+    x: number,
+    y: number,
+    baseSize: number,
+    font: any,
+    color: ReturnType<typeof rgb>
+  ) => {
+    const availW = Math.max(40, opts.width - x - 6);
+    const measured = font.widthOfTextAtSize(text, baseSize);
+    const size = measured > availW ? Math.max(3.2, baseSize * (availW / measured)) : baseSize;
+    tempPage.drawText(text, { x, y, size, font, color });
+  };
 
-  tempPage.drawText(`Firmante: ${cleanText(opts.commonName, 36)}`, {
-    x: 10,
-    y: opts.height - 25,
-    size: 6.5,
-    font: fontBold,
-    color: rgb(0.1, 0.1, 0.1),
-  });
+  drawFittedText('DOCUMENTO FIRMADO DIGITALMENTE', 10, opts.height - 13, 7, fontBold, rgb(0.12, 0.23, 0.54));
+
+  drawFittedText(`Firmante: ${cleanText(opts.commonName, 36)}`, 10, opts.height - 25, 6.5, fontBold, rgb(0.1, 0.1, 0.1));
 
   const thirdLine = opts.customRole
     ? `NIF/CIF: ${cleanText(opts.nif, 14)} | Cargo/Entidad: ${cleanText(opts.customRole, 35)}`
     : `NIF/CIF: ${cleanText(opts.nif, 20)} | Emisor: ${cleanText(opts.issuer, 18)}`;
 
-  tempPage.drawText(thirdLine, {
-    x: 10,
-    y: opts.height - 36,
-    size: 6,
-    font: fontRegular,
-    color: rgb(0.2, 0.2, 0.2),
-  });
+  drawFittedText(thirdLine, 10, opts.height - 36, 6, fontRegular, rgb(0.2, 0.2, 0.2));
 
-  tempPage.drawText(`Fecha local (sin TSA): ${cleanText(dateStr, 40)}`, {
-    x: 10,
-    y: opts.height - 47,
-    size: 6,
-    font: fontRegular,
-    color: rgb(0.2, 0.2, 0.2),
-  });
+  drawFittedText(`Fecha local (sin TSA): ${cleanText(dateStr, 40)}`, 10, opts.height - 47, 6, fontRegular, rgb(0.2, 0.2, 0.2));
 
-  tempPage.drawText(`Huella SHA-256: ${opts.hashPreview}...`, {
-    x: 10,
-    y: opts.height - 58,
-    size: 5.5,
-    font: fontRegular,
-    color: rgb(0.35, 0.35, 0.35),
-  });
+  drawFittedText(`Huella SHA-256: ${opts.hashPreview}...`, 10, opts.height - 58, 5.5, fontRegular, rgb(0.35, 0.35, 0.35));
 
   const bottomLine =
     opts.customReason || 'Firma digital conforme a eIDAS y Ley 6/2020';
 
-  tempPage.drawText(cleanText(bottomLine, 56), {
-    x: 10,
-    y: 6,
-    size: 5,
-    font: fontRegular,
-    color: rgb(0.3, 0.3, 0.3),
-  });
+  drawFittedText(cleanText(bottomLine, 56), 10, 6, 5, fontRegular, rgb(0.3, 0.3, 0.3));
 
   const embeddedPage = await pdfDoc.embedPage(tempPage, undefined, opts.transformationMatrix);
   pdfDoc.removePage(pdfDoc.getPageCount() - 1);
   return embeddedPage.ref;
 }
 
-function signPdfBufferInPlace(
+async function signPdfBufferInPlace(
   pdfBytes: Uint8Array,
   identity: ExtractedIdentity,
   signDate: Date,
   hexCapacity: number
-): Uint8Array {
+): Promise<Uint8Array> {
   const decoder = new TextDecoder('latin1');
   const encoder = new TextEncoder();
 
@@ -1346,11 +1352,29 @@ function signPdfBufferInPlace(
   const brBytes = encoder.encode(paddedByteRangeStr);
   pdfBytes.set(brBytes, brIndex);
 
+  const part1 = pdfBytes.subarray(0, offset1);
+  const part2 = pdfBytes.subarray(offset2);
+  let precomputedContentDigest: Uint8Array | undefined;
+  let precomputedCertDigest: Uint8Array | undefined;
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const signedConcat = new Uint8Array(part1.length + part2.length);
+    signedConcat.set(part1, 0);
+    signedConcat.set(part2, part1.length);
+    precomputedContentDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', signedConcat));
+    if (identity.signerCertDer && identity.signerCertDer.length > 0) {
+      const certCopy = new Uint8Array(identity.signerCertDer.length);
+      certCopy.set(identity.signerCertDer);
+      precomputedCertDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', certCopy));
+    }
+  }
+
   const cmsDerHex = buildPAdESDetachedCmsHex(
     identity,
-    pdfBytes.subarray(0, offset1),
-    pdfBytes.subarray(offset2),
-    signDate
+    part1,
+    part2,
+    signDate,
+    precomputedContentDigest,
+    precomputedCertDigest
   );
 
   if (cmsDerHex.length > hexCapacity) {
@@ -1449,14 +1473,10 @@ function updateMdChunked(md: forge.md.MessageDigest, input: string | Uint8Array)
     md.update(input, 'raw');
     return;
   }
-  const CHUNK = 16384;
+  const CHUNK = 8192;
   for (let i = 0; i < input.length; i += CHUNK) {
-    const end = Math.min(i + CHUNK, input.length);
-    let chunk = '';
-    for (let j = i; j < end; j++) {
-      chunk += String.fromCharCode(input[j]);
-    }
-    md.update(chunk, 'raw');
+    const sub = input.subarray(i, Math.min(i + CHUNK, input.length));
+    md.update(String.fromCharCode(...sub), 'raw');
   }
 }
 
@@ -1530,7 +1550,9 @@ function buildPAdESDetachedCmsHex(
   identity: ExtractedIdentity,
   part1Bytes: string | Uint8Array,
   part2Bytes: string | Uint8Array,
-  _signDate?: Date
+  _signDate?: Date,
+  precomputedContentDigest?: Uint8Array,
+  precomputedCertDigest?: Uint8Array
 ): string {
   // 1. Resolve raw DER bytes for signer cert and chain without re-serializing original certs when preserved
   const signerCertDer =
@@ -1562,14 +1584,24 @@ function buildPAdESDetachedCmsHex(
   }
 
   // 2. Compute messageDigest (chunked over ByteRange slices) & ESSCertIDv2 hash (over exact raw DER cert)
-  const contentMd = forge.md.sha256.create();
-  updateMdChunked(contentMd, part1Bytes);
-  updateMdChunked(contentMd, part2Bytes);
-  const contentDigestBytes = derBinToU8(contentMd.digest().getBytes());
+  let contentDigestBytes: Uint8Array;
+  if (precomputedContentDigest && precomputedContentDigest.length === 32) {
+    contentDigestBytes = precomputedContentDigest;
+  } else {
+    const contentMd = forge.md.sha256.create();
+    updateMdChunked(contentMd, part1Bytes);
+    updateMdChunked(contentMd, part2Bytes);
+    contentDigestBytes = derBinToU8(contentMd.digest().getBytes());
+  }
 
-  const certMd = forge.md.sha256.create();
-  updateMdChunked(certMd, signerCertDer);
-  const certDigestBytes = derBinToU8(certMd.digest().getBytes());
+  let certDigestBytes: Uint8Array;
+  if (precomputedCertDigest && precomputedCertDigest.length === 32) {
+    certDigestBytes = precomputedCertDigest;
+  } else {
+    const certMd = forge.md.sha256.create();
+    updateMdChunked(certMd, signerCertDer);
+    certDigestBytes = derBinToU8(certMd.digest().getBytes());
+  }
 
   // 3. Build DER-encoded CMS OIDs and AlgorithmIdentifiers
   const oidData = derWrap(0x06, derBinToU8(forge.asn1.oidToDer(forge.pki.oids.data).getBytes()));

@@ -141,6 +141,7 @@ async function main() {
     const { res, buf } = await fetchRaw(url);
     check(res.ok, `${entry.route}: HTTP ${res.status}`);
     if (!res.ok) continue;
+    check(res.url === url, `${entry.route}: unexpected redirect to ${res.url}`);
 
     const htmlCheck = verifyRouteHtmlIntegrity(buf, entry.htmlSha256);
     check(
@@ -164,8 +165,21 @@ async function main() {
 
     const dirs = parseCspDirectives(csp);
     const scriptSrc = dirs['script-src'] || [];
+    const liveHeaderHashes = scriptSrc.filter((t) => t.startsWith("'sha256-"));
+    check(
+      liveHeaderHashes.length === expectedInlineHashes.length,
+      `${entry.route}: CSP script-src hash count mismatch (live=${liveHeaderHashes.length}, manifest=${expectedInlineHashes.length})`
+    );
     check(!scriptSrc.includes("'unsafe-inline'"), `${entry.route}: CSP script-src must NOT allow 'unsafe-inline'`);
     check(!scriptSrc.includes("'unsafe-eval'"), `${entry.route}: CSP script-src must NOT allow 'unsafe-eval'`);
+    check(
+      (dirs['worker-src'] || []).length === 1 && dirs['worker-src'][0] === "'self'",
+      `${entry.route}: CSP must enforce worker-src 'self' (no blob: workers)`
+    );
+    check(
+      (dirs['frame-ancestors'] || []).length === 1 && dirs['frame-ancestors'][0] === "'none'",
+      `${entry.route}: CSP must enforce frame-ancestors 'none'`
+    );
     check((dirs['object-src'] || []).includes("'none'"), `${entry.route}: CSP must set object-src 'none'`);
     check((dirs['base-uri'] || []).includes("'self'"), `${entry.route}: CSP must set base-uri 'self'`);
     check((dirs['form-action'] || []).includes("'none'"), `${entry.route}: CSP must set form-action 'none'`);

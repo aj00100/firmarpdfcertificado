@@ -370,6 +370,10 @@ const faqs = [
       URL.revokeObjectURL(currentBlobUrl);
       currentBlobUrl = null;
     }
+    if (file.size === 0) {
+      showStatus('⚠️ El archivo PDF seleccionado está vacío (0 bytes).', true);
+      return;
+    }
     if (file.size > MAX_STRIP_PDF_BYTES) {
       showStatus('⚠️ El archivo PDF supera el límite máximo de 100 MB en memoria local.', true);
       return;
@@ -479,8 +483,10 @@ const faqs = [
         uniqueRemovedSigs.add(resolveCanonicalSigTarget(dict));
 
         if (rawRef instanceof PDFRef) refsToDelete.add(rawRef);
-        const apEntry = dict.get(PDFName.of('AP'));
-        if (apEntry) collectIndirectRefs(apEntry, candidateSubtreeRefs);
+        for (const extraKey of ['AP', 'Lock', 'SV']) {
+          const entry = dict.get(PDFName.of(extraKey));
+          if (entry) collectIndirectRefs(entry, candidateSubtreeRefs);
+        }
 
         const visitedParents = new Set<PdfLibDict>();
         let ancestor: PdfLibDict | null = dict;
@@ -503,8 +509,10 @@ const faqs = [
             if (kObj instanceof PDFDict) {
               const kvRaw = kObj.get(PDFName.of('V'));
               if (kvRaw instanceof PDFRef) refsToDelete.add(kvRaw);
-              const kidAp = kObj.get(PDFName.of('AP'));
-              if (kidAp) collectIndirectRefs(kidAp, candidateSubtreeRefs);
+              for (const extraKey of ['AP', 'Lock', 'SV']) {
+                const kidEntry = kObj.get(PDFName.of(extraKey));
+                if (kidEntry) collectIndirectRefs(kidEntry, candidateSubtreeRefs);
+              }
               collectKids(kObj, depth + 1);
             }
           }

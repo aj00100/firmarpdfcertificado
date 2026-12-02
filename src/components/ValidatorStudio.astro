@@ -236,8 +236,7 @@ import Icon from './Icon.astro';
         }
         const child = parseAsn1(bytes, childOffset, end, depth + 1);
         if (!child) {
-          if (depth + 1 >= MAX_ASN1_DEPTH) return null;
-          break;
+          return null;
         }
         node.children.push(child);
         childOffset = child.valueStart + child.length;
@@ -285,7 +284,11 @@ import Icon from './Icon.astro';
       return out.trim();
     }
     if (node.tag === 0x14) {
-      return new TextDecoder("latin1").decode(slice).trim();
+      try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(slice).trim();
+      } catch {
+        return new TextDecoder("latin1").decode(slice).trim();
+      }
     }
     return new TextDecoder("utf-8", { fatal: false }).decode(slice).trim();
   }
@@ -919,6 +922,7 @@ import Icon from './Icon.astro';
                       const firstEss = certsSeq?.tag === 0x30 ? certsSeq.children?.[0] : null;
                       if (firstEss?.tag === 0x30 && firstEss.children && firstEss.children.length >= 1) {
                         let hashNode: Asn1Node | null = null;
+                        let algMalformed = false;
                         if (firstEss.children[0].tag === 0x30) {
                           const algOidNode = firstEss.children[0].children?.[0];
                           if (algOidNode?.tag === 0x06) {
@@ -929,15 +933,23 @@ import Icon from './Icon.astro';
                               essCertHashAlgo = "";
                               essCertHashUnsupported = true;
                             }
+                          } else {
+                            algMalformed = true;
                           }
                           hashNode = firstEss.children[1] || null;
                         } else if (firstEss.children[0].tag === 0x04) {
                           essCertHashAlgo = "SHA-256";
                           hashNode = firstEss.children[0];
+                        } else {
+                          algMalformed = true;
                         }
-                        if (hashNode && hashNode.tag === 0x04 && hashNode.length >= 20) {
+                        if (algMalformed || !hashNode || hashNode.tag !== 0x04 || hashNode.length < 20) {
+                          hasMalformedEssCertAttr = true;
+                        } else {
                           essCertHashHex = toHex(cmsBytes.subarray(hashNode.valueStart, hashNode.valueStart + hashNode.length));
                         }
+                      } else {
+                        hasMalformedEssCertAttr = true;
                       }
                     }
                   }
@@ -1062,6 +1074,7 @@ import Icon from './Icon.astro';
     certHashMatches: boolean | null;
     certSubstitutionDetected: boolean;
     hasMalformedEssCert: boolean;
+    hasMalformedSignedAttrs: boolean;
     sidMatched: boolean;
     isSha1: boolean;
     rsaKeyBits: number | null;
@@ -1097,6 +1110,35 @@ import Icon from './Icon.astro';
     );
   }
 
+  function collectPdfStreamSpans(latin1Text: string): Array<[number, number]> {
+    const spans: Array<[number, number]> = [];
+    const re = />>\s*stream\r?\n/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(latin1Text)) !== null) {
+      const dictWindow = latin1Text.slice(Math.max(0, m.index - 4096), m.index);
+      if (!/\/Length\b/.test(dictWindow)) continue;
+      const dataStart = m.index + m[0].length;
+      const endIdx = latin1Text.indexOf("endstream", dataStart);
+      if (endIdx === -1) break;
+      spans.push([dataStart, endIdx]);
+      re.lastIndex = endIdx + 9;
+    }
+    return spans;
+  }
+
+  function isOffsetInsideStream(offset: number, spans: Array<[number, number]>): boolean {
+    let lo = 0;
+    let hi = spans.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const [s, e] = spans[mid];
+      if (offset < s) hi = mid - 1;
+      else if (offset >= e) lo = mid + 1;
+      else return true;
+    }
+    return false;
+  }
+
   /**
    * Parses the enclosing PDF dictionary around a matched /ByteRange token,
    * verifying it sits inside an actual /Type /Sig (or /Type /DocTimeStamp) dictionary
@@ -1108,7 +1150,8 @@ import Icon from './Icon.astro';
     matchIdx: number,
     b0: number,
     l0: number,
-    b1: number
+    b1: number,
+    streamSpans: Array<[number, number]> = []
   ): SigDictContext | null {
     const safeL0 = l0 >= 0 && l0 < latin1Text.length ? l0 : matchIdx;
     const minAnchor = Math.min(matchIdx, safeL0);
@@ -1118,8 +1161,10 @@ import Icon from './Icon.astro';
 
     const candidates: number[] = [];
     for (const om of searchSlice.matchAll(objHeaderRe)) {
-      const absEnd = winStart + (om.index ?? 0) + om[0].length;
+      const absStart = winStart + (om.index ?? 0);
+      const absEnd = absStart + om[0].length;
       if (b1 <= matchIdx && l0 < b1 && absEnd >= l0 && absEnd < b1) continue;
+      if (isOffsetInsideStream(absStart, streamSpans) || isOffsetInsideStream(absEnd, streamSpans)) continue;
       candidates.push(absEnd);
     }
 
@@ -1739,15 +1784,19 @@ import Icon from './Icon.astro';
         // El diccionario PDF declara DocTimeStamp / ETSI.RFC3161 pero el CMS no contiene TSTInfo
         hashMatches = false;
       } else if (si.hasSignedAttrs) {
-        if (sigCtx.topSubFilter === "/adbe.pkcs7.sha1" && si.encapDataBytes.length > 0) {
-          try {
-            const sha1PdfHex = toHex(new Uint8Array(await crypto.subtle.digest("SHA-1", signedBytes)));
-            const encapDigestHex = toHex(new Uint8Array(await crypto.subtle.digest(si.digestAlgorithm, si.encapDataBytes)));
-            hashMatches =
-              sha1PdfHex.toLowerCase() === toHex(si.encapDataBytes).toLowerCase() &&
-              si.messageDigestHex.length > 0 &&
-              encapDigestHex.toLowerCase() === si.messageDigestHex.toLowerCase();
-          } catch {
+        if (sigCtx.topSubFilter === "/adbe.pkcs7.sha1") {
+          if (si.encapDataBytes.length > 0) {
+            try {
+              const sha1PdfHex = toHex(new Uint8Array(await crypto.subtle.digest("SHA-1", signedBytes)));
+              const encapDigestHex = toHex(new Uint8Array(await crypto.subtle.digest(si.digestAlgorithm, si.encapDataBytes)));
+              hashMatches =
+                sha1PdfHex.toLowerCase() === toHex(si.encapDataBytes).toLowerCase() &&
+                si.messageDigestHex.length > 0 &&
+                encapDigestHex.toLowerCase() === si.messageDigestHex.toLowerCase();
+            } catch {
+              hashMatches = false;
+            }
+          } else {
             hashMatches = false;
           }
         } else {
@@ -1818,13 +1867,16 @@ import Icon from './Icon.astro';
       sigCtx: SigDictContext;
     }
 
+    const streamSpans = collectPdfStreamSpans(latin1Text);
     const validMatches: ParsedSigMatch[] = [];
     for (const m of rawMatches) {
+      const matchIdx = m.index ?? 0;
+      if (isOffsetInsideStream(matchIdx, streamSpans)) continue;
       const b0 = parseInt(m[1], 10);
       const l0 = parseInt(m[2], 10);
       const b1 = parseInt(m[3], 10);
       const l1 = parseInt(m[4], 10);
-      const sigCtx = inspectSignatureDictContext(latin1Text, m.index ?? 0, b0, l0, b1);
+      const sigCtx = inspectSignatureDictContext(latin1Text, matchIdx, b0, l0, b1, streamSpans);
       if (sigCtx) {
         validMatches.push({ b0, l0, b1, l1, sigCtx });
       }
@@ -1952,12 +2004,14 @@ import Icon from './Icon.astro';
           : perSignerResults.some((r) => r.certHashMatches === true)
             ? true
             : null;
-        isSha1 = perSignerResults.some(
-          (r) =>
-            r.signerInfo.digestAlgorithm === "SHA-1" ||
-            (r.signerInfo.isDocTimeStamp && r.signerInfo.tstHashAlgo === "SHA-1") ||
-            SIG_ALGO_HASH_MAP[r.signerInfo.sigAlgoOid] === "SHA-1"
-        );
+        isSha1 =
+          sigCtx.topSubFilter === "/adbe.pkcs7.sha1" ||
+          perSignerResults.some(
+            (r) =>
+              r.signerInfo.digestAlgorithm === "SHA-1" ||
+              (r.signerInfo.isDocTimeStamp && r.signerInfo.tstHashAlgo === "SHA-1") ||
+              SIG_ALGO_HASH_MAP[r.signerInfo.sigAlgoOid] === "SHA-1"
+          );
 
         if (perSignerResults.some((r) => r.mathSignatureStatus === "INVALID")) {
           mathSignatureStatus = "INVALID";
@@ -2129,6 +2183,15 @@ import Icon from './Icon.astro';
     dropzone.classList.add("hidden");
     resultsPanel.classList.remove("hidden");
     filenameEl.textContent = file.name;
+    if (file.size === 0) {
+      filemetaEl.textContent = "0 KB";
+      statusBanner.className = "mt-6 p-5 rounded-xl border bg-red-50 border-red-300 text-red-950 flex items-start gap-4";
+      renderStatusIcon("text-red-600", "error");
+      statusTitle.textContent = "Archivo PDF vacío (0 bytes)";
+      statusDesc.textContent = "El archivo seleccionado no contiene datos (0 bytes).";
+      clearSignaturesList();
+      return;
+    }
     if (file.size > MAX_VALIDATOR_PDF_BYTES) {
       filemetaEl.textContent = `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
       statusBanner.className = "mt-6 p-5 rounded-xl border bg-red-50 border-red-300 text-red-950 flex items-start gap-4";
@@ -2155,11 +2218,15 @@ import Icon from './Icon.astro';
       }
 
       const isCertOutOfValidityForSig = (sig: (typeof signatures)[number]): boolean => {
-        const isDocTimeStamp = sig.signerInfo?.isDocTimeStamp ?? false;
-        const claimedDate = sig.signerInfo?.signingTime ? sig.signerInfo.signingTime : sig.pdfMDate;
-        const validFrom = sig.matchedCert?.validFrom;
-        const validTo = sig.matchedCert?.validTo;
-        return Boolean(!isDocTimeStamp && claimedDate && validFrom && validTo && (claimedDate < validFrom || claimedDate > validTo));
+        const checkPair = (si: ExtractedSignerInfo | null, cert: ExtractedCert | null): boolean => {
+          if (!si || !cert?.validFrom || !cert?.validTo) return false;
+          const refDate = si.isDocTimeStamp
+            ? si.tstGenTime
+            : (si.signingTime ? si.signingTime : sig.pdfMDate);
+          return Boolean(refDate && (refDate < cert.validFrom || refDate > cert.validTo));
+        };
+        if (checkPair(sig.signerInfo, sig.matchedCert)) return true;
+        return sig.additionalSigners.some((add) => checkPair(add.signerInfo, add.matchedCert));
       };
 
       // Evaluación global del documento y sus firmas

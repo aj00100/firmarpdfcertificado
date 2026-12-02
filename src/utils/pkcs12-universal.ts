@@ -162,7 +162,8 @@ function getSubtleCrypto(): SubtleCrypto {
 export async function verifyPBMAC1(
   authSafeBytes: Uint8Array,
   password: string,
-  params: PBMAC1Parameters
+  params: PBMAC1Parameters,
+  budget?: IterationBudget
 ): Promise<boolean> {
   const {
     salt,
@@ -181,6 +182,7 @@ export async function verifyPBMAC1(
   if (!Number.isSafeInteger(iterations) || iterations > 1_000_000) {
     throw new Error('PBKDF2_RESOURCE_LIMIT: Las iteraciones exceden el límite de seguridad (1.000.000).');
   }
+  chargeIterationBudget(budget, 'webCrypto', iterations);
 
   if (
     !Number.isSafeInteger(keyLengthBytes) ||
@@ -362,6 +364,28 @@ function parsePBMAC1Parameters(macDigestInfo: any): PBMAC1Parameters {
 
 const MAX_PBKDF2_ITERATIONS = 1_000_000;
 const MAX_SYNC_JS_PBE_ITERATIONS = 200_000;
+const MAX_TOTAL_WEBCRYPTO_ITERATIONS = 2_000_000;
+const MAX_TOTAL_SYNC_JS_ITERATIONS = 400_000;
+
+interface IterationBudget {
+  webCrypto: number;
+  syncJs: number;
+}
+
+function chargeIterationBudget(
+  budget: IterationBudget | undefined,
+  kind: 'webCrypto' | 'syncJs',
+  iterations: number
+): void {
+  if (!budget) return;
+  budget[kind] += iterations;
+  const ceiling = kind === 'syncJs' ? MAX_TOTAL_SYNC_JS_ITERATIONS : MAX_TOTAL_WEBCRYPTO_ITERATIONS;
+  if (budget[kind] > ceiling) {
+    throw new Error(
+      `PBKDF2_RESOURCE_LIMIT: El total acumulado de iteraciones supera el límite de seguridad (${ceiling.toLocaleString('es-ES')}).`
+    );
+  }
+}
 
 /**
  * Standard PKCS#12 (RFC 7292) Outer MAC Verification with WebCrypto / constant-work compare.
@@ -370,7 +394,8 @@ const MAX_SYNC_JS_PBE_ITERATIONS = 200_000;
 async function verifyStandardPkcs12Mac(
   macDataNode: any,
   authSafeBytes: Uint8Array,
-  password: string
+  password: string,
+  budget?: IterationBudget
 ): Promise<boolean> {
   if (!macDataNode || !Array.isArray(macDataNode.value) || macDataNode.value.length < 2) {
     throw new Error('MAC_VERIFICATION_FAILED: Estructura MacData de PKCS#12 incompleta o inválida.');
@@ -419,6 +444,7 @@ async function verifyStandardPkcs12Mac(
       `PBKDF2_RESOURCE_LIMIT: Las iteraciones MAC exceden el límite de seguridad (${MAX_SYNC_JS_PBE_ITERATIONS.toLocaleString('es-ES')}).`
     );
   }
+  chargeIterationBudget(budget, 'syncJs', iterations);
 
   const macSpecMap: Record<
     string,
@@ -467,7 +493,7 @@ async function verifyStandardPkcs12Mac(
   return constantWorkEqual(calculatedMac, expectedMac);
 }
 
-function extractSafePbkdf2IterationCount(algSeq: any): number {
+function extractSafePbkdf2IterationCount(algSeq: any, budget?: IterationBudget): number {
   if (!algSeq || !Array.isArray(algSeq.value) || algSeq.value.length < 2) {
     throw new Error('ASN1_PARSE_FAILED: Parámetros PBES2 incompletos.');
   }
@@ -503,10 +529,11 @@ function extractSafePbkdf2IterationCount(algSeq: any): number {
       `PBKDF2_RESOURCE_LIMIT: Las iteraciones PBES2 exceden el límite de seguridad (${maxIter.toLocaleString('es-ES')}).`
     );
   }
+  chargeIterationBudget(budget, isSyncLegacy3Des ? 'syncJs' : 'webCrypto', iterCount);
   return iterCount;
 }
 
-function extractSafeLegacyPbeIterationCount(paramsSeq: any): number {
+function extractSafeLegacyPbeIterationCount(paramsSeq: any, budget?: IterationBudget): number {
   if (!paramsSeq || paramsSeq.type !== forge.asn1.Type.SEQUENCE || !Array.isArray(paramsSeq.value) || paramsSeq.value.length < 2) {
     throw new Error('ASN1_PARSE_FAILED: Parámetros PBE heredados (pkcs-12PbeParams) incompletos.');
   }
@@ -527,32 +554,33 @@ function extractSafeLegacyPbeIterationCount(paramsSeq: any): number {
       `PBKDF2_RESOURCE_LIMIT: Las iteraciones PBE heredadas exceden el límite de seguridad (${MAX_SYNC_JS_PBE_ITERATIONS.toLocaleString('es-ES')}).`
     );
   }
+  chargeIterationBudget(budget, 'syncJs', iterCount);
   return iterCount;
 }
 
-function enforceAlgNodeIterationCeiling(algNode: any): void {
+function enforceAlgNodeIterationCeiling(algNode: any, budget?: IterationBudget): void {
   if (!algNode?.value?.[0] || algNode.value[0].type !== forge.asn1.Type.OID || typeof algNode.value[0].value !== 'string') {
     return;
   }
   const algOid = forge.asn1.derToOid(algNode.value[0].value);
   if (algOid === OID.pkcs5PBES2) {
-    extractSafePbkdf2IterationCount(algNode.value[1]);
+    extractSafePbkdf2IterationCount(algNode.value[1], budget);
   } else {
-    extractSafeLegacyPbeIterationCount(algNode.value[1]);
+    extractSafeLegacyPbeIterationCount(algNode.value[1], budget);
   }
 }
 
-function enforceSafeBagIterationCeiling(bags: any[], depth = 0): void {
+function enforceSafeBagIterationCeiling(bags: any[], depth = 0, budget?: IterationBudget): void {
   if (!Array.isArray(bags) || depth > 16) return;
   for (const bag of bags) {
     if (!bag?.value?.[0] || typeof bag.value[0].value !== 'string') continue;
     const bagOid = forge.asn1.derToOid(bag.value[0].value);
     if (bagOid === OID.pkcs8ShroudedKeyBag) {
       const epki = bag.value?.[1]?.value?.[0];
-      enforceAlgNodeIterationCeiling(epki?.value?.[0]);
+      enforceAlgNodeIterationCeiling(epki?.value?.[0], budget);
     } else if (bagOid === OID.safeContentsBag) {
       const nestedBags = bag.value?.[1]?.value?.[0]?.value;
-      enforceSafeBagIterationCeiling(nestedBags, depth + 1);
+      enforceSafeBagIterationCeiling(nestedBags, depth + 1, budget);
     }
   }
 }
@@ -561,7 +589,8 @@ function enforceSafeBagIterationCeiling(bags: any[], depth = 0): void {
  * Pre-scans unencrypted AuthenticatedSafe and SafeBag PBES2/PBKDF2 and legacy pkcs-12PbeParams
  * parameter blocks before invoking node-forge so oversized iteration counts fail immediately without CPU hangs.
  */
-function enforceAuthSafeIterationCeiling(authSafeCI: any): void {
+function enforceAuthSafeIterationCeiling(authSafeCI: any, baseBudget?: IterationBudget): void {
+  const budget: IterationBudget = baseBudget ? { ...baseBudget } : { webCrypto: 0, syncJs: 0 };
   const authSafeBytes = getOctetStringBytes(authSafeCI?.value?.[1]?.value?.[0]);
   if (!authSafeBytes) return;
   let authSafeAsn1: any;
@@ -577,7 +606,7 @@ function enforceAuthSafeIterationCeiling(authSafeCI: any): void {
     const contentTypeOid = forge.asn1.derToOid(ci.value[0].value);
     if (contentTypeOid === OID.encryptedData) {
       const encInfo = ci.value?.[1]?.value?.[0]?.value?.[1];
-      enforceAlgNodeIterationCeiling(encInfo?.value?.[1]);
+      enforceAlgNodeIterationCeiling(encInfo?.value?.[1], budget);
     } else if (contentTypeOid === OID.data) {
       const dataBytes = getOctetStringBytes(ci.value?.[1]?.value?.[0]);
       if (!dataBytes) continue;
@@ -588,7 +617,7 @@ function enforceAuthSafeIterationCeiling(authSafeCI: any): void {
         continue;
       }
       if (scAsn1 && Array.isArray(scAsn1.value)) {
-        enforceSafeBagIterationCeiling(scAsn1.value);
+        enforceSafeBagIterationCeiling(scAsn1.value, 0, budget);
       }
     }
   }
@@ -613,7 +642,8 @@ function isValidOctetStringNode(node: any, depth = 0): boolean {
 async function decryptPBES2WithWebCrypto(
   algSeq: any,
   ciphertext: Uint8Array,
-  password: string
+  password: string,
+  budget?: IterationBudget
 ): Promise<Uint8Array> {
   if (
     !algSeq ||
@@ -624,7 +654,7 @@ async function decryptPBES2WithWebCrypto(
     throw new Error('ASN1_PARSE_FAILED: Parámetros PBES2 inválidos o incompletos.');
   }
 
-  const iterCount = extractSafePbkdf2IterationCount(algSeq);
+  const iterCount = extractSafePbkdf2IterationCount(algSeq, budget);
   const kdfSeq = algSeq.value[0];
   const encSchemeSeq = algSeq.value[1];
 
@@ -911,7 +941,8 @@ async function unpackAuthenticatedSafe(
   authSafeCI: any,
   password: string,
   macVerified = true,
-  allowMissingPrivateKey = false
+  allowMissingPrivateKey = false,
+  budget?: IterationBudget
 ): Promise<{
   certs: forge.pki.Certificate[];
   certDers: Uint8Array[];
@@ -955,10 +986,11 @@ async function unpackAuthenticatedSafe(
         decryptedBytes = await decryptPBES2WithWebCrypto(
           encAlgNode.value[1],
           ciphertext,
-          password
+          password,
+          budget
         );
       } else {
-        extractSafeLegacyPbeIterationCount(encAlgNode.value[1]);
+        extractSafeLegacyPbeIterationCount(encAlgNode.value[1], budget);
         let cipher: any;
         try {
           cipher = (forge.pki as any).pbe.getCipher(
@@ -1000,6 +1032,7 @@ async function unpackAuthenticatedSafe(
 
   const privateKeys: forge.pki.rsa.PrivateKey[] = [];
   const certs: forge.pki.Certificate[] = [];
+  const extraNonRsaCertDers: Uint8Array[] = [];
   let sawUnsupportedCertAlgorithm = false;
   let firstUnsupportedKeyError: Error | null = null;
 
@@ -1041,6 +1074,7 @@ async function unpackAuthenticatedSafe(
       } catch (certErr: any) {
         if (/OID is not RSA|Cannot read public key/i.test(String(certErr?.message || ''))) {
           sawUnsupportedCertAlgorithm = true;
+          extraNonRsaCertDers.push(certRawDer);
           continue;
         }
         throw certErr;
@@ -1064,7 +1098,8 @@ async function unpackAuthenticatedSafe(
         const decryptedKeyBytes = await decryptPBES2WithWebCrypto(
           epki.value[0].value[1],
           ciphertext,
-          password
+          password,
+          budget
         );
         const pkAsn1 = parseDer(
           createForgeBuffer(uint8ArrayToBinaryString(decryptedKeyBytes)),
@@ -1072,7 +1107,7 @@ async function unpackAuthenticatedSafe(
         );
         tryCollectPrivateKey(pkAsn1);
       } else {
-        extractSafeLegacyPbeIterationCount(epki.value[0].value[1]);
+        extractSafeLegacyPbeIterationCount(epki.value[0].value[1], budget);
         const pkAsn1 = forge.pki.decryptPrivateKeyInfo(epki, password);
         if (!pkAsn1) {
           throw new Error('Contraseña del certificado incorrecta.');
@@ -1092,7 +1127,11 @@ async function unpackAuthenticatedSafe(
   }
 
   const selected = selectBestKeyAndCertChain(certs, privateKeys, allowMissingPrivateKey);
-  return { ...selected, usedWebCrypto };
+  return {
+    ...selected,
+    certDers: [...selected.certDers, ...extraNonRsaCertDers],
+    usedWebCrypto,
+  };
 }
 
 /**
@@ -1157,6 +1196,8 @@ export async function parseUniversalPkcs12(
     isPBMAC1 = macAlgOid === OID.pbmac1;
   }
 
+  const execBudget: IterationBudget = { webCrypto: 0, syncJs: 0 };
+
   // === BRANCH 1: RFC 9879 PBMAC1 Verified Pathway ===
   if (isPBMAC1) {
     const macData = pfxAsn1.value[2];
@@ -1166,19 +1207,20 @@ export async function parseUniversalPkcs12(
     const authSafeRaw = getOctetStringBytes(authSafeCI.value[1].value[0]);
     const authSafeBytes = binaryStringToUint8Array(authSafeRaw);
 
-    const macValid = await verifyPBMAC1(authSafeBytes, password, pbmac1Params);
+    const macValid = await verifyPBMAC1(authSafeBytes, password, pbmac1Params, execBudget);
     if (!macValid) {
       throw new Error('MAC_VERIFICATION_FAILED: Contraseña del certificado incorrecta o verificación de integridad (PBMAC1) fallida.');
     }
 
-    enforceAuthSafeIterationCeiling(authSafeCI);
+    enforceAuthSafeIterationCeiling(authSafeCI, { ...execBudget });
 
     // Integrity successfully verified; decrypt contents
     const { certs, certDers, privateKey } = await unpackAuthenticatedSafe(
       authSafeCI,
       password,
       true,
-      allowMissingPrivateKey
+      allowMissingPrivateKey,
+      execBudget
     );
     return {
       certs,
@@ -1196,18 +1238,19 @@ export async function parseUniversalPkcs12(
     const authSafeBytes = binaryStringToUint8Array(authSafeRaw);
 
     // Always verify the outer PKCS#12 MAC before unpacking or trusting integrity
-    const macValid = await verifyStandardPkcs12Mac(macData, authSafeBytes, password);
+    const macValid = await verifyStandardPkcs12Mac(macData, authSafeBytes, password, execBudget);
     if (!macValid) {
       throw new Error('MAC_VERIFICATION_FAILED: Contraseña del certificado incorrecta o contenedor alterado.');
     }
 
-    enforceAuthSafeIterationCeiling(authSafeCI);
+    enforceAuthSafeIterationCeiling(authSafeCI, { ...execBudget });
 
     const { certs, certDers, privateKey, usedWebCrypto } = await unpackAuthenticatedSafe(
       authSafeCI,
       password,
       true,
-      allowMissingPrivateKey
+      allowMissingPrivateKey,
+      execBudget
     );
     return {
       certs,
@@ -1219,13 +1262,14 @@ export async function parseUniversalPkcs12(
   }
 
   // === BRANCH 3: Absent MAC (Unverified Compatibility Mode) ===
-  enforceAuthSafeIterationCeiling(authSafeCI);
+  enforceAuthSafeIterationCeiling(authSafeCI, { ...execBudget });
 
   const { certs, certDers, privateKey, usedWebCrypto } = await unpackAuthenticatedSafe(
     authSafeCI,
     password,
     false,
-    allowMissingPrivateKey
+    allowMissingPrivateKey,
+    execBudget
   );
   return {
     certs,

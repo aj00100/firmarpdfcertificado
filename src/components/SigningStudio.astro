@@ -677,6 +677,13 @@ const resolvedSubtitle =
       prewarmedSignWorker.terminate();
       prewarmedSignWorker = null;
     }
+    if (passwordInput) {
+      passwordInput.value = '';
+      passwordInput.type = 'password';
+    }
+    if (togglePassBtn) {
+      togglePassBtn.textContent = 'Ver';
+    }
   });
 
   allowUnverifiedMacCheckbox?.addEventListener('change', () => {
@@ -878,9 +885,16 @@ const resolvedSubtitle =
 
       worker.onerror = (err) => {
         signBtn.disabled = false;
-        showStatus(`❌ Error crítico en el Web Worker: ${err.message}`, 'error');
+        if (retryUnverifiedMacBtn && allowUnverifiedMacCheckbox) {
+          retryUnverifiedMacBtn.disabled = !allowUnverifiedMacCheckbox.checked;
+        }
+        const detail =
+          err?.message ||
+          'No se pudo inicializar el Web Worker local (si activaste Modo Avión antes de que terminara de cargar, recarga con conexión).';
+        showStatus(`❌ Error crítico en el Web Worker: ${detail}`, 'error');
         worker.terminate();
         if (activeSignWorker === worker) activeSignWorker = null;
+        scheduleSignWorkerPrewarm();
       };
 
       worker.postMessage(

@@ -463,31 +463,6 @@ async function runE2eTests() {
   });
   const samplePdfBytes = await samplePdfDoc.save();
 
-  // Test 1: Full PAdES Signing with Modern OpenSSL 3 PBMAC1 (RFC 9879) Certificate
-  const pbmac1Buf = fs.readFileSync(pbmac1P12Path);
-  const pbmac1Identity = await extractIdentity(pbmac1Buf, 'test1234');
-  const signDate1 = new Date();
-  const pbmac1Signed = await signPdf(new Uint8Array(samplePdfBytes), pbmac1Identity, signDate1);
-  await verifySignedPdf('1. Modern PBMAC1 (RFC 9879) Certificate', pbmac1Signed, pbmac1Identity.signerCertForge);
-
-  // Test 2: Full PAdES Signing with Legacy TripleDES (-legacy) Certificate
-  const legacyBuf = fs.readFileSync(legacyP12Path);
-  const legacyIdentity = await extractIdentity(legacyBuf, 'test1234');
-  const signDate2 = new Date();
-  const legacySigned = await signPdf(new Uint8Array(samplePdfBytes), legacyIdentity, signDate2);
-  await verifySignedPdf('2. Legacy TripleDES / RC2-40 (-legacy) Certificate', legacySigned, legacyIdentity.signerCertForge);
-
-  // Write out signed test PDFs for external VALIDe / Acrobat testing
-  const outPbmac1Pdf = path.join(tmpDir, 'signed_pbmac1.pdf');
-  const outLegacyPdf = path.join(tmpDir, 'signed_legacy.pdf');
-  fs.writeFileSync(outPbmac1Pdf, pbmac1Signed.signedPdf);
-  fs.writeFileSync(outLegacyPdf, legacySigned.signedPdf);
-
-  // =========================================================================
-  // REGRESSION TESTS AGAINST ACTUAL src/workers/signer.worker.ts
-  // =========================================================================
-  console.log('\n=== Running Direct signer.worker.ts Regression Tests ===');
-
   const workerTsPath = path.join(__dirname, '../src/workers/signer.worker.ts');
   const bundledWorker = esbuild.buildSync({
     entryPoints: [workerTsPath],
@@ -518,6 +493,49 @@ async function runE2eTests() {
       ).catch(reject);
     });
   }
+
+  async function signViaRealWorker(pdfBytes, p12Buf, password) {
+    const res = await invokeSignerWorker(
+      pdfBytes.buffer.slice(pdfBytes.byteOffset, pdfBytes.byteOffset + pdfBytes.byteLength),
+      p12Buf.buffer.slice(p12Buf.byteOffset, p12Buf.byteOffset + p12Buf.byteLength),
+      password
+    );
+    const signedPdf = new Uint8Array(res.signedPdf);
+    const latin1 = new TextDecoder('latin1').decode(signedPdf);
+    const brMatch = latin1.match(/\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/);
+    if (!brMatch) throw new Error('Missing /ByteRange in signer.worker.ts output');
+    const offset1 = parseInt(brMatch[2], 10);
+    const offset2 = parseInt(brMatch[3], 10);
+    const length2 = parseInt(brMatch[4], 10);
+    const slotHex = latin1.slice(offset1, offset2).match(/<([0-9A-Fa-f\s]+)>/)[1].replace(/\s+/g, '');
+    const rawBytes = Buffer.from(slotHex, 'hex');
+    const asn1Root = forge.asn1.fromDer(forge.util.createBuffer(rawBytes.toString('binary')), { parseAllBytes: false });
+    const cmsHex = forge.asn1.toDer(asn1Root).toHex().toUpperCase();
+    return { signedPdf, offset1, offset2, length2, cmsHex };
+  }
+
+  // Test 1: Full PAdES Signing with Modern OpenSSL 3 PBMAC1 (RFC 9879) Certificate via real signer.worker.ts
+  const pbmac1Buf = fs.readFileSync(pbmac1P12Path);
+  const pbmac1Identity = await extractIdentity(pbmac1Buf, 'test1234');
+  const pbmac1Signed = await signViaRealWorker(new Uint8Array(samplePdfBytes), pbmac1Buf, 'test1234');
+  await verifySignedPdf('1. Modern PBMAC1 (RFC 9879) Certificate', pbmac1Signed, pbmac1Identity.signerCertForge);
+
+  // Test 2: Full PAdES Signing with Legacy TripleDES (-legacy) Certificate via real signer.worker.ts
+  const legacyBuf = fs.readFileSync(legacyP12Path);
+  const legacyIdentity = await extractIdentity(legacyBuf, 'test1234');
+  const legacySigned = await signViaRealWorker(new Uint8Array(samplePdfBytes), legacyBuf, 'test1234');
+  await verifySignedPdf('2. Legacy TripleDES / RC2-40 (-legacy) Certificate', legacySigned, legacyIdentity.signerCertForge);
+
+  // Write out signed test PDFs for external VALIDe / Acrobat testing
+  const outPbmac1Pdf = path.join(tmpDir, 'signed_pbmac1.pdf');
+  const outLegacyPdf = path.join(tmpDir, 'signed_legacy.pdf');
+  fs.writeFileSync(outPbmac1Pdf, pbmac1Signed.signedPdf);
+  fs.writeFileSync(outLegacyPdf, legacySigned.signedPdf);
+
+  // =========================================================================
+  // REGRESSION TESTS AGAINST ACTUAL src/workers/signer.worker.ts
+  // =========================================================================
+  console.log('\n=== Running Direct signer.worker.ts Regression Tests ===');
 
   // Load ValidatorStudio auditPdfBuffer for cross-checking worker outputs
   const studioPath = path.join(__dirname, '../src/components/ValidatorStudio.astro');
@@ -671,7 +689,7 @@ print("  pyHanko [PASS]: 0x9A... serialNumber matched & intact/valid/ENTIRE_FILE
       'Primera firma XRef',
       {}
     );
-    const firstSignedXref = hMod.exports.signPdfBufferInPlace(firstPrepared, firstIdentity, firstDate, 16384);
+    const firstSignedXref = await hMod.exports.signPdfBufferInPlace(firstPrepared, firstIdentity, firstDate, 16384);
     const firstSignedStr = new TextDecoder('latin1').decode(firstSignedXref);
     if (!/\/Type\s*\/XRef\b/.test(firstSignedStr.slice(xBaseBytes.length))) {
       throw new Error('Expected incremental signature on XRef-stream PDF to emit a /Type /XRef stream');
@@ -817,7 +835,7 @@ print("  pyHanko strict [PASS]: Co-signed PDF with missing AcroForm /Fields vali
     const workerSrc = fs.readFileSync(workerTsPath, 'utf8');
     const stampSnippet = esbuild.transformSync(
       `import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';\n` +
-        workerSrc.slice(workerSrc.indexOf('async function createOfficialSpanishStamp'), workerSrc.indexOf('function signPdfBufferInPlace')) +
+        workerSrc.slice(workerSrc.indexOf('async function createOfficialSpanishStamp'), workerSrc.indexOf('async function signPdfBufferInPlace')) +
         `\nexport { createOfficialSpanishStamp };`,
       { loader: 'ts', format: 'cjs' }
     ).code;
@@ -1709,6 +1727,98 @@ print("  pyHanko Root-CA Trust [PASS]: qcStatements Leaf DER byte-identical & Ro
       throw new Error(`Typographic dashes/quotes were not transliterated in visual stamp:\n${readableStamp}`);
     }
     console.log(' [PASS] Regression P: expectedSerialBytes fallback, literal/indirect /ID preservation, stamp clamping (100x300), & typographic transliteration');
+  }
+
+  // Regression Q: Split /Lock widget, /FieldMDP /Action /Exclude (empty /Fields), & macOS NFD diacritics
+  {
+    const lockDoc = await PDFDocument.load(pbmac1Signed.signedPdf);
+    let existingSigRef = null;
+    for (const [ref, obj] of lockDoc.context.enumerateIndirectObjects()) {
+      if (obj instanceof PDFDict && obj.lookup(PDFName.of('Type'))?.toString() === '/Sig') {
+        existingSigRef = ref;
+        break;
+      }
+    }
+    const splitLockParent = lockDoc.context.register(lockDoc.context.obj({
+      FT: 'Sig',
+      T: PDFString.of('SplitLockParent'),
+      V: existingSigRef,
+    }));
+    const splitLockChild = lockDoc.context.register(lockDoc.context.obj({
+      Type: 'Annot',
+      Subtype: 'Widget',
+      Parent: splitLockParent,
+      Lock: { Type: 'SigFieldLock', Action: 'All' },
+      Rect: [0, 0, 10, 10],
+    }));
+    lockDoc.getPages()[0].node.addAnnot(splitLockChild);
+    const splitLockBytes = await lockDoc.save({ useObjectStreams: false });
+    let splitErr = '';
+    try {
+      await invokeSignerWorker(
+        splitLockBytes.buffer.slice(splitLockBytes.byteOffset, splitLockBytes.byteOffset + splitLockBytes.byteLength),
+        pbmac1Buf.buffer.slice(pbmac1Buf.byteOffset, pbmac1Buf.byteOffset + pbmac1Buf.byteLength),
+        'test1234'
+      );
+    } catch (e) {
+      splitErr = String(e?.message || '');
+    }
+    if (!splitErr.includes('sign_err_docmdp_locked')) {
+      throw new Error(`Expected sign_err_docmdp_locked on split /Lock widget, got "${splitErr}"`);
+    }
+
+    // Q1b: /FieldMDP /Action /Exclude with empty /Fields []
+    const exclDoc = await PDFDocument.load(pbmac1Signed.signedPdf);
+    for (const [, obj] of exclDoc.context.enumerateIndirectObjects()) {
+      if (obj instanceof PDFDict && obj.lookup(PDFName.of('Type'))?.toString() === '/Sig') {
+        obj.set(PDFName.of('Reference'), exclDoc.context.obj([{
+          Type: 'SigRef',
+          TransformMethod: 'FieldMDP',
+          TransformParams: { Type: 'TransformParams', Action: 'Exclude', Fields: [], V: '1.2' },
+        }]));
+        break;
+      }
+    }
+    const exclBytes = await exclDoc.save({ useObjectStreams: false });
+    let exclErr = '';
+    try {
+      await invokeSignerWorker(
+        exclBytes.buffer.slice(exclBytes.byteOffset, exclBytes.byteOffset + exclBytes.byteLength),
+        pbmac1Buf.buffer.slice(pbmac1Buf.byteOffset, pbmac1Buf.byteOffset + pbmac1Buf.byteLength),
+        'test1234'
+      );
+    } catch (e) {
+      exclErr = String(e?.message || '');
+    }
+    if (!exclErr.includes('sign_err_docmdp_locked')) {
+      throw new Error(`Expected sign_err_docmdp_locked on /FieldMDP /Exclude [], got "${exclErr}"`);
+    }
+
+    // Q2: macOS NFD decomposed "ESPAÑA" ('ESPAN\u0303A') survives stamp cleanText as NFC 'ESPAÑA'
+    const nfdPdf = await PDFDocument.create();
+    nfdPdf.addPage([595, 842]).drawText('NFD test');
+    const nfdBytes = await nfdPdf.save({ useObjectStreams: false });
+    const nfdRes = await invokeSignerWorker(
+      nfdBytes.buffer.slice(nfdBytes.byteOffset, nfdBytes.byteOffset + nfdBytes.byteLength),
+      pbmac1Buf.buffer.slice(pbmac1Buf.byteOffset, pbmac1Buf.byteOffset + pbmac1Buf.byteLength),
+      'test1234',
+      { customRole: 'ESPAN\u0303A' }
+    );
+    const nfdDoc = await PDFDocument.load(nfdRes.signedPdf);
+    const zlibQ = require('zlib');
+    let formTextQ = '';
+    for (const [, obj] of nfdDoc.context.enumerateIndirectObjects()) {
+      if (obj?.dict?.get?.(PDFName.of('Subtype'))?.toString() === '/Form') {
+        const raw = obj.getContents ? obj.getContents() : obj.contents;
+        let t = Buffer.from(raw).toString('latin1');
+        try { t = zlibQ.inflateSync(Buffer.from(raw)).toString('latin1'); } catch {}
+        formTextQ += t.replace(/<([0-9A-Fa-f]+)>/g, (_, h) => Buffer.from(h, 'hex').toString('latin1'));
+      }
+    }
+    if (!formTextQ.includes('ESPA\xD1A')) {
+      throw new Error(`macOS NFD diacritic was stripped in visual stamp: ${formTextQ}`);
+    }
+    console.log(' [PASS] Regression Q: Split /Lock, /FieldMDP /Exclude [], & macOS NFD normalization verified');
   }
 
   console.log('\n===============================================================');

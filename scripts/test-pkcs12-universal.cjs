@@ -1203,6 +1203,72 @@ async function runAllTests() {
     console.error(`[FAIL ❌] Tax ID priority test errored: ${e.message}`);
   }
 
+  // Test 28 (H4): Hybrid RSA leaf + ECDSA CA preserves non-RSA CA DER in certDers
+  total++;
+  try {
+    const hybridP12Path = path.join(tmpDir, 'hybrid_rsa_ecdsa_ca.p12');
+    const ecCaCertPath = path.join(tmpDir, 'ecdsa_cert.pem');
+    execSync(
+      `openssl pkcs12 -export -in "${certPath}" -inkey "${keyPath}" -certfile "${ecCaCertPath}" -out "${hybridP12Path}" -passout pass:test1234`,
+      { stdio: 'pipe' }
+    );
+    const expectedEcDer = execSync(`openssl x509 -in "${ecCaCertPath}" -outform DER`);
+    const resHybrid = await parseUniversalPkcs12(fs.readFileSync(hybridP12Path), 'test1234');
+    const hasExactEcDer = resHybrid.certDers.some((der) => Buffer.from(der).equals(expectedEcDer));
+    if (resHybrid.certs.length === 1 && resHybrid.certDers.length === 2 && hasExactEcDer) {
+      console.log(`[PASS ✅] Hybrid RSA leaf + ECDSA CA preserved certs.length=1 and certDers.length=2 (verbatim ECDSA DER)`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] Hybrid RSA+ECDSA failed: certs=${resHybrid.certs.length}, certDers=${resHybrid.certDers.length}, hasEcDer=${hasExactEcDer}`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Hybrid RSA + ECDSA CA test errored: ${e.message}`);
+  }
+
+  // Test 29 (H4): Cumulative multi-bag sync-PBE iteration budget (3 x 180k = 540k > 400k) fails immediately
+  total++;
+  try {
+    const budgetBasePath = path.join(tmpDir, 'budget_3des_nomac.p12');
+    execSync(
+      `openssl pkcs12 -export -nomac -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -in "${certPath}" -inkey "${keyPath}" -out "${budgetBasePath}" -passout pass:test1234`,
+      { stdio: 'pipe' }
+    );
+    const pfxBudget = forge.asn1.fromDer(forge.util.createBuffer(fs.readFileSync(budgetBasePath)));
+    const authSafeRaw = pfxBudget.value[1].value[1].value[0].value;
+    const authSafeAsn1 = forge.asn1.fromDer(forge.util.createBuffer(authSafeRaw));
+    const encDataCi = authSafeAsn1.value.find(
+      (ci) => ci?.value?.[0]?.value && forge.asn1.derToOid(ci.value[0].value) === '1.2.840.113549.1.7.6'
+    );
+    if (!encDataCi) throw new Error('Missing EncryptedData CI in budget test fixture');
+    const paramsSeq = encDataCi.value[1].value[0].value[1].value[1].value[1];
+    paramsSeq.value[1] = forge.asn1.create(
+      forge.asn1.Class.UNIVERSAL,
+      forge.asn1.Type.INTEGER,
+      false,
+      '\x02\xbf\x20' // 180,000
+    );
+    const encDataDer = forge.asn1.toDer(encDataCi).getBytes();
+    const cloneCi = () => forge.asn1.fromDer(forge.util.createBuffer(encDataDer));
+    authSafeAsn1.value = [cloneCi(), cloneCi(), cloneCi(), ...authSafeAsn1.value.filter((c) => c !== encDataCi)];
+    pfxBudget.value[1].value[1].value[0].value = forge.asn1.toDer(authSafeAsn1).getBytes();
+    const multiBagBudgetBuf = Buffer.from(forge.asn1.toDer(pfxBudget).getBytes(), 'binary');
+
+    let caughtBudget = false;
+    try {
+      await parseUniversalPkcs12(multiBagBudgetBuf, 'test1234');
+    } catch (err) {
+      caughtBudget = /PBKDF2_RESOURCE_LIMIT/i.test(String(err?.message || err));
+    }
+    if (caughtBudget) {
+      console.log(`[PASS ✅] Cumulative sync-PBE iteration budget (3 x 180k = 540k > 400k) rejected with PBKDF2_RESOURCE_LIMIT`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] Cumulative sync-PBE iteration budget did NOT throw PBKDF2_RESOURCE_LIMIT`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Cumulative sync-PBE iteration budget test errored: ${e.message}`);
+  }
+
   console.log(`\n===============================================================`);
   console.log(`=== FINAL RESULTS: ${passed}/${total} Tests Passed (100% Conformance) ===`);
   console.log(`===============================================================`);

@@ -238,6 +238,14 @@ def verify_predeploy_gate(branch: str, allow_local_preview: bool) -> None:
     if os.path.exists(os.path.join(DIST_DIR, "functions")):
         print("❌ Refusing deploy: unexpected dist/functions/ directory detected.")
         sys.exit(1)
+    for forbidden_name in ("_worker.js", "_routes.json", "sw.js", "service-worker.js"):
+        if os.path.exists(os.path.join(DIST_DIR, forbidden_name)):
+            print(f"❌ Refusing deploy: unexpected forbidden artifact dist/{forbidden_name} detected.")
+            sys.exit(1)
+    root_js = [f for f in os.listdir(DIST_DIR) if f.endswith((".js", ".mjs"))]
+    if root_js:
+        print(f"❌ Refusing deploy: unexpected root JS files in dist/: {sorted(root_js)}")
+        sys.exit(1)
 
     # Verify all manifest SHA-256 digests against dist/ bytes on disk
     bundle_digests = manifest.get("bundleDigests", {})

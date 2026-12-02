@@ -343,8 +343,11 @@ async function run() {
   }
 
   console.log('\n===============================================================');
-  console.log(`=== AUDIT SUMMARY: ${passed}/${total} Real-World Tests Passed (100% SUCCESS) ===`);
+  console.log(`=== AUDIT SUMMARY: ${passed}/${total} Real-World Tests Passed ===`);
   console.log('===============================================================');
+  if (passed !== total) {
+    process.exit(1);
+  }
 }
 
 run().catch((err) => {

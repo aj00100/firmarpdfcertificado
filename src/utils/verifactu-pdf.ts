@@ -203,6 +203,15 @@ export function extractVerifactuUrlsFromPdfBytes(pdfBytes: Uint8Array): string[]
     if (endIdx === -1) break;
     streamStartRe.lastIndex = endIdx + 9;
 
+    const dictHeader = raw.slice(Math.max(0, streamMatch.index - 512), streamMatch.index);
+    if (
+      /\/Subtype\s*\/Image\b|\/(?:DCTDecode|JPXDecode|JBIG2Decode|CCITTFaxDecode)\b|\/Length1\s+\d+/.test(
+        dictHeader
+      )
+    ) {
+      continue;
+    }
+
     const remainingCap = MAX_TOTAL_INFLATE_BYTES - totalInflatedBytes;
     if (remainingCap <= 0) break;
 
