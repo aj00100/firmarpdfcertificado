@@ -640,8 +640,12 @@ async function decryptPBES2WithWebCrypto(
   if (pbkdf2Params.value.length > 2) {
     for (let i = 2; i < pbkdf2Params.value.length; i++) {
       const param = pbkdf2Params.value[i];
-      if (param.type === forge.asn1.Type.SEQUENCE && param.value && param.value[0]) {
-        const prfOid = forge.asn1.derToOid(param.value[0].value);
+      if (param.type === forge.asn1.Type.SEQUENCE && Array.isArray(param.value)) {
+        const oidNode = param.value[0];
+        if (!oidNode || oidNode.type !== forge.asn1.Type.OID || typeof oidNode.value !== 'string') {
+          throw new Error('ASN1_PARSE_FAILED: Algoritmo PRF de PBKDF2 en PBES2 malformado.');
+        }
+        const prfOid = forge.asn1.derToOid(oidNode.value);
         if (prfOid === OID.hmacWithSHA256) prfHash = 'SHA-256';
         else if (prfOid === OID.hmacWithSHA384) prfHash = 'SHA-384';
         else if (prfOid === OID.hmacWithSHA512) prfHash = 'SHA-512';

@@ -10,7 +10,7 @@ const faqs = [
   },
   {
     q: "¿Cómo evitar que el Registro Electrónico General falle al firmar con AutoFirma?",
-    a: "Antes de iniciar el envío en reg.redsara.es, redacta tu instancia o recurso en PDF y fírmalo directamente en nuestro firmador web con tu certificado digital FNMT o DNIe. De este modo, el documento adjunto ya llevará incrustada tu firma cualificada PAdES-B-B con fecha y NIF aunque el applet del portal sufra incidencias."
+    a: "Antes de iniciar el envío en reg.redsara.es, redacta tu instancia o recurso en PDF y fírmalo directamente en nuestro firmador web con tu certificado digital software (.p12/.pfx). De este modo, el documento adjunto llevará incrustada tu firma electrónica avanzada PAdES-B-B con fecha local y NIF siempre que el trámite acepte PDF ya firmado (si la sede exige firma en directo mediante AutoFirma o dispositivo QSCD, deberás completar ese paso en el portal)."
   },
   {
     q: "¿Cuál es el tamaño máximo de los archivos PDF que admite el Registro Electrónico General (SIR)?",
@@ -62,7 +62,7 @@ const faqs = [
 
         <SignerCtaCard
           title="Firmar Instancia General, Alegación o Solicitud de Subvención PDF"
-          subtitle="Sello administrativo oficial homologado con NIF y huella SHA-256 · Válido para Red SARA y cualquier registro."
+          subtitle="Sello administrativo con NIF, fecha local (sin TSA) y huella SHA-256 · Firma avanzada PAdES-B-B compatible con anexos Red SARA."
         />
       </div>
 

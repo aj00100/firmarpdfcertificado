@@ -8,8 +8,8 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss()],
     server: {
-      host: true,
-      allowedHosts: true,
+      host: process.env.DEV_EXPOSE === '1',
+      allowedHosts: process.env.DEV_EXPOSE === '1' ? true : ['localhost', '127.0.0.1'],
     },
     worker: {
       format: 'es',

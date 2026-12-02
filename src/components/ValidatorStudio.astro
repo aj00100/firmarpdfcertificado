@@ -163,6 +163,20 @@ import Icon from './Icon.astro';
     "2.16.840.1.101.3.4.2.3": "SHA-512"
   };
 
+  // Mapeo estricto OID de firma con hash implícito -> algoritmo digest esperado (previene algorithm confusion)
+  const SIG_ALGO_HASH_MAP: Record<string, string> = {
+    "1.2.840.113549.1.1.4": "MD5",
+    "1.2.840.113549.1.1.5": "SHA-1",
+    "1.2.840.113549.1.1.11": "SHA-256",
+    "1.2.840.113549.1.1.12": "SHA-384",
+    "1.2.840.113549.1.1.13": "SHA-512",
+    "1.2.840.113549.1.1.14": "SHA-224",
+    "1.2.840.10045.4.1": "SHA-1",
+    "1.2.840.10045.4.3.2": "SHA-256",
+    "1.2.840.10045.4.3.3": "SHA-384",
+    "1.2.840.10045.4.3.4": "SHA-512"
+  };
+
   interface Asn1Node {
     tag: number;
     headerLen: number;
@@ -365,8 +379,11 @@ import Icon from './Icon.astro';
   }
 
   function hexToBytes(hex: string): Uint8Array {
-    const clean = hex.replace(/[^0-9A-Fa-f]/g, "");
-    const fullLen = Math.floor(clean.length / 2);
+    let clean = hex.replace(/[^0-9A-Fa-f]/g, "");
+    if (clean.length % 2 === 1) {
+      clean += "0";
+    }
+    const fullLen = clean.length / 2;
     const raw = new Uint8Array(fullLen);
     for (let i = 0; i < fullLen; i++) {
       raw[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
@@ -383,6 +400,56 @@ import Icon from './Icon.astro';
 
   function toHex(bytes: Uint8Array): string {
     return Array.from(bytes).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function decodePdfHexString(rawHex: string): string {
+    let clean = rawHex.replace(/[^0-9A-Fa-f]/g, "");
+    if (!clean) return "";
+    if (clean.length % 2 === 1) clean += "0";
+    const bytes = new Uint8Array(clean.length / 2);
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+    }
+    if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+      let out = "";
+      for (let i = 2; i + 1 < bytes.length; i += 2) {
+        out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
+      }
+      return out;
+    }
+    return new TextDecoder("latin1").decode(bytes);
+  }
+
+  function unescapePdfLiteralString(raw: string): string {
+    let out = "";
+    for (let i = 0; i < raw.length; i++) {
+      const c = raw[i];
+      if (c !== "\\") {
+        out += c;
+        continue;
+      }
+      if (i + 1 >= raw.length) break;
+      const nxt = raw[++i];
+      if (nxt === "n") out += "\n";
+      else if (nxt === "r") out += "\r";
+      else if (nxt === "t") out += "\t";
+      else if (nxt === "b") out += "\b";
+      else if (nxt === "f") out += "\f";
+      else if (nxt === "\r") {
+        if (raw[i + 1] === "\n") i++;
+      } else if (nxt === "\n") {
+        // Line continuation ignored per ISO 32000-1 §7.3.4.2
+      } else if (nxt >= "0" && nxt <= "7") {
+        let oct = nxt;
+        for (let k = 0; k < 2 && i + 1 < raw.length && raw[i + 1] >= "0" && raw[i + 1] <= "7"; k++) {
+          oct += raw[++i];
+        }
+        out += String.fromCharCode(parseInt(oct, 8));
+      } else {
+        out += nxt;
+      }
+    }
+    return out;
   }
 
   function extractOctetStringBytes(bytes: Uint8Array, node: Asn1Node, depth = 0): Uint8Array {
@@ -481,6 +548,8 @@ import Icon from './Icon.astro';
     digestAlgorithm: string;
     sigAlgoOid: string;
     hasSignedAttrs: boolean;
+    hasMalformedSignedAttrs: boolean;
+    hasMalformedEssCertAttr: boolean;
     messageDigestHex: string;
     signingTime: Date | null;
     hasPadesEssCertIdV2: boolean;
@@ -491,10 +560,27 @@ import Icon from './Icon.astro';
     sigBytes: Uint8Array;
   }
 
-  // Extracción exhaustiva de certificados y firmantes CMS
+  // Extracción estructural estricta RFC 5652 de ContentInfo -> SignedData (sin recursión global)
   function inspectCmsFull(cmsBytes: Uint8Array): { certs: ExtractedCert[]; signerInfos: ExtractedSignerInfo[] } | null {
     const root = parseAsn1(cmsBytes);
     if (!root) return null;
+
+    const certs: ExtractedCert[] = [];
+    const signerInfos: ExtractedSignerInfo[] = [];
+
+    const isSignedDataEnvelope =
+      root.tag === 0x30 &&
+      root.children &&
+      root.children.length >= 2 &&
+      root.children[0].tag === 0x06 &&
+      decodeOid(cmsBytes, root.children[0]) === "1.2.840.113549.1.7.2" &&
+      root.children[1].tag === 0xa0 &&
+      root.children[1].children?.[0]?.tag === 0x30;
+
+    const signedData = isSignedDataEnvelope ? root.children![1].children![0] : null;
+    if (!signedData || !signedData.children || signedData.children.length < 3) {
+      return { certs, signerInfos };
+    }
 
     let isDocTimeStamp = false;
     let tstRawBytes: Uint8Array = new Uint8Array(0);
@@ -503,194 +589,204 @@ import Icon from './Icon.astro';
     let tstHashAlgo = "";
     let tstGenTime: Date | null = null;
     let encapDataBytes: Uint8Array = new Uint8Array(0);
+    let eContentTypeOid = "";
 
-    // Detectar si el contenedor CMS corresponde a un Sello de Tiempo RFC 3161 (DocTimeStamp PAdES-LTA)
+    // Detectar EncapsulatedContentInfo (Sello de Tiempo RFC 3161 o Data embebida en pkcs7.sha1)
     try {
-      const signedData = root.children && root.children[1]?.children ? root.children[1].children[0] : null;
-      if (signedData && signedData.children && signedData.children.length >= 3) {
-        const encap = signedData.children[2];
-        if (encap.children && encap.children[0]?.tag === 0x06) {
-          const eContentTypeOid = decodeOid(cmsBytes, encap.children[0]);
-          if (eContentTypeOid === "1.2.840.113549.1.9.16.1.4") {
-            isDocTimeStamp = true;
-            if (encap.children.length >= 2) {
-              const eContentNode = encap.children[1];
-              if (eContentNode.tag === 0xa0 && eContentNode.children && eContentNode.children.length >= 1) {
-                tstRawBytes = extractOctetStringBytes(cmsBytes, eContentNode.children[0]);
-              } else {
-                const rawInner = cmsBytes.subarray(eContentNode.valueStart, eContentNode.valueStart + eContentNode.length);
-                const innerRoot = parseAsn1(rawInner);
-                if (innerRoot) {
-                  tstRawBytes = extractOctetStringBytes(rawInner, innerRoot);
-                }
-              }
-              if (tstRawBytes.length > 0) {
-                const tstNode = parseAsn1(tstRawBytes);
-                if (tstNode && tstNode.tag === 0x30 && tstNode.children && tstNode.children.length >= 3) {
-                  const imprint = tstNode.children[2];
-                  if (imprint.children && imprint.children.length >= 2) {
-                    const algNode = imprint.children[0];
-                    const octNode = imprint.children[1];
-                    if (algNode.children && algNode.children[0]?.tag === 0x06) {
-                      tstHashOid = decodeOid(tstRawBytes, algNode.children[0]);
-                      if (OID_HASH[tstHashOid]) tstHashAlgo = OID_HASH[tstHashOid];
-                    }
-                    if (octNode.tag === 0x04) {
-                      tstMessageImprintHex = toHex(tstRawBytes.subarray(octNode.valueStart, octNode.valueStart + octNode.length));
-                    }
-                  }
-                  if (tstNode.children.length >= 5 && (tstNode.children[4].tag === 0x18 || tstNode.children[4].tag === 0x17)) {
-                    tstGenTime = decodeAsn1Time(tstRawBytes, tstNode.children[4]);
-                  }
-                }
-              }
-            }
-          } else if (eContentTypeOid === "1.2.840.113549.1.7.1" && encap.children.length >= 2) {
+      const encap = signedData.children[2];
+      if (encap.tag === 0x30 && encap.children && encap.children[0]?.tag === 0x06) {
+        eContentTypeOid = decodeOid(cmsBytes, encap.children[0]);
+        if (eContentTypeOid === "1.2.840.113549.1.9.16.1.4") {
+          isDocTimeStamp = true;
+          if (encap.children.length >= 2) {
             const eContentNode = encap.children[1];
             if (eContentNode.tag === 0xa0 && eContentNode.children && eContentNode.children.length >= 1) {
-              encapDataBytes = extractOctetStringBytes(cmsBytes, eContentNode.children[0]);
+              tstRawBytes = extractOctetStringBytes(cmsBytes, eContentNode.children[0]);
+            } else {
+              const rawInner = cmsBytes.subarray(eContentNode.valueStart, eContentNode.valueStart + eContentNode.length);
+              const innerRoot = parseAsn1(rawInner);
+              if (innerRoot) {
+                tstRawBytes = extractOctetStringBytes(rawInner, innerRoot);
+              }
             }
+            if (tstRawBytes.length > 0) {
+              const tstNode = parseAsn1(tstRawBytes);
+              if (tstNode && tstNode.tag === 0x30 && tstNode.children && tstNode.children.length >= 3) {
+                const imprint = tstNode.children[2];
+                if (imprint.children && imprint.children.length >= 2) {
+                  const algNode = imprint.children[0];
+                  const octNode = imprint.children[1];
+                  if (algNode.children && algNode.children[0]?.tag === 0x06) {
+                    tstHashOid = decodeOid(tstRawBytes, algNode.children[0]);
+                    if (OID_HASH[tstHashOid]) tstHashAlgo = OID_HASH[tstHashOid];
+                  }
+                  if (octNode.tag === 0x04) {
+                    tstMessageImprintHex = toHex(tstRawBytes.subarray(octNode.valueStart, octNode.valueStart + octNode.length));
+                  }
+                }
+                if (tstNode.children.length >= 5 && (tstNode.children[4].tag === 0x18 || tstNode.children[4].tag === 0x17)) {
+                  tstGenTime = decodeAsn1Time(tstRawBytes, tstNode.children[4]);
+                }
+              }
+            }
+          }
+        } else if (eContentTypeOid === "1.2.840.113549.1.7.1" && encap.children.length >= 2) {
+          const eContentNode = encap.children[1];
+          if (eContentNode.tag === 0xa0 && eContentNode.children && eContentNode.children.length >= 1) {
+            encapDataBytes = extractOctetStringBytes(cmsBytes, eContentNode.children[0]);
           }
         }
       }
     } catch {}
 
-    const certs: ExtractedCert[] = [];
-    const signerInfos: ExtractedSignerInfo[] = [];
+    // Localizar estrictamente certificates [0] (0xA0) y signerInfos SET (0x31) dentro de SignedData
+    let certsSetNode: Asn1Node | null = null;
+    let signerInfosSetNode: Asn1Node | null = null;
+    for (let idx = 3; idx < signedData.children.length; idx++) {
+      const ch = signedData.children[idx];
+      if (ch.tag === 0xa0 && !certsSetNode) {
+        certsSetNode = ch;
+      } else if (ch.tag === 0x31 && idx === signedData.children.length - 1) {
+        signerInfosSetNode = ch;
+      }
+    }
 
-    function walk(node: Asn1Node, depth = 0) {
-      if (depth > MAX_ASN1_DEPTH) return;
-      // Do not descend into unsignedAttrs [1] IMPLICIT (nested RFC 3161 TSA tokens) or crls [1] IMPLICIT
-      if (node.tag === 0xa1) return;
+    if (certsSetNode && certsSetNode.children) {
+      for (const node of certsSetNode.children) {
+        const tbsCandidate =
+          node.tag === 0x30 &&
+          node.children &&
+          node.children.length === 3 &&
+          node.children[0].tag === 0x30 &&
+          node.children[1].tag === 0x30 &&
+          node.children[2].tag === 0x03
+            ? node.children[0]
+            : null;
+        const tbsChildren = tbsCandidate?.children ?? null;
+        const hasExplicitCertVersion = Boolean(tbsChildren && tbsChildren[0]?.tag === 0xa0);
+        const tbsIdxOffset = hasExplicitCertVersion ? 1 : 0;
+        if (
+          tbsCandidate &&
+          tbsChildren &&
+          tbsChildren.length >= 6 + tbsIdxOffset &&
+          tbsChildren[0 + tbsIdxOffset].tag === 0x02 &&
+          tbsChildren[1 + tbsIdxOffset].tag === 0x30 &&
+          tbsChildren[2 + tbsIdxOffset].tag === 0x30 &&
+          tbsChildren[3 + tbsIdxOffset].tag === 0x30 &&
+          tbsChildren[4 + tbsIdxOffset].tag === 0x30 &&
+          tbsChildren[5 + tbsIdxOffset].tag === 0x30
+        ) {
+          const tbs = tbsCandidate;
+          const rawDer = cmsBytes.subarray(node.start, node.start + node.headerLen + node.length);
+          const serialNode = tbsChildren[0 + tbsIdxOffset];
+          const serialHex = toHex(cmsBytes.subarray(serialNode.valueStart, serialNode.valueStart + serialNode.length));
+          const issuerNode = tbsChildren[2 + tbsIdxOffset];
+          const validityNode = tbsChildren[3 + tbsIdxOffset];
+          const subjectNode = tbsChildren[4 + tbsIdxOffset];
+          const spkiNode = tbsChildren[5 + tbsIdxOffset];
+          const spkiBytes = cmsBytes.subarray(spkiNode.start, spkiNode.start + spkiNode.headerLen + spkiNode.length);
 
-      // 1. Detectar certificados X.509 (Certificate SEQUENCE -> [tbsCertificate, sigAlgo, sigVal]; v1 omite [0] version)
-      const tbsCandidate =
-        node.tag === 0x30 &&
-        node.children &&
-        node.children.length === 3 &&
-        node.children[0].tag === 0x30 &&
-        node.children[1].tag === 0x30 &&
-        node.children[2].tag === 0x03
-          ? node.children[0]
-          : null;
-      const tbsChildren = tbsCandidate?.children ?? null;
-      const hasExplicitCertVersion = Boolean(tbsChildren && tbsChildren[0]?.tag === 0xa0);
-      const tbsIdxOffset = hasExplicitCertVersion ? 1 : 0;
-      if (
-        tbsCandidate &&
-        tbsChildren &&
-        tbsChildren.length >= 6 + tbsIdxOffset &&
-        tbsChildren[0 + tbsIdxOffset].tag === 0x02 && // SerialNumber INTEGER
-        tbsChildren[1 + tbsIdxOffset].tag === 0x30 && // signature AlgorithmIdentifier
-        tbsChildren[2 + tbsIdxOffset].tag === 0x30 && // issuer Name
-        tbsChildren[3 + tbsIdxOffset].tag === 0x30 && // validity Validity
-        tbsChildren[4 + tbsIdxOffset].tag === 0x30 && // subject Name
-        tbsChildren[5 + tbsIdxOffset].tag === 0x30    // subjectPublicKeyInfo
-      ) {
-        const tbs = tbsCandidate;
-        const rawDer = cmsBytes.subarray(node.start, node.start + node.headerLen + node.length);
-        const serialNode = tbsChildren[0 + tbsIdxOffset];
-        const serialHex = toHex(cmsBytes.subarray(serialNode.valueStart, serialNode.valueStart + serialNode.length));
-        const issuerNode = tbsChildren[2 + tbsIdxOffset];
-        const validityNode = tbsChildren[3 + tbsIdxOffset];
-        const subjectNode = tbsChildren[4 + tbsIdxOffset];
-        const spkiNode = tbsChildren[5 + tbsIdxOffset];
-        const spkiBytes = cmsBytes.subarray(spkiNode.start, spkiNode.start + spkiNode.headerLen + spkiNode.length);
-
-        let keyAlgoOid = "";
-        let curveOid = "";
-        if (spkiNode.children && spkiNode.children[0]?.children) {
-          const algId = spkiNode.children[0];
-          if (algId.children[0]?.tag === 0x06) {
-            keyAlgoOid = decodeOid(cmsBytes, algId.children[0]);
+          let keyAlgoOid = "";
+          let curveOid = "";
+          if (spkiNode.children && spkiNode.children[0]?.children) {
+            const algId = spkiNode.children[0];
+            if (algId.children[0]?.tag === 0x06) {
+              keyAlgoOid = decodeOid(cmsBytes, algId.children[0]);
+            }
+            if (algId.children[1]?.tag === 0x06) {
+              curveOid = decodeOid(cmsBytes, algId.children[1]);
+            }
           }
-          if (algId.children[1]?.tag === 0x06) {
-            curveOid = decodeOid(cmsBytes, algId.children[1]);
+
+          const issuerMap = extractRDNMap(cmsBytes, issuerNode);
+          const subjectMap = extractRDNMap(cmsBytes, subjectNode);
+          let validFrom: Date | null = null;
+          let validTo: Date | null = null;
+          if (validityNode.children && validityNode.children.length >= 2) {
+            validFrom = decodeAsn1Time(cmsBytes, validityNode.children[0]);
+            validTo = decodeAsn1Time(cmsBytes, validityNode.children[1]);
           }
-        }
 
-        const issuerMap = extractRDNMap(cmsBytes, issuerNode);
-        const subjectMap = extractRDNMap(cmsBytes, subjectNode);
-        let validFrom: Date | null = null;
-        let validTo: Date | null = null;
-        if (validityNode.children && validityNode.children.length >= 2) {
-          validFrom = decodeAsn1Time(cmsBytes, validityNode.children[0]);
-          validTo = decodeAsn1Time(cmsBytes, validityNode.children[1]);
-        }
-
-        let subjectKeyIdentifierHex = "";
-        for (let ei = 6 + tbsIdxOffset; ei < tbsChildren.length; ei++) {
-          const extWrapper = tbsChildren[ei];
-          if (extWrapper.tag === 0xa3 && extWrapper.children?.[0]?.tag === 0x30 && extWrapper.children[0].children) {
-            for (const extSeq of extWrapper.children[0].children) {
-              if (extSeq.tag === 0x30 && extSeq.children && extSeq.children.length >= 2 && extSeq.children[0].tag === 0x06) {
-                if (decodeOid(cmsBytes, extSeq.children[0]) === "2.5.29.14") {
-                  const extValNode = extSeq.children.find((c) => c.tag === 0x04);
-                  if (extValNode) {
-                    const extValBytes = cmsBytes.subarray(extValNode.valueStart, extValNode.valueStart + extValNode.length);
-                    const skiNode = parseAsn1(extValBytes);
-                    if (skiNode && skiNode.tag === 0x04) {
-                      subjectKeyIdentifierHex = toHex(extValBytes.subarray(skiNode.valueStart, skiNode.valueStart + skiNode.length));
+          let subjectKeyIdentifierHex = "";
+          for (let ei = 6 + tbsIdxOffset; ei < tbsChildren.length; ei++) {
+            const extWrapper = tbsChildren[ei];
+            if (extWrapper.tag === 0xa3 && extWrapper.children?.[0]?.tag === 0x30 && extWrapper.children[0].children) {
+              for (const extSeq of extWrapper.children[0].children) {
+                if (extSeq.tag === 0x30 && extSeq.children && extSeq.children.length >= 2 && extSeq.children[0].tag === 0x06) {
+                  if (decodeOid(cmsBytes, extSeq.children[0]) === "2.5.29.14") {
+                    const extValNode = extSeq.children.find((c) => c.tag === 0x04);
+                    if (extValNode) {
+                      const extValBytes = cmsBytes.subarray(extValNode.valueStart, extValNode.valueStart + extValNode.length);
+                      const skiNode = parseAsn1(extValBytes);
+                      if (skiNode && skiNode.tag === 0x04) {
+                        subjectKeyIdentifierHex = toHex(extValBytes.subarray(skiNode.valueStart, skiNode.valueStart + skiNode.length));
+                      }
                     }
+                    break;
                   }
-                  break;
                 }
               }
             }
           }
-        }
 
-        const tbsDer = cmsBytes.subarray(tbs.start, tbs.start + tbs.headerLen + tbs.length);
-        let certSigAlgoOid = "";
-        if (node.children[1].children && node.children[1].children[0]?.tag === 0x06) {
-          certSigAlgoOid = decodeOid(cmsBytes, node.children[1].children[0]);
-        }
-        const certSigNode = node.children[2];
-        const certSigBytes = (certSigNode.length > 1)
-          ? cmsBytes.subarray(certSigNode.valueStart + 1, certSigNode.valueStart + certSigNode.length)
-          : new Uint8Array();
-
-        // Check if subject DN === issuer DN
-        const issuerDer = cmsBytes.subarray(issuerNode.start, issuerNode.start + issuerNode.headerLen + issuerNode.length);
-        const issuerDerHex = toHex(issuerDer);
-        const subjectDer = cmsBytes.subarray(subjectNode.start, subjectNode.start + subjectNode.headerLen + subjectNode.length);
-        let dnDerMatch = (issuerDer.length === subjectDer.length);
-        if (dnDerMatch) {
-          for (let i = 0; i < issuerDer.length; i++) {
-            if (issuerDer[i] !== subjectDer[i]) { dnDerMatch = false; break; }
+          const tbsDer = cmsBytes.subarray(tbs.start, tbs.start + tbs.headerLen + tbs.length);
+          let certSigAlgoOid = "";
+          if (node.children![1].children && node.children![1].children[0]?.tag === 0x06) {
+            certSigAlgoOid = decodeOid(cmsBytes, node.children![1].children[0]);
           }
+          const certSigNode = node.children![2];
+          const certSigBytes = (certSigNode.length > 1)
+            ? cmsBytes.subarray(certSigNode.valueStart + 1, certSigNode.valueStart + certSigNode.length)
+            : new Uint8Array();
+
+          const issuerDer = cmsBytes.subarray(issuerNode.start, issuerNode.start + issuerNode.headerLen + issuerNode.length);
+          const issuerDerHex = toHex(issuerDer);
+          const subjectDer = cmsBytes.subarray(subjectNode.start, subjectNode.start + subjectNode.headerLen + subjectNode.length);
+          let dnDerMatch = (issuerDer.length === subjectDer.length);
+          if (dnDerMatch) {
+            for (let i = 0; i < issuerDer.length; i++) {
+              if (issuerDer[i] !== subjectDer[i]) { dnDerMatch = false; break; }
+            }
+          }
+          const dnKeysI = Object.keys(issuerMap);
+          const dnKeysS = Object.keys(subjectMap);
+          const dnStringMatch = dnKeysI.length > 0 && dnKeysI.length === dnKeysS.length && dnKeysI.every(k => issuerMap[k] === subjectMap[k]);
+          const isSelfSignedSubjectIssuer = dnDerMatch || dnStringMatch;
+          const rsaKeyBits = (keyAlgoOid === "1.2.840.113549.1.1.1" && spkiBytes.length > 0) ? getRsaKeyBits(spkiBytes) : null;
+
+          certs.push({
+            serialHex,
+            issuerDerHex,
+            subjectKeyIdentifierHex,
+            rawDer,
+            spkiBytes,
+            keyAlgoOid,
+            curveOid,
+            issuerMap,
+            subjectMap,
+            validFrom,
+            validTo,
+            tbsDer,
+            certSigAlgoOid,
+            certSigBytes,
+            isSelfSignedSubjectIssuer,
+            selfSignatureVerified: null,
+            rsaKeyBits
+          });
         }
-        const dnKeysI = Object.keys(issuerMap);
-        const dnKeysS = Object.keys(subjectMap);
-        const dnStringMatch = dnKeysI.length > 0 && dnKeysI.length === dnKeysS.length && dnKeysI.every(k => issuerMap[k] === subjectMap[k]);
-        const isSelfSignedSubjectIssuer = dnDerMatch || dnStringMatch;
-        const rsaKeyBits = (keyAlgoOid === "1.2.840.113549.1.1.1" && spkiBytes.length > 0) ? getRsaKeyBits(spkiBytes) : null;
-
-        certs.push({
-          serialHex,
-          issuerDerHex,
-          subjectKeyIdentifierHex,
-          rawDer,
-          spkiBytes,
-          keyAlgoOid,
-          curveOid,
-          issuerMap,
-          subjectMap,
-          validFrom,
-          validTo,
-          tbsDer,
-          certSigAlgoOid,
-          certSigBytes,
-          isSelfSignedSubjectIssuer,
-          selfSignatureVerified: null,
-          rsaKeyBits
-        });
-        return;
       }
+    }
 
-      // 2. Detectar SignerInfo (con o sin signedAttrs [0] IMPLICIT)
-      if (node.tag === 0x30 && node.children && node.children.length >= 5) {
-        if (node.children[0].tag === 0x02 && (node.children[1].tag === 0x30 || node.children[1].tag === 0x80)) {
+    if (signerInfosSetNode && signerInfosSetNode.children) {
+      for (const node of signerInfosSetNode.children) {
+        if (
+          node.tag === 0x30 &&
+          node.children &&
+          node.children.length >= 5 &&
+          node.children[0].tag === 0x02 &&
+          (node.children[1].tag === 0x30 || node.children[1].tag === 0x80) &&
+          node.children[2].tag === 0x30
+        ) {
           const sidNode = node.children[1];
           let sidSerialHex = "";
           let sidIssuerDerHex = "";
@@ -717,9 +813,10 @@ import Icon from './Icon.astro';
           let sigValueNode: Asn1Node | null = null;
           for (let i = 3; i < node.children.length; i++) {
             const c = node.children[i];
-            if (c.tag === 0xa0 && !signedAttrsNode) signedAttrsNode = c;
-            else if (c.tag === 0x30 && !sigAlgoNode) sigAlgoNode = c;
-            else if (c.tag === 0x04 && !sigValueNode) sigValueNode = c;
+            if (c.tag === 0xa1) break; // No descender ni aceptar campos tras unsignedAttrs [1]
+            if (c.tag === 0xa0 && !signedAttrsNode && !sigAlgoNode) signedAttrsNode = c;
+            else if (c.tag === 0x30 && !sigAlgoNode && !sigValueNode) sigAlgoNode = c;
+            else if (c.tag === 0x04 && sigAlgoNode && !sigValueNode) sigValueNode = c;
           }
 
           let sigAlgoOid = "";
@@ -727,37 +824,75 @@ import Icon from './Icon.astro';
             sigAlgoOid = decodeOid(cmsBytes, sigAlgoNode.children[0]);
           }
 
-          if (sigValueNode) {
+          if (sigAlgoNode && sigValueNode) {
             let messageDigestHex = "";
             let signingTime: Date | null = null;
             let hasPadesEssCertIdV2 = false;
             let essCertHashHex = "";
             let essCertHashAlgo = "SHA-256";
             let essCertHashUnsupported = false;
+            let hasMalformedSignedAttrs = false;
+            let hasMalformedEssCertAttr = false;
             let taggedAttrs: Uint8Array = new Uint8Array(0);
             const hasSignedAttrs = Boolean(signedAttrsNode);
 
             if (signedAttrsNode) {
+              let contentTypeCount = 0;
+              let messageDigestCount = 0;
+              let essCertIdV2Count = 0;
+              let contentTypeOid = "";
+
               if (signedAttrsNode.children) {
                 for (const attr of signedAttrsNode.children) {
-                  if (attr.tag === 0x30 && attr.children && attr.children.length >= 2 && attr.children[0].tag === 0x06) {
-                    const oid = decodeOid(cmsBytes, attr.children[0]);
-                    if (oid === "1.2.840.113549.1.9.4") {
-                      const setNode = attr.children[1];
-                      if (setNode.children && setNode.children[0]?.tag === 0x04 && !messageDigestHex) {
-                        const oct = setNode.children[0];
+                  if (attr.tag !== 0x30 || !attr.children || attr.children.length < 2 || attr.children[0].tag !== 0x06) {
+                    hasMalformedSignedAttrs = true;
+                    continue;
+                  }
+                  const oid = decodeOid(cmsBytes, attr.children[0]);
+                  const setNode = attr.children[1];
+                  if (attr.children.length !== 2 || setNode.tag !== 0x31) {
+                    if (
+                      oid === "1.2.840.113549.1.9.3" ||
+                      oid === "1.2.840.113549.1.9.4" ||
+                      oid === "1.2.840.113549.1.9.16.2.47"
+                    ) {
+                      hasMalformedSignedAttrs = true;
+                      if (oid === "1.2.840.113549.1.9.16.2.47") {
+                        hasPadesEssCertIdV2 = true;
+                        hasMalformedEssCertAttr = true;
+                      }
+                    }
+                    continue;
+                  }
+
+                  if (oid === "1.2.840.113549.1.9.3") {
+                    contentTypeCount++;
+                    if (setNode.children && setNode.children.length === 1 && setNode.children[0].tag === 0x06) {
+                      contentTypeOid = decodeOid(cmsBytes, setNode.children[0]);
+                    } else {
+                      hasMalformedSignedAttrs = true;
+                    }
+                  } else if (oid === "1.2.840.113549.1.9.4") {
+                    messageDigestCount++;
+                    if (setNode.children && setNode.children.length === 1 && setNode.children[0].tag === 0x04) {
+                      const oct = setNode.children[0];
+                      if (!messageDigestHex) {
                         messageDigestHex = toHex(cmsBytes.subarray(oct.valueStart, oct.valueStart + oct.length));
                       }
-                    } else if (oid === "1.2.840.113549.1.9.5") {
-                      const setNode = attr.children[1];
-                      if (setNode.children && setNode.children[0]) {
-                        signingTime = decodeAsn1Time(cmsBytes, setNode.children[0]);
-                      }
-                    } else if (oid === "1.2.840.113549.1.9.16.2.47") {
-                      hasPadesEssCertIdV2 = true;
-                      // RFC 5035 §3: SigningCertificateV2 ::= SEQUENCE { certs SEQUENCE OF ESSCertIDv2, ... }
-                      const attrSet = attr.children[1];
-                      const scv2Seq = attrSet?.children?.[0];
+                    } else {
+                      hasMalformedSignedAttrs = true;
+                    }
+                  } else if (oid === "1.2.840.113549.1.9.5") {
+                    if (setNode.children && setNode.children.length === 1) {
+                      signingTime = decodeAsn1Time(cmsBytes, setNode.children[0]);
+                    }
+                  } else if (oid === "1.2.840.113549.1.9.16.2.47") {
+                    essCertIdV2Count++;
+                    hasPadesEssCertIdV2 = true;
+                    if (!setNode.children || setNode.children.length !== 1) {
+                      hasMalformedEssCertAttr = true;
+                    } else {
+                      const scv2Seq = setNode.children[0];
                       const certsSeq = scv2Seq?.tag === 0x30 ? scv2Seq.children?.[0] : null;
                       const firstEss = certsSeq?.tag === 0x30 ? certsSeq.children?.[0] : null;
                       if (firstEss?.tag === 0x30 && firstEss.children && firstEss.children.length >= 1) {
@@ -787,6 +922,15 @@ import Icon from './Icon.astro';
                 }
               }
 
+              if (essCertIdV2Count > 1) {
+                hasMalformedEssCertAttr = true;
+              }
+              if (contentTypeCount !== 1 || messageDigestCount !== 1) {
+                hasMalformedSignedAttrs = true;
+              } else if (eContentTypeOid && contentTypeOid !== eContentTypeOid) {
+                hasMalformedSignedAttrs = true;
+              }
+
               // Tag swap RFC 5652 §5.4: IMPLICIT [0] (0xA0) -> definite-length DER SET OF (0x31)
               taggedAttrs = encodeNodeAsDer(cmsBytes, signedAttrsNode, 0x31);
             }
@@ -812,6 +956,8 @@ import Icon from './Icon.astro';
               digestAlgorithm: OID_HASH[digestOid] || "",
               sigAlgoOid,
               hasSignedAttrs,
+              hasMalformedSignedAttrs,
+              hasMalformedEssCertAttr,
               messageDigestHex,
               signingTime,
               hasPadesEssCertIdV2,
@@ -821,15 +967,10 @@ import Icon from './Icon.astro';
               taggedAttrs,
               sigBytes
             });
-            return;
           }
         }
       }
-
-      if (node.children) node.children.forEach((ch) => walk(ch, depth + 1));
     }
-
-    walk(root);
 
     return { certs, signerInfos };
   }
@@ -1083,10 +1224,15 @@ import Icon from './Icon.astro';
 
         // Hex string <...>
         if (ch === 0x3c) {
+          const hexStart = pos + 1;
           pos++;
           while (pos < scanLimit && latin1Text.charCodeAt(pos) !== 0x3e) pos++;
+          const hexEnd = pos;
           if (pos < scanLimit) pos++;
           if (top && top.arrayDepth === 0) {
+            if (top.expectKey === "/M" && !top.mDateRaw) {
+              top.mDateRaw = decodePdfHexString(latin1Text.slice(hexStart, hexEnd));
+            }
             top.expectKey = null;
             top.lastToken = "<HEX>";
           }
@@ -1110,7 +1256,8 @@ import Icon from './Icon.astro';
           }
           if (top && top.arrayDepth === 0) {
             if (top.expectKey === "/M" && !top.mDateRaw) {
-              top.mDateRaw = latin1Text.slice(strContentStart, Math.max(strContentStart, pos - 1));
+              const rawLiteral = latin1Text.slice(strContentStart, Math.max(strContentStart, pos - 1));
+              top.mDateRaw = unescapePdfLiteralString(rawLiteral);
             }
             top.expectKey = null;
             top.lastToken = "(STR)";
@@ -1307,7 +1454,8 @@ import Icon from './Icon.astro';
     const { cert: matchedCert, sidMatched } = matchCertificateForSigner(certs, si);
     let certHashMatches: boolean | null = null;
     let certSubstitutionDetected = false;
-    let hasMalformedEssCert = false;
+    let hasMalformedEssCert = si.hasMalformedEssCertAttr;
+    const hasMalformedSignedAttrs = si.hasMalformedSignedAttrs;
     let calculatedRangeHashHex = "";
     let hashMatches = false;
     let digestSkippedUnsupported = false;
@@ -1321,7 +1469,8 @@ import Icon from './Icon.astro';
         matchedCert.selfSignatureVerified === null &&
         matchedCert.isSelfSignedSubjectIssuer &&
         matchedCert.spkiBytes.length > 0 &&
-        matchedCert.certSigBytes.length > 0
+        matchedCert.certSigBytes.length > 0 &&
+        matchedCert.certSigAlgoOid !== "1.2.840.113549.1.1.10"
       ) {
         try {
           let certHashName = "SHA-256";
@@ -1380,7 +1529,11 @@ import Icon from './Icon.astro';
       }
 
       if (si.hasPadesEssCertIdV2) {
-        if (si.essCertHashUnsupported) {
+        if (si.hasMalformedEssCertAttr) {
+          certHashMatches = null;
+          certSubstitutionDetected = false;
+          hasMalformedEssCert = true;
+        } else if (si.essCertHashUnsupported) {
           certHashMatches = null;
           certSubstitutionDetected = false;
           hasMalformedEssCert = false;
@@ -1433,9 +1586,13 @@ import Icon from './Icon.astro';
       const keyAlgoOid = matchedCert?.keyAlgoOid || "";
       const curveOid = matchedCert?.curveOid || "";
       const sigAlgoOid = si.sigAlgoOid || "";
+      const impliedSigHash = SIG_ALGO_HASH_MAP[sigAlgoOid] || "";
+      const hashConfusionMismatch = Boolean(impliedSigHash && si.digestAlgorithm && impliedSigHash !== si.digestAlgorithm);
       const isRsaPss = (sigAlgoOid === "1.2.840.113549.1.1.10");
-      const isEcdsa = (keyAlgoOid === "1.2.840.10045.2.1" || sigAlgoOid.startsWith("1.2.840.10045.4."));
-      const isRsa = (keyAlgoOid === "1.2.840.113549.1.1.1" || (sigAlgoOid.startsWith("1.2.840.113549.1.1.") && !isRsaPss));
+      const isKnownEcdsaSig = sigAlgoOid.startsWith("1.2.840.10045.4.") && Boolean(impliedSigHash);
+      const isKnownRsaSig = sigAlgoOid === "1.2.840.113549.1.1.1" || (sigAlgoOid.startsWith("1.2.840.113549.1.1.") && Boolean(impliedSigHash));
+      const isEcdsa = !isRsaPss && (isKnownEcdsaSig || (keyAlgoOid === "1.2.840.10045.2.1" && sigAlgoOid === "1.2.840.10045.2.1"));
+      const isRsa = !isRsaPss && (isKnownRsaSig || (keyAlgoOid === "1.2.840.113549.1.1.1" && sigAlgoOid === "1.2.840.113549.1.1.1"));
 
       const verifyPayload = si.hasSignedAttrs
         ? si.taggedAttrs
@@ -1443,7 +1600,15 @@ import Icon from './Icon.astro';
           ? si.encapDataBytes
           : signedBytes);
 
-      if (isRsaPss) {
+      if (hasMalformedSignedAttrs) {
+        sigAlgorithmLabel = "Atributos CMS malformados";
+        mathSignatureStatus = "INVALID";
+        mathSignatureValid = false;
+      } else if (hashConfusionMismatch) {
+        sigAlgorithmLabel = `Inconsistencia de algoritmo (${impliedSigHash} vs ${si.digestAlgorithm})`;
+        mathSignatureStatus = "INVALID";
+        mathSignatureValid = false;
+      } else if (isRsaPss) {
         sigAlgorithmLabel = "RSA-PSS";
         mathSignatureStatus = "UNSUPPORTED_ALGORITHM";
         mathSignatureValid = null;
@@ -1517,7 +1682,9 @@ import Icon from './Icon.astro';
       }
 
       // Verificación estricta de integridad del digest / TSTInfo
-      if (si.isDocTimeStamp) {
+      if (hasMalformedSignedAttrs) {
+        hashMatches = false;
+      } else if (si.isDocTimeStamp) {
         const pdfImprintOk =
           si.tstMessageImprintHex.length > 0 &&
           calculatedRangeHashHex.length > 0 &&
@@ -1587,6 +1754,7 @@ import Icon from './Icon.astro';
       certHashMatches,
       certSubstitutionDetected,
       hasMalformedEssCert,
+      hasMalformedSignedAttrs,
       calculatedRangeHashHex,
       hashMatches,
       digestSkippedUnsupported,
@@ -1700,6 +1868,7 @@ import Icon from './Icon.astro';
       let certHashMatches: boolean | null = null;
       let certSubstitutionDetected = false;
       let hasMalformedEssCert = false;
+      let hasMalformedSignedAttrs = false;
       let sidMatched = false;
       let matchedCert: ExtractedCert | null = null;
       let signerInfo: ExtractedSignerInfo | null = null;
@@ -1742,6 +1911,7 @@ import Icon from './Icon.astro';
         sidMatched = perSignerResults.every((r) => r.sidMatched);
         certSubstitutionDetected = perSignerResults.some((r) => r.certSubstitutionDetected);
         hasMalformedEssCert = perSignerResults.some((r) => r.hasMalformedEssCert);
+        hasMalformedSignedAttrs = perSignerResults.some((r) => r.hasMalformedSignedAttrs);
         certHashMatches = perSignerResults.some((r) => r.certHashMatches === false)
           ? false
           : perSignerResults.some((r) => r.certHashMatches === true)
@@ -1750,7 +1920,8 @@ import Icon from './Icon.astro';
         isSha1 = perSignerResults.some(
           (r) =>
             r.signerInfo.digestAlgorithm === "SHA-1" ||
-            (r.signerInfo.isDocTimeStamp && r.signerInfo.tstHashAlgo === "SHA-1")
+            (r.signerInfo.isDocTimeStamp && r.signerInfo.tstHashAlgo === "SHA-1") ||
+            SIG_ALGO_HASH_MAP[r.signerInfo.sigAlgoOid] === "SHA-1"
         );
 
         if (perSignerResults.some((r) => r.mathSignatureStatus === "INVALID")) {
@@ -1809,6 +1980,7 @@ import Icon from './Icon.astro';
         certHashMatches,
         certSubstitutionDetected,
         hasMalformedEssCert,
+        hasMalformedSignedAttrs,
         sidMatched,
         isSha1,
         rsaKeyBits,
@@ -1953,8 +2125,10 @@ import Icon from './Icon.astro';
       const hasGapTampering = signatures.some(s => !s.gapIntegrityValid);
       const hasCertSubstitution = signatures.some(s => s.certSubstitutionDetected);
       const hasMalformedEssCert = signatures.some(s => s.hasMalformedEssCert);
+      const hasMalformedSignedAttrs = signatures.some(s => s.hasMalformedSignedAttrs);
       const hasUnsupportedAlgorithm = signatures.some(s => s.mathSignatureStatus === "UNSUPPORTED_ALGORITHM");
       const hasSha1 = signatures.some(s => s.isSha1);
+      const hasWeakRsaKey = signatures.some(s => s.isWeakRsaKey);
 
       // Trailing data o revisiones no amparadas por firma posterior
       const latestSig = signatures[signatures.length - 1];
@@ -1962,11 +2136,13 @@ import Icon from './Icon.astro';
       const hasUncoveredNonLatest = signatures.some(s => !s.isLatestSignature && !s.isEnclosedBySubsequent);
       const hasSidMismatch = signatures.some(s => !s.sidMatched);
 
-      if (hasCorruptedHash || hasFailedMath || hasGapTampering || hasCertSubstitution || hasMalformedEssCert) {
+      if (hasCorruptedHash || hasFailedMath || hasGapTampering || hasCertSubstitution || hasMalformedEssCert || hasMalformedSignedAttrs) {
         statusBanner.className = "mt-6 p-5 rounded-xl border bg-red-50 border-red-300 text-red-950 flex items-start gap-4";
         renderStatusIcon("text-red-600", "error");
         statusTitle.textContent = "Alerta: Integridad Criptográfica Comprometida o Manipulación Detectada";
-        statusDesc.textContent = hasMalformedEssCert
+        statusDesc.textContent = hasMalformedSignedAttrs
+          ? "Se ha detectado un bloque de atributos autenticados CMS (signedAttrs) inválido, ausente o duplicado según RFC 5652."
+          : hasMalformedEssCert
           ? "Se ha detectado un atributo SigningCertificateV2 malformado en los atributos autenticados (la vinculación del certificado no es verificable)."
           : hasCertSubstitution
           ? "El certificado incluido en el documento no coincide con el hash firmado en el atributo SigningCertificateV2 (ESSCertIDv2)."
@@ -2003,6 +2179,11 @@ import Icon from './Icon.astro';
         renderStatusIcon("text-amber-600", "warn");
         statusTitle.textContent = "Firma Criptográfica Íntegra con Algoritmo SHA-1 (Legado)";
         statusDesc.textContent = "La integridad matemática coincide con el archivo original, pero la firma utiliza el algoritmo hash SHA-1 (160 bits), en desuso y desaconsejado formalmente por el Esquema Nacional de Seguridad (ENS) y el reglamento eIDAS.";
+      } else if (hasWeakRsaKey) {
+        statusBanner.className = "mt-6 p-5 rounded-xl border bg-amber-50 border-amber-300 text-amber-950 flex items-start gap-4";
+        renderStatusIcon("text-amber-600", "warn");
+        statusTitle.textContent = "Advertencia: Clave RSA Débil (< 2048 bits)";
+        statusDesc.textContent = "La integridad matemática coincide con el archivo original, pero al menos un certificado emplea una longitud de clave RSA inferior a 2048 bits, considerada criptográficamente débil según el Esquema Nacional de Seguridad (ENS) y eIDAS.";
       } else {
         // Estado Neutro Slate (Verificación Matemática Local comprobada, sin triunfalismo)
         statusBanner.className = "mt-6 p-5 rounded-xl border bg-slate-100 border-slate-300 text-slate-900 flex items-start gap-4";
@@ -2028,7 +2209,12 @@ import Icon from './Icon.astro';
         const orgName = subj.O || "Persona Física / Particular";
         const issuerName = iss.CN || iss.O || "Autoridad de Certificación Declarada (CA)";
 
-        const isSelfSignedVerified = (sig.matchedCert?.isSelfSignedSubjectIssuer && sig.matchedCert?.selfSignatureVerified === true);
+        const isSelfSignedVerified = Boolean(
+          sig.matchedCert?.isSelfSignedSubjectIssuer &&
+          (sig.matchedCert?.selfSignatureVerified === true ||
+            (sig.matchedCert?.selfSignatureVerified === null &&
+              sig.matchedCert?.certSigAlgoOid === "1.2.840.113549.1.1.10"))
+        );
         const caTrustStatus = isSelfSignedVerified
           ? "Autofirmado: ninguna autoridad respalda esta identidad"
           : "Emisor no verificado contra listas de confianza (LOTL/TSL) ni OCSP/CRL";
@@ -2091,9 +2277,11 @@ import Icon from './Icon.astro';
         let badgeLabel = "✓ Integridad Matemática Comprobada";
 
         const hashCorruptedOnCard = !sig.hashMatches && !sig.digestSkippedUnsupported;
-        if (sig.mathSignatureStatus === "INVALID" || hashCorruptedOnCard || !sig.gapIntegrityValid || sig.certSubstitutionDetected || sig.hasMalformedEssCert) {
+        if (sig.mathSignatureStatus === "INVALID" || hashCorruptedOnCard || !sig.gapIntegrityValid || sig.certSubstitutionDetected || sig.hasMalformedEssCert || sig.hasMalformedSignedAttrs) {
           badgeClass = "bg-red-100 text-red-800";
-          badgeLabel = sig.hasMalformedEssCert
+          badgeLabel = sig.hasMalformedSignedAttrs
+            ? "✕ Atributos CMS Inválidos (RFC 5652)"
+            : sig.hasMalformedEssCert
             ? "✕ Atributo PAdES Malformado o No Verificable"
             : "✕ Firma Inválida o Manipulada";
         } else if (sig.isLatestSignature && !sig.coversEntireFile) {
@@ -2108,6 +2296,9 @@ import Icon from './Icon.astro';
         } else if (sig.isSha1) {
           badgeClass = "bg-amber-100 text-amber-800";
           badgeLabel = "⚠ Algoritmo SHA-1 (Legado)";
+        } else if (sig.isWeakRsaKey) {
+          badgeClass = "bg-amber-100 text-amber-800";
+          badgeLabel = "⚠ Clave RSA Débil (< 2048 bits)";
         } else if (sig.isHistoricalRevision) {
           if (sig.isEnclosedBySubsequent) {
             badgeClass = "bg-slate-200 text-slate-700";

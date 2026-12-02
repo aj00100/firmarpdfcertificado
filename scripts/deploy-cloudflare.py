@@ -11,12 +11,14 @@ Enforces the Mandatory Pre-Deploy Verification Gate before uploading:
 """
 
 import argparse
+import base64
 import hashlib
 import json
 import os
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
 PROJECT_NAME = "firmarpdfcertificado"
@@ -43,10 +45,25 @@ def resolve_wrangler_bin() -> str:
     return shutil.which("wrangler") or "wrangler"
 
 
-def resolve_cf_account_id(email: str, key: str, zone_id: str) -> str:
+def build_cf_headers(api_token: str, email: str, key: str) -> dict[str, str]:
+    if api_token:
+        return {
+            "Authorization": f"Bearer {api_token}",
+            "Content-Type": "application/json",
+            "User-Agent": "firmarpdfcertificado-deploy/1.0",
+        }
+    return {
+        "X-Auth-Email": email,
+        "X-Auth-Key": key,
+        "Content-Type": "application/json",
+        "User-Agent": "firmarpdfcertificado-deploy/1.0",
+    }
+
+
+def resolve_cf_account_id(api_token: str, email: str, key: str, zone_id: str) -> str:
     req = urllib.request.Request(
         f"https://api.cloudflare.com/client/v4/zones/{zone_id}",
-        headers={"X-Auth-Email": email, "X-Auth-Key": key, "Content-Type": "application/json"},
+        headers=build_cf_headers(api_token, email, key),
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         data = json.loads(resp.read().decode("utf-8"))
@@ -72,6 +89,81 @@ def run_checked(cmd: list[str], label: str) -> None:
         sys.exit(res.returncode)
 
 
+def verify_slsa_via_github_api(repo_slug: str, manifest_sha: str, head_sha: str, ci_run_url: str) -> bool:
+    api_url = f"https://api.github.com/repos/{repo_slug}/attestations/sha256:{manifest_sha}"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "firmarpdfcertificado-deploy-gate/1.0",
+    }
+    gh_token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN", "")
+    if gh_token:
+        headers["Authorization"] = f"Bearer {gh_token}"
+
+    try:
+        req = urllib.request.Request(api_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        print(f"❌ GitHub Attestations REST API returned HTTP {e.code} for {repo_slug} sha256:{manifest_sha[:12]}...")
+        return False
+    except Exception as e:
+        print(f"❌ GitHub Attestations REST API request failed: {e}")
+        return False
+
+    attestations = data.get("attestations") or []
+    if not isinstance(attestations, list) or not attestations:
+        print(f"❌ No SLSA attestations found via GitHub API for sha256:{manifest_sha[:12]}...")
+        return False
+
+    expected_repo_url = f"https://github.com/{repo_slug}"
+    for entry in attestations:
+        bundle = entry.get("bundle") or {}
+        dsse = bundle.get("dsseEnvelope") or {}
+        payload_b64 = dsse.get("payload", "")
+        if not payload_b64 or not bundle.get("verificationMaterial") or not dsse.get("signatures"):
+            continue
+        try:
+            stmt = json.loads(base64.b64decode(payload_b64).decode("utf-8"))
+        except Exception:
+            continue
+
+        if stmt.get("predicateType") != "https://slsa.dev/provenance/v1":
+            continue
+
+        subjects = stmt.get("subject") or []
+        subject_ok = any((s.get("digest") or {}).get("sha256") == manifest_sha for s in subjects)
+        if not subject_ok:
+            continue
+
+        pred = stmt.get("predicate") or {}
+        build_def = pred.get("buildDefinition") or {}
+        wf = (build_def.get("externalParameters") or {}).get("workflow") or {}
+        if (
+            wf.get("ref") != "refs/heads/main"
+            or wf.get("repository") != expected_repo_url
+            or wf.get("path") != ".github/workflows/ci-build-and-attest.yml"
+        ):
+            continue
+
+        deps = build_def.get("resolvedDependencies") or []
+        commit_ok = any((d.get("digest") or {}).get("gitCommit") == head_sha for d in deps)
+        if not commit_ok:
+            continue
+
+        inv_id = ((pred.get("runDetails") or {}).get("metadata") or {}).get("invocationId", "")
+        if ci_run_url and inv_id and not inv_id.startswith(ci_run_url):
+            continue
+
+        print(
+            f"✅ GitHub Attestations REST API verified SLSA v1 provenance: "
+            f"commit={head_sha[:7]} workflow={wf.get('path')} invocation={inv_id}"
+        )
+        return True
+
+    print("❌ GitHub Attestations REST API returned records, but none matched SLSA v1 / refs/heads/main / commitSha.")
+    return False
+
+
 def verify_predeploy_gate(branch: str, allow_local_preview: bool) -> None:
     if branch == "main" and allow_local_preview:
         print("❌ --allow-local-preview cannot be used on production branch 'main'.")
@@ -85,6 +177,13 @@ def verify_predeploy_gate(branch: str, allow_local_preview: bool) -> None:
         manifest = json.load(f)
 
     if branch == "main":
+        dirty = subprocess.check_output(
+            ["git", "status", "--porcelain"], cwd=PROJECT_DIR, text=True
+        ).strip()
+        if dirty:
+            print("❌ Refusing production deploy from dirty working tree. Commit or stash changes first.")
+            sys.exit(1)
+
         head_branch = subprocess.check_output(
             ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=PROJECT_DIR, text=True
         ).strip()
@@ -115,22 +214,41 @@ def verify_predeploy_gate(branch: str, allow_local_preview: bool) -> None:
             parts = manifest["ciRunUrl"].split("github.com/")[-1].split("/")
             if len(parts) >= 2:
                 repo_slug = f"{parts[0]}/{parts[1]}"
+
+        manifest_sha = sha256_file(MANIFEST_PATH)
         if gh_bin and repo_slug:
             attest_cmd = [gh_bin, "attestation", "verify", MANIFEST_PATH, "-R", repo_slug]
             if os.path.isfile(bundle_path):
                 attest_cmd.extend(["--bundle", bundle_path])
             run_checked(attest_cmd, "GitHub SLSA attestation signature check")
-        elif os.environ.get("REQUIRE_SLSA_CLI") == "1":
-            print("❌ REQUIRE_SLSA_CLI=1 set, but 'gh' CLI or GitHub repo slug is unavailable.")
-            sys.exit(1)
+        elif repo_slug and verify_slsa_via_github_api(repo_slug, manifest_sha, head_sha, manifest.get("ciRunUrl", "")):
+            pass
+        elif os.environ.get("ALLOW_UNVERIFIED_SLSA") == "1":
+            print("⚠️ ALLOW_UNVERIFIED_SLSA=1 set: bypassing failed/unavailable SLSA attestation verification.")
         else:
-            print("⚠️ GitHub CLI (gh) not found; skipping offline SLSA signature check (manifest SHA-256 & git HEAD verified).")
+            print("❌ Refusing production deploy: SLSA attestation verification failed (set ALLOW_UNVERIFIED_SLSA=1 only for emergency break-glass).")
+            sys.exit(1)
+
+    # Reject unexpected files in dist/_astro/ and forbid dist/functions/
+    if os.path.exists(os.path.join(DIST_DIR, "functions")):
+        print("❌ Refusing deploy: unexpected dist/functions/ directory detected.")
+        sys.exit(1)
 
     # Verify all manifest SHA-256 digests against dist/ bytes on disk
     bundle_digests = manifest.get("bundleDigests", {})
     if "_headers" not in bundle_digests:
         print("❌ Manifest missing _headers digest.")
         sys.exit(1)
+
+    astro_dir = os.path.join(DIST_DIR, "_astro")
+    if os.path.isdir(astro_dir):
+        expected_astro = {k for k in bundle_digests if k.startswith("/_astro/")}
+        actual_astro = {f"/_astro/{f}" for f in os.listdir(astro_dir)}
+        extra_astro = actual_astro - expected_astro
+        if extra_astro:
+            print(f"❌ Refusing deploy: unexpected unlisted files in dist/_astro/: {sorted(extra_astro)}")
+            sys.exit(1)
+
     for asset_rel, info in bundle_digests.items():
         disk_path = os.path.join(DIST_DIR, asset_rel.lstrip("/"))
         if not os.path.isfile(disk_path):
@@ -169,36 +287,39 @@ def main():
         print("✅ --verify-only completed cleanly.")
         return
 
-    if not os.path.exists(CF_CREDS_FILE):
-        print(f"❌ Error: Credentials file {CF_CREDS_FILE} not found.")
+    creds = {}
+    if os.path.exists(CF_CREDS_FILE):
+        with open(CF_CREDS_FILE, "r", encoding="utf-8") as f:
+            creds = json.load(f)
+
+    api_token = os.environ.get("CLOUDFLARE_API_TOKEN") or creds.get("api_token", "")
+    email = os.environ.get("CLOUDFLARE_EMAIL") or creds.get("email", "")
+    key = os.environ.get("CLOUDFLARE_API_KEY") or creds.get("api_key", "")
+    zone_id = os.environ.get("CLOUDFLARE_ZONE_ID") or creds.get("zone_id", "")
+
+    if not zone_id or (not api_token and (not email or not key)):
+        print("❌ Error: Missing zone_id or Cloudflare auth (CLOUDFLARE_API_TOKEN or email+api_key).")
         sys.exit(1)
 
-    with open(CF_CREDS_FILE, "r", encoding="utf-8") as f:
-        creds = json.load(f)
-
-    email = creds.get("email", os.environ.get("CLOUDFLARE_EMAIL", ""))
-    key = creds.get("api_key", os.environ.get("CLOUDFLARE_API_KEY", ""))
-    zone_id = creds.get("zone_id") or os.environ.get("CLOUDFLARE_ZONE_ID", "")
-
-    if not email or not key or not zone_id:
-        print("❌ Error: Missing email, api_key, or zone_id in Cloudflare credentials/env.")
-        sys.exit(1)
-
-    account_id = creds.get("account_id") or os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+    account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID") or creds.get("account_id", "")
     if not account_id:
-        account_id = resolve_cf_account_id(email, key, zone_id)
+        account_id = resolve_cf_account_id(api_token, email, key, zone_id)
     if not account_id:
         print("❌ Error: Unable to resolve CLOUDFLARE_ACCOUNT_ID from credentials or Cloudflare API.")
         sys.exit(1)
 
     wrangler_bin = resolve_wrangler_bin()
-    print(f"🚀 Deploying verified dist/ to Cloudflare Pages (--branch={args.branch}) via Wrangler...")
+    auth_mode = "API Token (Bearer)" if api_token else "Email + API Key"
+    print(f"🚀 Deploying verified dist/ to Cloudflare Pages (--branch={args.branch}, {auth_mode}) via Wrangler...")
     env = os.environ.copy()
-    env.update({
-        "CLOUDFLARE_API_KEY": key,
-        "CLOUDFLARE_EMAIL": email,
-        "CLOUDFLARE_ACCOUNT_ID": account_id,
-    })
+    env["CLOUDFLARE_ACCOUNT_ID"] = account_id
+    if api_token:
+        env["CLOUDFLARE_API_TOKEN"] = api_token
+        env.pop("CLOUDFLARE_API_KEY", None)
+        env.pop("CLOUDFLARE_EMAIL", None)
+    else:
+        env["CLOUDFLARE_API_KEY"] = key
+        env["CLOUDFLARE_EMAIL"] = email
 
     cmd = [
         wrangler_bin,
@@ -214,11 +335,7 @@ def main():
 
     if args.branch == "main":
         print("\n🧹 Purging Cloudflare Edge Cache...")
-        headers = {
-            "X-Auth-Email": email,
-            "X-Auth-Key": key,
-            "Content-Type": "application/json"
-        }
+        headers = build_cf_headers(api_token, email, key)
         data = json.dumps({"purge_everything": True}).encode("utf-8")
         req = urllib.request.Request(
             f"https://api.cloudflare.com/client/v4/zones/{zone_id}/purge_cache",

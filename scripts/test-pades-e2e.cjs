@@ -492,7 +492,7 @@ async function runE2eTests() {
   }).outputFiles[0].text;
 
   // Helper to execute bundled signer.worker.ts in an isolated worker shim
-  async function invokeSignerWorker(pdfBuffer, p12Buffer, password, stampConfig = {}) {
+  async function invokeSignerWorker(pdfBuffer, p12Buffer, password, stampConfig = {}, allowUnverifiedMac = false) {
     return await new Promise((resolve, reject) => {
       const mockSelf = {
         onmessage: null,
@@ -508,7 +508,7 @@ async function runE2eTests() {
         return;
       }
       Promise.resolve(
-        mockSelf.onmessage({ data: { pdfBuffer, p12Buffer, password, stampConfig } })
+        mockSelf.onmessage({ data: { pdfBuffer, p12Buffer, password, stampConfig, allowUnverifiedMac } })
       ).catch(reject);
     });
   }
@@ -835,7 +835,7 @@ print("  pyHanko strict [PASS]: Co-signed PDF with missing AcroForm /Fields vali
       const obj = stampDoc.context.lookup(r);
       const raw = obj.getContents ? obj.getContents() : obj.contents;
       let txt = Buffer.from(raw).toString('latin1');
-      if (!txt.includes('Fecha:')) {
+      if (!txt.includes('Fecha local (sin TSA):')) {
         try { txt = zlib.inflateSync(Buffer.from(raw)).toString('latin1'); } catch {}
       }
       decodedStreams.push(txt);
@@ -843,7 +843,7 @@ print("  pyHanko strict [PASS]: Co-signed PDF with missing AcroForm /Fields vali
     const allStampText = decodedStreams
       .join('\n')
       .replace(/<([0-9A-Fa-f]+)>/g, (_, hex) => Buffer.from(hex, 'hex').toString('latin1'));
-    if (!allStampText.includes('Fecha: 15/07/2026, 14:00:00 CEST') || !allStampText.includes('Fecha: 01/12/2026, 13:00:00 CET')) {
+    if (!allStampText.includes('Fecha local (sin TSA): 15/07/2026, 14:00:00 CEST') || !allStampText.includes('Fecha local (sin TSA): 01/12/2026, 13:00:00 CET')) {
       throw new Error(`Expected Europe/Madrid timestamps (14:00:00 CEST and 13:00:00 CET) inside stamp streams, got:\n${allStampText}`);
     }
     console.log(' [PASS] Visual stamp formats Europe/Madrid CET (winter) & CEST (summer) accurately');
@@ -1122,14 +1122,35 @@ print("  pyHanko strict [PASS]: Co-signed PDF with missing AcroForm /Fields vali
     twoPageDoc.addPage([595, 842]).drawText('Page 2');
     const twoPageBytes = await twoPageDoc.save({ useObjectStreams: false });
 
+    // J0: -nomac PKCS#12 MUST fail closed by default with sign_err_unverified_mac
+    let unverifiedMacCode = '';
+    try {
+      await invokeSignerWorker(
+        twoPageBytes.buffer.slice(twoPageBytes.byteOffset, twoPageBytes.byteOffset + twoPageBytes.byteLength),
+        kP12Buf.buffer.slice(kP12Buf.byteOffset, kP12Buf.byteOffset + kP12Buf.byteLength),
+        'test1234',
+        { pageIndex: -1, position: 'bottom-right' }
+      );
+    } catch (e) {
+      unverifiedMacCode = String(e.message || e);
+    }
+    if (!unverifiedMacCode.startsWith('sign_err_unverified_mac:')) {
+      throw new Error(`Expected sign_err_unverified_mac on -nomac P12 by default, got: "${unverifiedMacCode}"`);
+    }
+
+    // J1: Explicit allowUnverifiedMac=true allows signing with integrity='unverified' + K/L/M NIF + pageIndex clamp
     const resNegIdx = await invokeSignerWorker(
       twoPageBytes.buffer.slice(twoPageBytes.byteOffset, twoPageBytes.byteOffset + twoPageBytes.byteLength),
       kP12Buf.buffer.slice(kP12Buf.byteOffset, kP12Buf.byteOffset + kP12Buf.byteLength),
       'test1234',
-      { pageIndex: -1, position: 'bottom-right' }
+      { pageIndex: -1, position: 'bottom-right' },
+      true
     );
     if (resNegIdx.metadata.nif !== 'K0867756N') {
       throw new Error(`Expected K/L/M NIF K0867756N in metadata, got "${resNegIdx.metadata.nif}"`);
+    }
+    if (resNegIdx.metadata.integrity !== 'unverified') {
+      throw new Error(`Expected metadata.integrity === "unverified", got "${resNegIdx.metadata.integrity}"`);
     }
     const auditNeg = await auditPdfBuffer({
       arrayBuffer: async () => resNegIdx.signedPdf,

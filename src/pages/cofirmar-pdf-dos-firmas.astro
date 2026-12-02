@@ -63,7 +63,7 @@ const faqs = [
           ¿Qué es la Cofirma PDF y cómo funciona técnicamente sin romper la firma anterior?
         </h2>
         <p>
-          En la administración electrónica española y en el derecho contractual, se denomina <strong>cofirma (o firma múltiple en paralelo/secuencial)</strong> a la acción por la cual dos o más personas físicas o jurídicas estampan su firma electrónica cualificada sobre un mismo documento PDF para manifestar su consentimiento bilateral o plurilateral.
+          En la administración electrónica española y en el derecho contractual, se denomina <strong>cofirma (o firma múltiple en paralelo/secuencial)</strong> a la acción por la cual dos o más personas físicas o jurídicas estampan su firma electrónica avanzada PAdES-B-B basada en certificado digital (sin alterar las firmas previas) sobre un mismo documento PDF para manifestar su consentimiento bilateral o plurilateral.
         </p>
         <p>
           Desde el punto de vista criptográfico, una firma digital PAdES protege un rango exacto de bytes del archivo (definido en el vector <code>/ByteRange [0 L1 O2 L2]</code>). Si un segundo firmante abre ese PDF en un editor que modifica o reordena los objetos originales del archivo, el hash SHA-256 del primer firmante se invalida inmediatamente. Para evitarlo, nuestro motor utiliza la técnica de <strong>Actualización Incremental (Incremental Save)</strong> especificada en la norma <strong>ETSI EN 319 142-1</strong>: conserva intactos hasta el último byte del PDF firmado originalmente y anexa al final del fichero una nueva revisión con el diccionario <code>/Sig</code> y el sello visual del segundo firmante.

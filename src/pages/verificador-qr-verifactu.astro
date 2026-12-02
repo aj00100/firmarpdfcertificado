@@ -309,10 +309,41 @@ const faqs = [
       </section>
     </div>
   </article>
-</ToolLayout>
 
 <script>
-  import { auditVerifactuQrUrl, extractVerifactuUrlsFromPdfBytes } from '../utils/verifactu-qr';
+  import VerifactuPdfWorker from '../workers/verifactu-pdf.worker.ts?worker';
+  import { auditVerifactuQrUrl } from '../utils/verifactu-qr';
+
+  async function extractVerifactuPdfInBackground(pdfBuffer: ArrayBuffer): Promise<string[]> {
+    if (typeof Worker === 'undefined') {
+      const bytes = new Uint8Array(pdfBuffer);
+      try {
+        const { extractVerifactuUrlsFromPdfBytes } = await import('../utils/verifactu-pdf');
+        return extractVerifactuUrlsFromPdfBytes(bytes);
+      } finally {
+        try {
+          bytes.fill(0);
+        } catch {}
+      }
+    }
+
+    return new Promise<string[]>((resolve, reject) => {
+      const worker = new VerifactuPdfWorker();
+      worker.onmessage = (e: MessageEvent<{ status: 'done' | 'error'; urls?: string[]; error?: string }>) => {
+        worker.terminate();
+        if (e.data?.status === 'done' && Array.isArray(e.data.urls)) {
+          resolve(e.data.urls);
+        } else {
+          reject(new Error(e.data?.error || 'Error al analizar los flujos del PDF.'));
+        }
+      };
+      worker.onerror = (err) => {
+        worker.terminate();
+        reject(new Error(err?.message || 'Error en el worker local al leer el PDF.'));
+      };
+      worker.postMessage({ pdfBuffer }, [pdfBuffer]);
+    });
+  }
 
   const urlInput = document.getElementById('vf-url-input') as HTMLTextAreaElement;
   const auditBtn = document.getElementById('vf-audit-btn') as HTMLButtonElement;
@@ -463,19 +494,28 @@ const faqs = [
     }
 
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-      const buf = new Uint8Array(await file.arrayBuffer());
-      const urls = extractVerifactuUrlsFromPdfBytes(buf);
-      if (urls.length > 0) {
-        urlInput.value = urls[0];
-        fileSub.textContent =
-          urls.length > 1
-            ? `✅ ${urls.length} URLs AEAT encontradas en el PDF. Selecciona cualquiera abajo:`
-            : `✅ URL AEAT encontrada en el PDF (1).`;
-        renderMultiQrChoices(urls);
-        runAudit(urls[0]);
-      } else {
+      try {
+        const buf = await file.arrayBuffer();
+        const urls = await extractVerifactuPdfInBackground(buf);
+        if (urls.length > 0) {
+          urlInput.value = urls[0];
+          fileSub.textContent =
+            urls.length > 1
+              ? `✅ ${urls.length} URLs AEAT encontradas en el PDF. Selecciona cualquiera abajo:`
+              : `✅ URL AEAT encontrada en el PDF (1).`;
+          renderMultiQrChoices(urls);
+          runAudit(urls[0]);
+        } else {
+          fileSub.textContent = '⚠️ Sin enlace de texto ValidarQR detectado.';
+          setStatus(
+            'No se detectó un enlace de texto/anotación ValidarQR en el PDF (si el QR está incrustado como imagen rasterizada, sube una captura PNG/JPG del QR o pega la URL decodificada).',
+            true
+          );
+        }
+      } catch {
+        fileSub.textContent = '❌ No se pudo leer el PDF localmente.';
         setStatus(
-          'No se detectó un enlace de texto/anotación ValidarQR en el PDF (si el QR está incrustado como imagen rasterizada, sube una captura PNG/JPG del QR o pega la URL decodificada).',
+          'No se pudo leer el PDF localmente en tu navegador. Verifica que no esté cifrado ni dañado.',
           true
         );
       }
@@ -585,3 +625,4 @@ const faqs = [
     });
   });
 </script>
+</ToolLayout>

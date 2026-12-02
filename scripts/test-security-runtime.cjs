@@ -91,7 +91,7 @@ function resolveImports(entryRelPath, visited = new Set()) {
   }
 
   // Also detect Vite compiled worker asset references inside bundle string literals
-  const workerRe = /\/_astro\/(?:signer|cert-checker)\.worker-[A-Za-z0-9_-]+\.js/g;
+  const workerRe = /\/_astro\/(?:signer|cert-checker|verifactu-pdf)\.worker-[A-Za-z0-9_-]+\.js/g;
   while ((m = workerRe.exec(code)) !== null) {
     const workerRel = m[0].slice(1);
     if (fs.existsSync(path.join(distDir, workerRel))) {
@@ -194,7 +194,7 @@ for (const file of blogHelpHtmls) {
   const rel = path.relative(distDir, file);
   assert(!/<input[^>]*type=["']file["']/i.test(html), `${rel}: editorial/help must NOT contain <input type="file">`);
   assert(!/cert-password/i.test(html), `${rel}: editorial/help must NOT contain certificate password input`);
-  assert(!/(?:signer|cert-checker)\.worker/i.test(html), `${rel}: editorial/help must NOT reference worker bundles`);
+  assert(!/(?:signer|cert-checker|verifactu-pdf)\.worker/i.test(html), `${rel}: editorial/help must NOT reference worker bundles`);
   assert(!/arrastra tu pdf|arrastra tu documento aquí|aquí mismo en 3 segundos|en esta misma página/i.test(html), `${rel}: editorial/help must NOT keep outdated drag-and-drop/inline uploader UI copy`);
   assert(html.includes('__loadFirmarGA'), `${rel}: editorial/help must retain Consent Mode GA4 stub`);
 }

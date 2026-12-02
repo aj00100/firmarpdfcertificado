@@ -226,7 +226,7 @@ const resolvedSubtitle =
             Sitio estático compilado con <strong>Astro</strong> y servido desde <strong>Cloudflare Pages</strong>, sin backend propio de procesamiento. Tu PDF, tu certificado digital y tu contraseña se procesan al 100% en local en tu navegador, sin Google Analytics, sin telemetría de errores y bajo una cabecera HTTP <code>Content-Security-Policy</code> estricta (sin <code>'unsafe-inline'</code> ni CDN externos). Al abrir la web solo se descargan archivos estáticos (donde Cloudflare Pages puede tratar metadatos estándar como la IP); abre <strong>Red / Network</strong> antes de pulsar firmar y comprueba que la aplicación no envía archivos ni claves.
           </p>
           <p class="text-[11px] text-emerald-900">
-            <strong>Verificación criptográfica reproducible:</strong> Compilado en GitHub Actions con atestación <strong>SLSA Build Level 2</strong>, hashes SHA-256 públicos en <code>/.well-known/runtime-manifest.json</code> y pruebas deterministas RFC 9879 / <code>pyHanko</code> en el dominio oficial <code>https://firmarpdfcertificado.com</code>. <strong>Custodia de tu clave privada:</strong> Nunca envíes ni compartas tu archivo <code>.p12/.pfx</code>, tu clave privada o tu contraseña por correo electrónico ni chats (nuestro soporte jamás te los solicitará).
+            <strong>Procedencia verificada en CI:</strong> Compilado en GitHub Actions con atestación <strong>SLSA Build Level 2</strong>, hashes SHA-256 públicos en <code>/.well-known/runtime-manifest.json</code> y pruebas deterministas RFC 9879 / <code>pyHanko</code> y modo offline (<code>setOffline(true)</code>) en el dominio oficial <code>https://firmarpdfcertificado.com</code>. <strong>Custodia de tu clave privada:</strong> Nunca envíes ni compartas tu archivo <code>.p12/.pfx</code>, tu clave privada o tu contraseña por correo electrónico ni chats (nuestro soporte jamás te los solicitará).
           </p>
         </div>
       </div>
@@ -306,9 +306,9 @@ const resolvedSubtitle =
     <div class="border border-slate-200 rounded-2xl p-4 bg-white">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
         <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-          Vista Previa del Sello Administrativo Oficial (Requerido por AEAT / Red.es)
+          Vista Previa del Sello Visual de Firma (Informativo)
         </span>
-        <span class="text-[11px] text-blue-700 font-semibold">Formato Rectangular Homologado</span>
+        <span class="text-[11px] text-blue-700 font-semibold">Diseño Rectangular Administrativo</span>
       </div>
       <div class="stamp-preview-paper max-w-md bg-[#f7faff] border-[1.5px] border-[#1e3a8a] border-l-[5px] p-3 rounded font-sans text-left shadow-2xs text-slate-900">
         <p class="text-[10px] font-bold text-[#1e3a8a] tracking-wide uppercase">
@@ -321,16 +321,36 @@ const resolvedSubtitle =
           NIF/NIE: <span id="preview-nif">[EXTRAÍDO AUTOMÁTICAMENTE]</span> | <span id="preview-role-text">Emisor: FNMT-RCM</span>
         </p>
         <p class="text-[10px] text-slate-700 tabular-nums">
-          Fecha: <span id="preview-date">--/--/----</span> <span id="preview-tz">CET</span> · Huella SHA-256 incluida
+          Fecha local (sin TSA): <span id="preview-date">--/--/----</span> <span id="preview-tz">CET</span> · Huella SHA-256 incluida
         </p>
         <p class="text-[9px] text-slate-500 mt-1" id="preview-reason-text">
           Firma digital conforme a eIDAS y Ley 6/2020
         </p>
       </div>
+      <p class="text-[11px] text-slate-500 mt-2">
+        La firma PAdES-B-B registra el reloj local del dispositivo sin realizar llamadas de red a autoridades de sellado de tiempo (TSA), preservando la privacidad 100% offline.
+      </p>
     </div>
 
     <!-- Status / Error Alert Box -->
     <div id="status-box" class="hidden rounded-xl p-4 text-sm font-medium"></div>
+
+    <!-- Explicit Opt-In Panel for PKCS#12 Containers Without Verifiable MAC -->
+    <div id="unverified-mac-panel" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 space-y-2.5 text-left">
+      <p class="font-bold text-amber-900">
+        ⚠️ Contenedor PKCS#12 sin MAC de integridad verificable
+      </p>
+      <p>
+        Este archivo <code>.p12/.pfx</code> carece de código de autenticación de mensajes (MAC) verificable. Un archivo manipulado podría alterar la cadena de certificados embebida sin que falle la contraseña. Compruébalo antes de continuar.
+      </p>
+      <label class="flex items-start gap-2 cursor-pointer font-semibold text-amber-900">
+        <input id="allow-unverified-mac-checkbox" type="checkbox" class="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500" />
+        <span>Asumo el riesgo de integridad y autorizo firmar con este contenedor sin MAC verificable</span>
+      </label>
+      <button id="retry-unverified-mac-btn" type="button" disabled class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs cursor-pointer transition-colors">
+        Firmar igualmente con advertencia
+      </button>
+    </div>
 
     <!-- Signed Result, Micro-Feedback & VeriFactu RDL 43/2026 B2B Hook -->
     <div id="result-container" class="hidden space-y-5 pt-2">
@@ -343,6 +363,7 @@ const resolvedSubtitle =
           <p class="text-xs text-emerald-700" id="signed-meta-summary">
             Firma criptográfica incrustada con sello administrativo oficial.
           </p>
+          <p id="signed-mac-warning" class="hidden text-xs font-semibold text-amber-900 bg-amber-100 border border-amber-300 rounded-lg px-2.5 py-1 mt-1"></p>
         </div>
         <a
           id="download-btn"
@@ -523,6 +544,84 @@ const resolvedSubtitle =
     }
   });
 
+  const unverifiedMacPanel = document.getElementById('unverified-mac-panel') as HTMLElement | null;
+  const allowUnverifiedMacCheckbox = document.getElementById('allow-unverified-mac-checkbox') as HTMLInputElement | null;
+  const retryUnverifiedMacBtn = document.getElementById('retry-unverified-mac-btn') as HTMLButtonElement | null;
+  const signedMacWarning = document.getElementById('signed-mac-warning') as HTMLElement | null;
+  let activeSignWorker: Worker | null = null;
+  let prewarmedSignWorker: Worker | null = null;
+  let prewarmTimeoutId: number | null = null;
+  let prewarmIdleId: number | null = null;
+
+  function cancelSignWorkerPrewarm() {
+    if (prewarmTimeoutId !== null) {
+      window.clearTimeout(prewarmTimeoutId);
+      prewarmTimeoutId = null;
+    }
+    if (prewarmIdleId !== null && typeof (window as any).cancelIdleCallback === 'function') {
+      (window as any).cancelIdleCallback(prewarmIdleId);
+      prewarmIdleId = null;
+    }
+  }
+
+  function spawnIdleSignWorker() {
+    prewarmTimeoutId = null;
+    prewarmIdleId = null;
+    if (
+      prewarmedSignWorker ||
+      activeSignWorker ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false)
+    ) {
+      return;
+    }
+    try {
+      const idleWorker = new SignerWorker();
+      idleWorker.onerror = () => {
+        if (prewarmedSignWorker === idleWorker) prewarmedSignWorker = null;
+        try {
+          idleWorker.terminate();
+        } catch {}
+      };
+      prewarmedSignWorker = idleWorker;
+    } catch {
+      prewarmedSignWorker = null;
+    }
+  }
+
+  function scheduleSignWorkerPrewarm() {
+    if (prewarmedSignWorker || activeSignWorker || prewarmTimeoutId !== null || prewarmIdleId !== null) {
+      return;
+    }
+    const schedule = () => {
+      if (prewarmedSignWorker || activeSignWorker) return;
+      const ric = (window as any).requestIdleCallback as
+        | ((cb: () => void, opts?: { timeout: number }) => number)
+        | undefined;
+      if (typeof ric === 'function') {
+        prewarmIdleId = ric(spawnIdleSignWorker, { timeout: 2500 });
+      } else {
+        prewarmTimeoutId = window.setTimeout(spawnIdleSignWorker, 1500);
+      }
+    };
+    if (document.readyState === 'complete') {
+      schedule();
+    } else {
+      window.addEventListener('load', schedule, { once: true });
+    }
+  }
+
+  function acquireSignWorker(): Worker {
+    cancelSignWorkerPrewarm();
+    if (prewarmedSignWorker) {
+      const warm = prewarmedSignWorker;
+      prewarmedSignWorker = null;
+      return warm;
+    }
+    return new SignerWorker();
+  }
+
+  scheduleSignWorkerPrewarm();
+
   function showStatus(message: string, type: 'info' | 'error' = 'info') {
     statusBox.classList.remove('hidden', 'bg-blue-50', 'text-blue-800', 'border-blue-200', 'bg-red-50', 'text-red-800', 'border-red-200');
     statusBox.classList.add('border');
@@ -534,11 +633,61 @@ const resolvedSubtitle =
     statusBox.textContent = message;
   }
 
+  function resetSignedOutputState(resetCertPreview = false) {
+    resultContainer?.classList.add('hidden');
+    signedMacWarning?.classList.add('hidden');
+    if (signedMacWarning) signedMacWarning.textContent = '';
+    if (currentBlobUrl) {
+      URL.revokeObjectURL(currentBlobUrl);
+      currentBlobUrl = null;
+    }
+    if (downloadBtn) {
+      downloadBtn.href = '#';
+      downloadBtn.download = 'Documento_Firmado.pdf';
+    }
+    if (signedMetaSummary) {
+      signedMetaSummary.textContent = 'Firma criptográfica incrustada con sello administrativo.';
+    }
+    if (resetCertPreview) {
+      if (previewSigner) previewSigner.textContent = 'Firmante: [TU NOMBRE Y APELLIDOS DEL CERTIFICADO]';
+      if (previewNif) previewNif.textContent = '[EXTRAÍDO AUTOMÁTICAMENTE]';
+      unverifiedMacPanel?.classList.add('hidden');
+      if (allowUnverifiedMacCheckbox) allowUnverifiedMacCheckbox.checked = false;
+      if (retryUnverifiedMacBtn) retryUnverifiedMacBtn.disabled = true;
+    }
+  }
+
+  window.addEventListener('pagehide', () => {
+    cancelSignWorkerPrewarm();
+    if (currentBlobUrl) {
+      URL.revokeObjectURL(currentBlobUrl);
+      currentBlobUrl = null;
+    }
+    if (activeSignWorker) {
+      activeSignWorker.terminate();
+      activeSignWorker = null;
+    }
+    if (prewarmedSignWorker) {
+      prewarmedSignWorker.terminate();
+      prewarmedSignWorker = null;
+    }
+  });
+
+  allowUnverifiedMacCheckbox?.addEventListener('change', () => {
+    if (retryUnverifiedMacBtn) {
+      retryUnverifiedMacBtn.disabled = !allowUnverifiedMacCheckbox.checked;
+    }
+  });
+
   const MAX_SIGNING_PDF_BYTES = 100 * 1024 * 1024;
+  const MAX_P12_BYTES = 10 * 1024 * 1024;
 
   function handlePdfFile(file: File) {
+    resetSignedOutputState(false);
     if (file.size > MAX_SIGNING_PDF_BYTES) {
       selectedPdfFile = null;
+      pdfTitle.textContent = 'Arrastra tu documento PDF aquí';
+      pdfSub.textContent = 'o haz clic para examinar tu equipo';
       pdfDropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
       showStatus('⚠️ El archivo PDF supera el límite máximo de 100 MB en memoria local.', 'error');
       return;
@@ -550,6 +699,15 @@ const resolvedSubtitle =
   }
 
   function handleP12File(file: File) {
+    resetSignedOutputState(true);
+    if (file.size > MAX_P12_BYTES) {
+      selectedP12File = null;
+      p12Title.textContent = 'Selecciona tu certificado (.p12 / .pfx)';
+      p12Sub.textContent = 'Máximo 10 MB en memoria local';
+      p12Dropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
+      showStatus('⚠️ El archivo de certificado (.p12/.pfx) supera el límite de 10 MB.', 'error');
+      return;
+    }
     selectedP12File = file;
     p12Title.textContent = `✅ ${file.name}`;
     p12Sub.textContent = `Certificado PKCS#12 cargado en memoria local`;
@@ -589,18 +747,25 @@ const resolvedSubtitle =
     togglePassBtn.textContent = isPass ? 'Ocultar' : 'Ver';
   });
 
-  signBtn?.addEventListener('click', async () => {
-    if (!selectedPdfFile) {
+  async function executeSigningJob(allowUnverifiedMac = false) {
+    const pdfFile = selectedPdfFile;
+    const p12File = selectedP12File;
+    if (!pdfFile) {
       showStatus('⚠️ Por favor, selecciona primero el documento PDF que deseas firmar.', 'error');
       return;
     }
-    if (!selectedP12File) {
+    if (!p12File) {
       showStatus('⚠️ Por favor, selecciona tu archivo de certificado digital (.p12 o .pfx).', 'error');
       return;
     }
 
-    resultContainer.classList.add('hidden');
+    const activePdfBaseName = pdfFile.name.replace(/\.pdf$/i, '');
+    resetSignedOutputState(false);
+    if (!allowUnverifiedMac) {
+      unverifiedMacPanel?.classList.add('hidden');
+    }
     signBtn.disabled = true;
+    if (retryUnverifiedMacBtn) retryUnverifiedMacBtn.disabled = true;
     showStatus('⏳ Inicializando motor criptográfico PAdES-B-B en tu navegador...', 'info');
 
     const pos = (positionSelect.value || 'bottom-right') as
@@ -612,8 +777,8 @@ const resolvedSubtitle =
 
     try {
       const [pdfBuffer, p12Buffer] = await Promise.all([
-        selectedPdfFile.arrayBuffer(),
-        selectedP12File.arrayBuffer(),
+        pdfFile.arrayBuffer(),
+        p12File.arrayBuffer(),
       ]);
 
       const pageIndex: number | undefined = pos === 'first-bottom-right' ? 0 : undefined;
@@ -627,7 +792,12 @@ const resolvedSubtitle =
         customReason: customReasonInput?.value || undefined,
       };
 
-      const worker = new SignerWorker();
+      if (activeSignWorker) {
+        activeSignWorker.terminate();
+        activeSignWorker = null;
+      }
+      const worker = acquireSignWorker();
+      activeSignWorker = worker;
 
       worker.onmessage = (e) => {
         const { status, message, signedPdf, metadata, error, code } = e.data;
@@ -636,15 +806,24 @@ const resolvedSubtitle =
           showStatus(`🔐 ${message}`, 'info');
         } else if (status === 'done') {
           statusBox.classList.add('hidden');
+          unverifiedMacPanel?.classList.add('hidden');
+          if (allowUnverifiedMacCheckbox) allowUnverifiedMacCheckbox.checked = false;
           signBtn.disabled = false;
 
           if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
           const blob = new Blob([signedPdf], { type: 'application/pdf' });
           currentBlobUrl = URL.createObjectURL(blob);
 
-          const baseName = selectedPdfFile!.name.replace(/\.pdf$/i, '');
           downloadBtn.href = currentBlobUrl;
-          downloadBtn.download = `${baseName}_Firmado.pdf`;
+          downloadBtn.download = `${activePdfBaseName}_Firmado.pdf`;
+
+          if (passwordInput) {
+            passwordInput.value = '';
+            passwordInput.type = 'password';
+          }
+          if (togglePassBtn) {
+            togglePassBtn.textContent = 'Ver';
+          }
 
           if (metadata) {
             previewSigner.textContent = `Firmante: ${metadata.signer}`;
@@ -654,14 +833,28 @@ const resolvedSubtitle =
               if (!Number.isNaN(ts.getTime())) updatePreviewTimestamp(ts);
             }
             signedMetaSummary.textContent = `Firmado por ${metadata.signer} (NIF: ${metadata.nif}) · Emisor: ${metadata.issuer}`;
+            if (metadata.integrity === 'unverified' && signedMacWarning) {
+              signedMacWarning.textContent = '⚠️ Certificado PKCS#12 procesado sin MAC de integridad verificable (riesgo asumido por el usuario).';
+              signedMacWarning.classList.remove('hidden');
+            }
           }
 
           resultContainer.classList.remove('hidden');
           worker.terminate();
+          if (activeSignWorker === worker) activeSignWorker = null;
+          scheduleSignWorkerPrewarm();
         } else if (status === 'error') {
           signBtn.disabled = false;
+          if (retryUnverifiedMacBtn && allowUnverifiedMacCheckbox) {
+            retryUnverifiedMacBtn.disabled = !allowUnverifiedMacCheckbox.checked;
+          }
           showStatus(`❌ ${error}`, 'error');
+          if (code === 'sign_err_unverified_mac') {
+            unverifiedMacPanel?.classList.remove('hidden');
+          }
           worker.terminate();
+          if (activeSignWorker === worker) activeSignWorker = null;
+          scheduleSignWorkerPrewarm();
         }
       };
 
@@ -669,6 +862,7 @@ const resolvedSubtitle =
         signBtn.disabled = false;
         showStatus(`❌ Error crítico en el Web Worker: ${err.message}`, 'error');
         worker.terminate();
+        if (activeSignWorker === worker) activeSignWorker = null;
       };
 
       worker.postMessage(
@@ -677,12 +871,23 @@ const resolvedSubtitle =
           p12Buffer,
           password: passwordInput.value || '',
           stampConfig,
+          allowUnverifiedMac,
         },
         [pdfBuffer, p12Buffer]
       );
     } catch (err: any) {
       signBtn.disabled = false;
       showStatus(`❌ Error al leer los archivos locales: ${err?.message}`, 'error');
+    }
+  }
+
+  signBtn?.addEventListener('click', () => {
+    void executeSigningJob(allowUnverifiedMacCheckbox?.checked === true);
+  });
+
+  retryUnverifiedMacBtn?.addEventListener('click', () => {
+    if (allowUnverifiedMacCheckbox?.checked === true) {
+      void executeSigningJob(true);
     }
   });
 

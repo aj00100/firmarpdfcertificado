@@ -68,6 +68,8 @@ def get_gsc_token():
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
         )
         sig, err = p.communicate(input=unsigned_jwt.encode("utf-8"))
+        if p.returncode != 0:
+            raise RuntimeError(f"OpenSSL JWT signing failed: {err.decode('utf-8', errors='replace')}")
 
     signed_jwt = unsigned_jwt + "." + b64url(sig)
     token_url = "https://oauth2.googleapis.com/token"

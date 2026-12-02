@@ -178,6 +178,7 @@ async function main() {
 
   const violations = [];
   const allRequests = [];
+  const requestFailures = [];
   const consoleErrors = [];
   const pageErrors = [];
 
@@ -202,6 +203,10 @@ async function main() {
       }
     });
 
+    page.on('requestfailed', (req) => {
+      requestFailures.push(`${req.method()} ${req.url()} (${req.failure()?.errorText || 'failed'})`);
+    });
+
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
@@ -210,9 +215,30 @@ async function main() {
     });
 
     console.log(`=== Navigating to ${baseUrl}/ ===`);
+    const workerScriptPromise = page.waitForResponse(
+      (res) =>
+        /\/_astro\/signer\.worker-[^/]+\.js$/.test(new URL(res.url()).pathname) &&
+        res.status() === 200,
+      { timeout: 10000 }
+    );
     await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+    await workerScriptPromise;
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(() => resolve(true), { timeout: 200 });
+          } else {
+            setTimeout(() => resolve(true), 100);
+          }
+        })
+    );
 
-    console.log('=== Uploading test PDF + PKCS#12 & running local signing ===');
+    const preOfflineCount = allRequests.length;
+    console.log('=== Switching Chromium offline (Airplane Mode: context.setOffline(true)) ===');
+    await context.setOffline(true);
+
+    console.log('=== Uploading test PDF + PKCS#12 & running local signing offline ===');
     await page.setInputFiles('#pdf-input', fixtures.pdfPath);
     await page.setInputFiles('#p12-input', fixtures.p12Path);
     await page.fill('#cert-password', fixtures.password);
@@ -222,7 +248,25 @@ async function main() {
     const downloadHref = await page.getAttribute('#download-btn', 'href');
     if (!downloadHref || !downloadHref.startsWith('blob:')) {
       violations.push(`Expected #download-btn href to start with blob:, got: ${downloadHref}`);
+    } else {
+      const signedHeader = await page.evaluate(async (href) => {
+        const res = await fetch(href);
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        return {
+          size: bytes.length,
+          head: String.fromCharCode(...bytes.slice(0, 5)),
+        };
+      }, downloadHref);
+      if (signedHeader.head !== '%PDF-' || signedHeader.size < 2000) {
+        violations.push(`Invalid offline signed PDF blob: head=${signedHeader.head}, size=${signedHeader.size}`);
+      }
     }
+
+    if (allRequests.length !== preOfflineCount) {
+      const extraReqs = allRequests.slice(preOfflineCount).map((r) => `${r.method} ${r.url}`);
+      violations.push(`Network request(s) attempted after offline switch: ${extraReqs.join(', ')}`);
+    }
+    for (const rf of requestFailures) violations.push(`Failed request: ${rf}`);
 
     const storageState = await page.evaluate(() => ({
       localStorageKeys: Object.keys(window.localStorage),
@@ -238,18 +282,18 @@ async function main() {
     for (const ce of consoleErrors) violations.push(`Console error: ${ce}`);
     for (const pe of pageErrors) violations.push(`Page error: ${pe}`);
 
-    console.log(`  Total requests observed : ${allRequests.length}`);
+    console.log(`  Total requests observed : ${allRequests.length} (post-offline: ${allRequests.length - preOfflineCount})`);
     console.log(`  Signed PDF blob URL     : ${downloadHref ? 'present' : 'missing'}`);
     console.log(`  localStorage keys       : ${storageState.localStorageKeys.length}`);
     console.log(`  sessionStorage keys     : ${storageState.sessionStorageKeys.length}`);
 
     if (violations.length > 0) {
-      console.error('\n❌ NETWORK EXFILTRATION / ISOLATION TEST FAILED:');
+      console.error('\n❌ NETWORK EXFILTRATION / OFFLINE ISOLATION TEST FAILED:');
       for (const v of violations) console.error(`  - ${v}`);
       process.exit(1);
     }
 
-    console.log('\n✅ ZERO-EXFILTRATION SIGNING TEST PASSED (0 external requests, 0 POSTs, 0 storage writes)');
+    console.log('\n✅ ZERO-EXFILTRATION & AIRPLANE-MODE SIGNING TEST PASSED (0 external requests, 0 post-offline requests, 0 POSTs, 0 storage writes)');
   } finally {
     if (browser) await browser.close();
     server.close();

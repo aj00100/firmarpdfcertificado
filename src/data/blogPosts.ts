@@ -335,7 +335,7 @@ export const publishedBlogPosts: BlogPostMeta[] = [
     slug: 'diferencia-firma-digital-firma-electronica-y-firma-biometrica',
     title: 'Diferencia entre Firma Digital, Firma Electrónica y Firma Biométrica en España (Validez Legal eIDAS)',
     description:
-      'Guía jurídica sobre qué diferencia una firma simple o biométrica en tablet de una firma digital cualificada PAdES con certificado FNMT según el Reglamento eIDAS y la Ley 6/2020.',
+      'Guía jurídica sobre qué diferencia una firma simple o biométrica en tablet de una firma electrónica avanzada PAdES basada en certificado FNMT según el Reglamento eIDAS y la Ley 6/2020.',
     category: 'Marco Legal eIDAS',
     readTime: '7 min de lectura',
     updatedDate: '5 de noviembre de 2026',

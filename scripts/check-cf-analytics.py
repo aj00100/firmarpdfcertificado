@@ -109,7 +109,7 @@ def verify_credentials(email, key, token=None):
         print(f"   Error details: {errs}")
         print("\n💡 The API Key may have been rotated. To supply a new key, run:")
         print("   export CLOUDFLARE_API_KEY='your_new_key'")
-        print("   export CLOUDFLARE_EMAIL='ajay2026kr@gmail.com'")
+        print("   export CLOUDFLARE_EMAIL='your_cloudflare_email'")
         print("   python3 scripts/check-cf-analytics.py\n")
         return None, None
 
