@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "node-forge": "^1.4.4",
-    "pako": "^2.2.0",
+    "pako": "^3.0.3",
     "pdf-lib": "^1.17.1"
   },
   "devDependencies": {
