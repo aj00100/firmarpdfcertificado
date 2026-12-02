@@ -28,7 +28,7 @@ const resolvedSubtitle =
   'Diseñado para ejecutarse en tu navegador sin subir tus archivos ni certificados a servidores.';
 ---
 
-<section class="w-full max-w-4xl mx-auto vault-card rounded-2xl overflow-hidden my-6">
+<section id="signing-studio" class="scroll-mt-20 w-full max-w-4xl mx-auto vault-card rounded-2xl overflow-hidden my-6">
   <!-- Top Trust Header -->
   <div class="bg-[#091122] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
     <div class="flex items-start gap-3">
@@ -62,7 +62,7 @@ const resolvedSubtitle =
         <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform shadow-2xs">
           <Icon name="file-pdf" class="w-6 h-6" />
         </div>
-        <span class="text-sm font-bold text-slate-900" id="pdf-label-title">
+        <span class="text-sm font-bold text-slate-900 break-all" id="pdf-label-title">
           1. Selecciona o arrastra tu archivo PDF.
         </span>
         <span class="text-xs text-slate-500 mt-1 block" id="pdf-label-sub">
@@ -84,7 +84,7 @@ const resolvedSubtitle =
           <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform shadow-2xs">
             <Icon name="cert" class="w-6 h-6" />
           </div>
-          <span class="text-sm font-bold text-slate-900" id="p12-label-title">
+          <span class="text-sm font-bold text-slate-900 break-all" id="p12-label-title">
             2. Carga tu Certificado Digital (.p12 o .pfx).
           </span>
           <span class="text-xs text-slate-500 mt-1 block" id="p12-label-sub">
@@ -112,7 +112,7 @@ const resolvedSubtitle =
 
           <div id="p12-help-content" class="hidden mt-2 p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700">
             <!-- OS Selection Tabs -->
-            <div class="flex gap-2 border-b border-slate-200 pb-2 mb-2 font-medium">
+            <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-2 mb-2 font-medium">
               <button type="button" class="p12-tab-btn active text-blue-700 font-bold border-b-2 border-blue-700 pb-1 cursor-pointer" data-tab="win">Windows (Chrome / Edge)</button>
               <button type="button" class="p12-tab-btn text-slate-500 hover:text-slate-800 pb-1 cursor-pointer" data-tab="mac">Mac (Acceso a Llaveros)</button>
               <button type="button" class="p12-tab-btn text-slate-500 hover:text-slate-800 pb-1 cursor-pointer" data-tab="ff">Firefox</button>
@@ -697,6 +697,19 @@ const resolvedSubtitle =
 
   function handlePdfFile(file: File) {
     resetSignedOutputState(false);
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.p12') || lowerName.endsWith('.pfx')) {
+      selectedPdfFile = null;
+      if (pdfInput) pdfInput.value = '';
+      pdfTitle.textContent = '1. Selecciona o arrastra tu archivo PDF.';
+      pdfSub.textContent = 'Contratos, facturas, modelos AEAT o escritos (Máx. 100 MB).';
+      pdfDropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
+      showStatus(
+        '⚠️ Has subido tu certificado (.p12/.pfx) en la casilla del PDF. Cárgalo en el Paso 2 (derecha).',
+        'error'
+      );
+      return;
+    }
     if (file.size === 0 || file.size > MAX_SIGNING_PDF_BYTES) {
       selectedPdfFile = null;
       if (pdfInput) pdfInput.value = '';
@@ -711,6 +724,7 @@ const resolvedSubtitle =
       );
       return;
     }
+    statusBox.classList.add('hidden');
     selectedPdfFile = file;
     pdfTitle.textContent = `✅ ${file.name}`;
     pdfSub.textContent = `${(file.size / 1024).toFixed(1)} KB · Listo para firmar`;
@@ -719,6 +733,31 @@ const resolvedSubtitle =
 
   function handleP12File(file: File) {
     resetSignedOutputState(true);
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.pdf')) {
+      selectedP12File = null;
+      if (p12Input) p12Input.value = '';
+      p12Title.textContent = '2. Carga tu Certificado Digital (.p12 o .pfx).';
+      p12Sub.textContent = 'FNMT, ACCV, Camerfirma, DNIe o copia exportada.';
+      p12Dropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
+      showStatus(
+        '⚠️ Has subido un PDF en la casilla del certificado. Cárgalo en el Paso 1 (izquierda).',
+        'error'
+      );
+      return;
+    }
+    if (lowerName.endsWith('.cer') || lowerName.endsWith('.crt') || lowerName.endsWith('.pem')) {
+      selectedP12File = null;
+      if (p12Input) p12Input.value = '';
+      p12Title.textContent = '2. Carga tu Certificado Digital (.p12 o .pfx).';
+      p12Sub.textContent = 'Requiere archivo con clave privada (.p12 / .pfx).';
+      p12Dropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
+      showStatus(
+        '⚠️ Un archivo .cer/.crt/.pem solo contiene la clave pública y no puede firmar. Exporta tu certificado marcando "Exportar la clave privada" para obtener un .p12 o .pfx (ver guía abajo).',
+        'error'
+      );
+      return;
+    }
     if (file.size === 0 || file.size > MAX_P12_BYTES) {
       selectedP12File = null;
       if (p12Input) p12Input.value = '';
@@ -733,11 +772,20 @@ const resolvedSubtitle =
       );
       return;
     }
+    statusBox.classList.add('hidden');
     selectedP12File = file;
     p12Title.textContent = `✅ ${file.name}`;
     p12Sub.textContent = `Certificado PKCS#12 cargado en memoria local`;
     p12Dropzone.classList.add('border-emerald-500', 'bg-emerald-50/30');
   }
+
+  pdfInput?.addEventListener('click', () => {
+    pdfInput.value = '';
+  });
+
+  p12Input?.addEventListener('click', () => {
+    p12Input.value = '';
+  });
 
   pdfInput?.addEventListener('change', () => {
     if (pdfInput.files?.[0]) handlePdfFile(pdfInput.files[0]);
@@ -770,6 +818,13 @@ const resolvedSubtitle =
     const isPass = passwordInput.type === 'password';
     passwordInput.type = isPass ? 'text' : 'password';
     togglePassBtn.textContent = isPass ? 'Ocultar' : 'Ver';
+  });
+
+  passwordInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !signBtn.disabled) {
+      e.preventDefault();
+      signBtn.click();
+    }
   });
 
   async function executeSigningJob(allowUnverifiedMac = false) {

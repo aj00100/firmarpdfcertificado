@@ -144,7 +144,7 @@ const faqs = [
                 <span class="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
                   <Icon name="qr-code" class="w-6 h-6" />
                 </span>
-                <span id="vf-file-title" class="text-xs font-bold text-slate-800">
+                <span id="vf-file-title" class="text-xs font-bold text-slate-800 break-all">
                   Selecciona PDF o captura PNG/JPG del QR
                 </span>
                 <span id="vf-file-sub" class="text-[11px] text-slate-500 mt-1">
@@ -455,6 +455,13 @@ const faqs = [
 
   auditBtn?.addEventListener('click', () => runAudit(urlInput.value));
 
+  urlInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      runAudit(urlInput.value);
+    }
+  });
+
   document.querySelectorAll('.vf-sample-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const sample = (btn as HTMLElement).dataset.vfSample || '';
@@ -503,7 +510,10 @@ const faqs = [
     });
   }
 
+  let inspectRunId = 0;
+
   async function inspectFile(file: File) {
+    const runId = ++inspectRunId;
     renderMultiQrChoices([]);
     fileTitle.textContent = `📄 ${file.name}`;
     fileSub.textContent = `${(file.size / 1024).toFixed(1)} KB · Analizando en memoria RAM...`;
@@ -520,7 +530,9 @@ const faqs = [
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
       try {
         const buf = await file.arrayBuffer();
+        if (runId !== inspectRunId) return;
         const urls = await extractVerifactuPdfInBackground(buf);
+        if (runId !== inspectRunId) return;
         if (urls.length > 0) {
           urlInput.value = urls[0];
           fileSub.textContent =
@@ -537,6 +549,7 @@ const faqs = [
           );
         }
       } catch {
+        if (runId !== inspectRunId) return;
         fileSub.textContent = '❌ No se pudo leer el PDF localmente.';
         setStatus(
           'No se pudo leer el PDF localmente en tu navegador. Verifica que no esté cifrado ni dañado.',
@@ -560,10 +573,12 @@ const faqs = [
       const bitmap = await createImageBitmap(file);
       let codes: any[];
       try {
+        if (runId !== inspectRunId) return;
         codes = await detector.detect(bitmap);
       } finally {
         bitmap.close();
       }
+      if (runId !== inspectRunId) return;
       const rawUrls = Array.from(
         new Set(codes.map((c) => String(c?.rawValue || '').trim()).filter(Boolean))
       );
@@ -579,10 +594,14 @@ const faqs = [
         setStatus('No se detectó ningún código QR legible en la imagen seleccionada.', true);
       }
     } catch {
+      if (runId !== inspectRunId) return;
       setStatus('No se pudo leer la imagen en memoria local. Prueba recortando solo el QR o pega la URL.', true);
     }
   }
 
+  fileInput?.addEventListener('click', () => {
+    fileInput.value = '';
+  });
   fileInput?.addEventListener('change', () => {
     if (fileInput.files?.[0]) inspectFile(fileInput.files[0]);
   });

@@ -86,7 +86,7 @@ const faqs = [
             <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
               <Icon name="unlock" class="w-7 h-7" />
             </div>
-            <span class="text-base font-bold text-slate-800" id="rm-pdf-title">
+            <span class="text-base font-bold text-slate-800 break-all" id="rm-pdf-title">
               Selecciona o arrastra aquí el PDF firmado que deseas desbloquear
             </span>
             <span class="text-xs text-slate-500 mt-1 max-w-lg" id="rm-pdf-sub">
@@ -362,7 +362,10 @@ const faqs = [
 
   const MAX_STRIP_PDF_BYTES = 100 * 1024 * 1024;
 
+  let stripRunId = 0;
+
   async function stripSignaturesFromPdf(file: File) {
+    const runId = ++stripRunId;
     titleEl.textContent = `📄 ${file.name}`;
     subEl.textContent = `${(file.size / 1024).toFixed(1)} KB · Limpiando firmas criptográficas...`;
     resultBox.classList.add('hidden');
@@ -382,6 +385,7 @@ const faqs = [
 
     try {
       const { PDFDocument, PDFName, PDFDict, PDFArray, PDFRef, EncryptedPDFError } = await loadPdfLib();
+      if (runId !== stripRunId) return;
 
       function isSigValueDict(dict: PdfLibDict): boolean {
         const vType = dict.lookup(PDFName.of('Type'));
@@ -393,10 +397,12 @@ const faqs = [
       }
 
       const buffer = await file.arrayBuffer();
+      if (runId !== stripRunId) return;
       let pdfDoc: PdfLibDocument;
       try {
         pdfDoc = await PDFDocument.load(buffer);
       } catch (loadErr: any) {
+        if (runId !== stripRunId) return;
         if (
           loadErr instanceof EncryptedPDFError ||
           loadErr?.name === 'EncryptedPDFError' ||
@@ -406,6 +412,7 @@ const faqs = [
         }
         throw loadErr;
       }
+      if (runId !== stripRunId) return;
 
       if (pdfDoc.isEncrypted || pdfDoc.context.trailerInfo.Encrypt) {
         throw new Error('Este PDF está cifrado o protegido con contraseña. Desbloquéalo antes de eliminar firmas.');
@@ -635,6 +642,7 @@ const faqs = [
       const removedCount = uniqueRemovedSigs.size;
 
       const cleanedBytes = await pdfDoc.save();
+      if (runId !== stripRunId) return;
       if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
       const blob = new Blob([cleanedBytes], { type: 'application/pdf' });
       currentBlobUrl = URL.createObjectURL(blob);
@@ -650,10 +658,14 @@ const faqs = [
           : `Se ha generado una copia limpia y desbloqueada del PDF sin restricciones de firma.`;
       resultBox.classList.remove('hidden');
     } catch (err: any) {
+      if (runId !== stripRunId) return;
       showStatus(`❌ Error al procesar el archivo PDF: ${err?.message || 'Formato no soportado.'}`, true);
     }
   }
 
+  fileInput?.addEventListener('click', () => {
+    fileInput.value = '';
+  });
   fileInput?.addEventListener('change', () => {
     if (fileInput.files?.[0]) stripSignaturesFromPdf(fileInput.files[0]);
   });

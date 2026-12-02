@@ -1277,11 +1277,11 @@ async function createOfficialSpanishStamp(
 
   drawFittedText('DOCUMENTO FIRMADO DIGITALMENTE', 10, opts.height - 13, 7, fontBold, rgb(0.12, 0.23, 0.54));
 
-  drawFittedText(`Firmante: ${cleanText(opts.commonName, 36)}`, 10, opts.height - 25, 6.5, fontBold, rgb(0.1, 0.1, 0.1));
+  drawFittedText(`Firmante: ${cleanText(opts.commonName, 58)}`, 10, opts.height - 25, 6.5, fontBold, rgb(0.1, 0.1, 0.1));
 
   const thirdLine = opts.customRole
-    ? `NIF/CIF: ${cleanText(opts.nif, 14)} | Cargo/Entidad: ${cleanText(opts.customRole, 35)}`
-    : `NIF/CIF: ${cleanText(opts.nif, 20)} | Emisor: ${cleanText(opts.issuer, 18)}`;
+    ? `NIF/CIF: ${cleanText(opts.nif, 20)} | Cargo/Entidad: ${cleanText(opts.customRole, 35)}`
+    : `NIF/CIF: ${cleanText(opts.nif, 20)} | Emisor: ${cleanText(opts.issuer, 36)}`;
 
   drawFittedText(thirdLine, 10, opts.height - 36, 6, fontRegular, rgb(0.2, 0.2, 0.2));
 
