@@ -191,8 +191,9 @@ except Exception as ge:
     print(json.dumps({"ok": False, "error": f"{type(ge).__name__}: {str(ge)}"}))
 `;
 
+  const pyBin = process.env.PYHANKO_PYTHON || (fs.existsSync('/root/.venv-validator/bin/python') ? '/root/.venv-validator/bin/python' : 'python3');
   try {
-    const raw = execSync(`/root/.venv-validator/bin/python -c '${pyCode.trim()}' "${filePath}"`, {
+    const raw = execSync(`"${pyBin}" -c '${pyCode.trim()}' "${filePath}"`, {
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe']
     });
@@ -211,6 +212,15 @@ async function runValidatorStudio(filePath) {
 }
 
 async function main() {
+  if (
+    !fs.existsSync('/tmp/pades_e2e_test/signed_pbmac1.pdf') ||
+    !fs.existsSync('/tmp/tamper_tests/tamper_sig_pbmac1.pdf') ||
+    !fs.existsSync('/tmp/tamper_matrix_full/tamper_cert_substitution.pdf')
+  ) {
+    console.log('[BOOTSTRAP] Generating synthetic fixtures via test-validator-studio.cjs --ci-synthetic...');
+    execSync(`node "${path.join(__dirname, 'test-validator-studio.cjs')}" --ci-synthetic`, { stdio: 'inherit' });
+  }
+
   console.log('========================================================================================');
   console.log('SIDE-BY-SIDE VERIFICATION MATRIX: ValidatorStudio vs. pyHanko (v0.38.1)');
   console.log('========================================================================================\n');
@@ -218,6 +228,10 @@ async function main() {
   const rows = [];
 
   for (const f of fixtures) {
+    if (!fs.existsSync(f.path)) {
+      console.log(`Skipping ${f.name} (optional external fixture not present at ${f.path}).`);
+      continue;
+    }
     process.stdout.write(`Evaluating ${f.name}... `);
     const vResult = await runValidatorStudio(f.path);
     const pResult = runPyHanko(f.path);

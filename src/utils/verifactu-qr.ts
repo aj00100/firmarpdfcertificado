@@ -56,6 +56,15 @@ export function validateSpanishTaxId(raw: string): { valid: boolean; kind: strin
       : { valid: false, kind: 'NIE', reason: `Letra de control NIE incorrecta (esperada ${expected}).` };
   }
 
+  // NIF especiales de persona física: K (menores <14), L (españoles en extranjero), M (extranjeros sin NIE)
+  const klmMatch = taxId.match(/^([KLM])([0-9]{7})([A-Z])$/);
+  if (klmMatch) {
+    const expected = DNI_LETTERS[parseInt(klmMatch[2], 10) % 23];
+    return expected === klmMatch[3]
+      ? { valid: true, kind: `NIF Persona Física (${klmMatch[1]})`, reason: `Formato y letra de control NIF (${klmMatch[1]}) válidos.` }
+      : { valid: false, kind: `NIF Persona Física (${klmMatch[1]})`, reason: `Letra de control NIF (${klmMatch[1]}) incorrecta (esperada ${expected}).` };
+  }
+
   // CIF / NIF entidad jurídica
   const cifMatch = taxId.match(/^([ABCDEFGHJNPQRSUVW])([0-9]{7})([0-9A-J])$/);
   if (cifMatch) {
@@ -76,7 +85,7 @@ export function validateSpanishTaxId(raw: string): { valid: boolean; kind: strin
     const unit = (evenSum + oddSum) % 10;
     const digitCtrl = unit === 0 ? '0' : String(10 - unit);
     const letterCtrl = CIF_CONTROL_LETTERS[unit === 0 ? 0 : 10 - unit];
-    const mustBeLetter = 'KPQRSNW'.includes(orgType);
+    const mustBeLetter = 'PQRSNW'.includes(orgType);
     const mustBeDigit = 'ABEH'.includes(orgType);
     const ok = mustBeLetter
       ? control === letterCtrl
@@ -93,7 +102,7 @@ export function validateSpanishTaxId(raw: string): { valid: boolean; kind: strin
         };
   }
 
-  return { valid: false, kind: 'Desconocido', reason: 'No coincide con formato DNI, NIE o CIF español.' };
+  return { valid: false, kind: 'Desconocido', reason: 'No coincide con formato DNI, NIE, NIF (K/L/M) o CIF español.' };
 }
 
 function validateDdmmyyyy(fecha: string): { valid: boolean; reason: string } {
@@ -130,10 +139,10 @@ function validateAmount(importe: string): { valid: boolean; reason: string } {
       reason: 'Usa coma decimal: la AEAT exige punto decimal (.) sin separador de miles (ej. 1250.50).',
     };
   }
-  if (!/^\d+(\.\d{1,2})?$/.test(val)) {
+  if (!/^-?\d{1,12}(\.\d{1,2})?$/.test(val)) {
     return {
       valid: false,
-      reason: 'Formato numérico inválido: solo dígitos y punto decimal con hasta 2 decimales (ej. 121.00).',
+      reason: 'Formato numérico inválido (ImporteSgn12.2Type AEAT): máximo 12 dígitos enteros, signo - opcional y punto decimal con hasta 2 decimales (ej. 121.00 o -121.00).',
     };
   }
   return { valid: true, reason: `Importe formateado conforme a AEAT (${val} €).` };
@@ -183,8 +192,11 @@ export function auditVerifactuQrUrl(rawInput: string): VerifactuAuditResult {
     environment = 'Pruebas AEAT (Preproducción)';
     checks.push({
       field: 'Sede AEAT',
-      status: 'warn',
-      message: 'Entorno de preproducción/pruebas AEAT (prewww2.aeat.es). Cámbialo a www2.agenciatributaria.gob.es en facturas reales.',
+      status: parsed.protocol === 'https:' ? 'warn' : 'error',
+      message:
+        parsed.protocol === 'https:'
+          ? 'Entorno de preproducción/pruebas AEAT (prewww2.aeat.es). Cámbialo a www2.agenciatributaria.gob.es en facturas reales.'
+          : 'El enlace de pruebas AEAT (prewww2.aeat.es) debe usar HTTPS obligatorio.',
     });
   } else {
     checks.push({
@@ -196,7 +208,7 @@ export function auditVerifactuQrUrl(rawInput: string): VerifactuAuditResult {
 
   let modality: VerifactuAuditResult['modality'] = 'DESCONOCIDA';
   let requiredFooter = 'VERI*FACTU';
-  if (/\/wlpl\/TIKE-CONT\/ValidarQR$/i.test(path)) {
+  if (path === '/wlpl/TIKE-CONT/ValidarQR') {
     modality = 'VERI*FACTU';
     requiredFooter = 'VERI*FACTU (o "Factura verificable en la sede electrónica de la AEAT")';
     checks.push({
@@ -204,7 +216,7 @@ export function auditVerifactuQrUrl(rawInput: string): VerifactuAuditResult {
       status: 'ok',
       message: 'Ruta oficial VERI*FACTU (/wlpl/TIKE-CONT/ValidarQR) detectada.',
     });
-  } else if (/\/wlpl\/TIKE-CONT\/ValidarQRNoVerifactu$/i.test(path)) {
+  } else if (path === '/wlpl/TIKE-CONT/ValidarQRNoVerifactu') {
     modality = 'NO VERI*FACTU';
     requiredFooter = 'Omitir frase VERI*FACTU (solo rótulo superior "QR tributario:")';
     checks.push({
@@ -269,6 +281,139 @@ export function auditVerifactuQrUrl(rawInput: string): VerifactuAuditResult {
   };
 }
 
+const MAX_STREAM_INFLATE_BYTES = 8 * 1024 * 1024;
+const MAX_TOTAL_INFLATE_BYTES = 32 * 1024 * 1024;
+
+function inflateStreamCapped(
+  slice: Uint8Array,
+  capBytes: number
+): { data: Uint8Array | null; producedBytes: number } {
+  if (capBytes <= 0) {
+    return { data: null, producedBytes: 0 };
+  }
+  const inflator = new pako.Inflate();
+  const chunks: Uint8Array[] = [];
+  let produced = 0;
+  let aborted = false;
+
+  inflator.onData = (chunk: Uint8Array) => {
+    produced += chunk.length;
+    if (produced > capBytes) {
+      aborted = true;
+      throw new Error('INFLATE_CAP_EXCEEDED');
+    }
+    chunks.push(chunk.slice());
+  };
+
+  try {
+    inflator.push(slice, true);
+  } catch {
+    return { data: null, producedBytes: produced };
+  }
+
+  if (aborted || inflator.err !== 0 || !inflator.ended || produced === 0) {
+    return { data: null, producedBytes: produced };
+  }
+
+  const out = new Uint8Array(produced);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return { data: out, producedBytes: produced };
+}
+
+function unescapePdfLiteralString(rawLiteral: string): string {
+  let out = '';
+  for (let i = 0; i < rawLiteral.length; i++) {
+    const ch = rawLiteral[i];
+    if (ch !== '\\') {
+      out += ch;
+      continue;
+    }
+    if (i + 1 >= rawLiteral.length) break;
+    const next = rawLiteral[i + 1];
+    // Backslash followed by CR, LF, or CRLF is a line continuation (omitted per ISO 32000-1 §7.3.4.2)
+    if (next === '\r') {
+      i += rawLiteral[i + 2] === '\n' ? 2 : 1;
+      continue;
+    }
+    if (next === '\n') {
+      i += 1;
+      continue;
+    }
+    if (next === '(' || next === ')' || next === '\\') {
+      out += next;
+      i += 1;
+      continue;
+    }
+    if (next === 'n') { out += '\n'; i += 1; continue; }
+    if (next === 'r') { out += '\r'; i += 1; continue; }
+    if (next === 't') { out += '\t'; i += 1; continue; }
+    if (next === 'b') { out += '\b'; i += 1; continue; }
+    if (next === 'f') { out += '\f'; i += 1; continue; }
+    if (next >= '0' && next <= '7') {
+      const octMatch = rawLiteral.slice(i + 1, i + 4).match(/^[0-7]{1,3}/);
+      if (octMatch) {
+        out += String.fromCharCode(parseInt(octMatch[0], 8) & 0xff);
+        i += octMatch[0].length;
+        continue;
+      }
+    }
+    out += next;
+    i += 1;
+  }
+  return out;
+}
+
+function extractUrlsFromPdfText(text: string, found: Set<string>): void {
+  const bareUrlRe = /https?:\/\/(?:www2\.agenciatributaria\.gob\.es|prewww2\.aeat\.es|www2\.aeat\.es)\/wlpl\/TIKE-CONT\/ValidarQR[^\s)>\]"'\\]+/gi;
+  const literalUrlRe = /https?:\/\/(?:www2\.agenciatributaria\.gob\.es|prewww2\.aeat\.es|www2\.aeat\.es)\/wlpl\/TIKE-CONT\/ValidarQR[^\s"'<>]+/gi;
+  const outsideChunks: string[] = [];
+  let cursor = 0;
+  let i = 0;
+
+  while (i < text.length) {
+    if (text[i] === '(') {
+      const openIdx = i;
+      let depth = 1;
+      let j = i + 1;
+      const limit = Math.min(text.length, openIdx + 8192);
+      while (j < limit && depth > 0) {
+        const c = text[j];
+        if (c === '\\') {
+          if (text[j + 1] === '\r' && text[j + 2] === '\n') j += 3;
+          else j += 2;
+          continue;
+        }
+        if (c === '(') depth++;
+        else if (c === ')') depth--;
+        j++;
+      }
+      if (depth === 0) {
+        const literalContent = unescapePdfLiteralString(text.slice(openIdx + 1, j - 1));
+        const matches = literalContent.match(literalUrlRe);
+        if (matches && matches.length > 0) {
+          outsideChunks.push(text.slice(cursor, openIdx));
+          for (const m of matches) found.add(m);
+          cursor = j;
+        }
+        i = j;
+        continue;
+      }
+    }
+    i++;
+  }
+
+  outsideChunks.push(text.slice(cursor));
+  for (const chunk of outsideChunks) {
+    for (const m of chunk.match(bareUrlRe) || []) {
+      found.add(m);
+    }
+  }
+}
+
 /**
  * Extracts AEAT ValidarQR links from PDF /URI annotations or deflated streams in browser RAM.
  */
@@ -276,35 +421,31 @@ export function extractVerifactuUrlsFromPdfBytes(pdfBytes: Uint8Array): string[]
   const decoder = new TextDecoder('latin1');
   const raw = decoder.decode(pdfBytes);
   const found = new Set<string>();
-  const urlRe = /https?:\/\/(?:www2\.agenciatributaria\.gob\.es|prewww2\.aeat\.es|www2\.aeat\.es)\/wlpl\/TIKE-CONT\/ValidarQR[^\s)>\]"'\\]+/gi;
 
-  for (const m of raw.match(urlRe) || []) {
-    found.add(m);
-  }
+  extractUrlsFromPdfText(raw, found);
 
-  // Inflate FlateDecode streams to locate text-embedded QR URLs inside PDF pages
-  let searchPos = 0;
-  while (searchPos < raw.length) {
-    const streamIdx = raw.indexOf('stream', searchPos);
-    if (streamIdx === -1) break;
-    let dataStart = streamIdx + 6;
-    if (raw[dataStart] === '\r' && raw[dataStart + 1] === '\n') dataStart += 2;
-    else if (raw[dataStart] === '\n' || raw[dataStart] === '\r') dataStart += 1;
+  // Inflate FlateDecode streams with strict per-stream (8 MB) and per-PDF (32 MB) output caps
+  const streamStartRe = /(?:^|[\r\n\s>\]])stream\r?\n/g;
+  let streamMatch: RegExpExecArray | null;
+  let totalInflatedBytes = 0;
 
+  while ((streamMatch = streamStartRe.exec(raw)) !== null) {
+    const dataStart = streamMatch.index + streamMatch[0].length;
     const endIdx = raw.indexOf('endstream', dataStart);
     if (endIdx === -1) break;
-    searchPos = endIdx + 9;
+    streamStartRe.lastIndex = endIdx + 9;
+
+    const remainingCap = MAX_TOTAL_INFLATE_BYTES - totalInflatedBytes;
+    if (remainingCap <= 0) break;
 
     const slice = pdfBytes.subarray(dataStart, endIdx);
     if (slice.length > 8 && slice.length < 4 * 1024 * 1024) {
-      try {
-        const inflated = pako.inflate(slice);
+      const streamCap = Math.min(MAX_STREAM_INFLATE_BYTES, remainingCap);
+      const { data: inflated, producedBytes } = inflateStreamCapped(slice, streamCap);
+      totalInflatedBytes += producedBytes;
+      if (inflated) {
         const text = decoder.decode(inflated);
-        for (const m of text.match(urlRe) || []) {
-          found.add(m);
-        }
-      } catch {
-        // Ignore non-deflate streams (images, fonts, etc.)
+        extractUrlsFromPdfText(text, found);
       }
     }
   }

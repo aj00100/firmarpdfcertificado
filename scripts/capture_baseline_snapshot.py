@@ -19,17 +19,20 @@ import urllib.parse
 from datetime import datetime, timedelta, timezone
 
 # Target Directories & Paths
-REPO_DIR = "/data/data/com.termux/files/home/firmarpdfcertificado"
+REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MICRO_TOOLS_DIR = os.environ.get(
+    "MICRO_TOOLS_DIR", os.path.join(os.path.dirname(REPO_DIR), "micro-tools")
+)
 
 # Credentials & Constants
-GSC_CREDS_PATH = "/data/data/com.termux/files/home/micro-tools/.gsc_credentials.json"
-ALT_CREDS_PATH = "/sdcard/Download/gen-lang-client-0695474766-bd4b18ce3951.json"
-GA4_PROPERTY_ID = "561091170"
+GSC_CREDS_PATH = os.environ.get("GSC_CREDS_PATH", os.path.join(MICRO_TOOLS_DIR, ".gsc_credentials.json"))
+ALT_CREDS_PATH = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", os.path.join(REPO_DIR, ".gsc_credentials.json"))
+GA4_PROPERTY_ID = os.environ.get("GA4_PROPERTY_ID", "561091170")
 BING_SITE_URL = "https://firmarpdfcertificado.com"
-TARGET_BING_KEY_FILE = "/data/data/com.termux/files/home/micro-tools/.bing_api_key_firmarpdfcertificado"
+TARGET_BING_KEY_FILE = os.path.join(MICRO_TOOLS_DIR, ".bing_api_key_firmarpdfcertificado")
 REPO_BING_KEY_FILE = os.path.join(REPO_DIR, ".bing_api_key")
-BING_KEY_FILE = "/data/data/com.termux/files/home/micro-tools/.bing_api_key"
-CF_CREDS_FILE = "/data/data/com.termux/files/home/micro-tools/.cloudflare_credentials.json"
+BING_KEY_FILE = os.path.join(MICRO_TOOLS_DIR, ".bing_api_key")
+CF_CREDS_FILE = os.environ.get("CF_CREDS_FILE", os.path.join(MICRO_TOOLS_DIR, ".cloudflare_credentials.json"))
 
 def load_bing_key():
     if os.environ.get("BING_API_KEY"):

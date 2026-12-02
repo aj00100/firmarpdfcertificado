@@ -118,8 +118,10 @@ const seo = buildPageSeoMeta({
       themeBtn?.addEventListener('click', toggleTheme);
 
       document.addEventListener('keydown', (e) => {
-        const tag = (e.target as HTMLElement)?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const el = e.target as HTMLElement | null;
+        const tag = el?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
         if (e.key === 'd' || e.key === 'D') {
           toggleTheme();
         }
@@ -178,6 +180,10 @@ const seo = buildPageSeoMeta({
           toolName = 'firma_sin_autofirma';
         } else if (href.includes('/firmar-factura-contrato-pdf-certificado')) {
           toolName = 'firma_factura';
+        } else if (href.includes('/quitar-firma-digital-pdf')) {
+          toolName = 'quitar_firma';
+        } else if (href.includes('/verificador-qr-verifactu')) {
+          toolName = 'verificador_qr_verifactu';
         }
 
         if (toolName) {

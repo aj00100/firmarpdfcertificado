@@ -14,7 +14,7 @@ https://www.firmarpdfcertificado.com/* https://firmarpdfcertificado.com/:splat 3
 /contact /contacto/ 301
 
 # Partner & Affiliate redirects (Temporary 302)
-/r/holded https://www.holded.com/es 302
-/r/holded/ https://www.holded.com/es 302
-/r/qonto https://qonto.com/es 302
-/r/qonto/ https://qonto.com/es 302
+/r/holded https://www.holded.com/es?utm_source=firmarpdfcertificado&utm_medium=referral&utm_campaign=verifactu 302
+/r/holded/ https://www.holded.com/es?utm_source=firmarpdfcertificado&utm_medium=referral&utm_campaign=verifactu 302
+/r/qonto https://qonto.com/es?utm_source=firmarpdfcertificado&utm_medium=referral&utm_campaign=verifactu 302
+/r/qonto/ https://qonto.com/es?utm_source=firmarpdfcertificado&utm_medium=referral&utm_campaign=verifactu 302

@@ -13,9 +13,14 @@ import urllib.request
 import urllib.error
 from datetime import datetime
 
-TARGET_BING_KEY_FILE = "/data/data/com.termux/files/home/micro-tools/.bing_api_key_firmarpdfcertificado"
-REPO_BING_KEY_FILE = os.path.join(os.path.dirname(__file__), "..", ".bing_api_key")
-LEGACY_BING_KEY_FILE = "/data/data/com.termux/files/home/micro-tools/.bing_api_key"
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_DIR = os.path.dirname(SCRIPT_DIR)
+MICRO_TOOLS_DIR = os.environ.get(
+    "MICRO_TOOLS_DIR", os.path.join(os.path.dirname(PROJECT_DIR), "micro-tools")
+)
+TARGET_BING_KEY_FILE = os.path.join(MICRO_TOOLS_DIR, ".bing_api_key_firmarpdfcertificado")
+REPO_BING_KEY_FILE = os.path.join(PROJECT_DIR, ".bing_api_key")
+LEGACY_BING_KEY_FILE = os.path.join(MICRO_TOOLS_DIR, ".bing_api_key")
 
 def load_bing_key():
     if os.environ.get("BING_API_KEY"):
@@ -33,8 +38,7 @@ def load_bing_key():
 
 API_KEY = load_bing_key()
 SITE_URL = 'https://firmarpdfcertificado.com'
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-SITEMAP_FILE = os.path.join(SCRIPT_DIR, '..', 'dist', 'sitemap-0.xml')
+SITEMAP_FILE = os.path.join(PROJECT_DIR, 'dist', 'sitemap-0.xml')
 CACHE_FILE = os.path.join(SCRIPT_DIR, '.bing_submitted_urls.json')
 
 def load_cache():
@@ -59,7 +63,7 @@ def check_quota():
         f'https://ssl.bing.com/webmaster/api.svc/json/GetUrlSubmissionQuota?siteUrl={SITE_URL}&apikey={API_KEY}'
     )
     try:
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:
             data = json.loads(resp.read().decode())
             quota = data.get('d', {})
             daily = quota.get('DailyQuota')
@@ -85,7 +89,7 @@ def submit_sitemaps():
             headers={'Content-Type': 'application/json; charset=utf-8'}
         )
         try:
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=30) as resp:
                 print(f"[OK] SubmitFeed: {feed} (HTTP {resp.status})")
         except urllib.error.HTTPError as e:
             print(f"[FAIL] SubmitFeed {feed}: HTTP {e.code} - {e.read().decode()}")
@@ -144,7 +148,7 @@ def submit_urls(force=False, dry_run=False, allow_bulk=False):
     )
 
     try:
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:
             print(f"[OK] SubmitUrlbatch successful (HTTP {resp.status}) - {len(urls_to_submit)} URLs submitted.")
             now_iso = datetime.utcnow().isoformat()
             for u in urls_to_submit:

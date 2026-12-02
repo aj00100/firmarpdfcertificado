@@ -24,10 +24,10 @@
 
 ```mermaid
 flowchart LR
-    A["📄 Documento PDF Original"] --> B["🔐 Motor Criptográfico en RAM<br/>(WebCrypto + pkijs + node-forge)"]
+    A["📄 Documento PDF Original"] --> B["🔐 Motor Criptográfico en RAM<br/>(WebCrypto + node-forge + pako + pdf-lib)"]
     C["🪪 Certificado Digital<br/>(.p12 / .pfx / FNMT / DNIe)"] --> B
     B -->|"Digest SHA-256 + PKCS#7 Detached"| D["✍️ Estampado y Firma PAdES<br/>(Inyección /ByteRange en pdf-lib)"]
-    D --> E["📥 PDF Firmado Descargado<br/>(Válido ante AEAT / DGT / Seguridad Social)"]
+    D --> E["📥 PDF Firmado Descargado<br/>(Firma avanzada PAdES-B-B / eIDAS)"]
 
     style B fill:#eff6ff,stroke:#3b82f6,stroke-width:2px
     style D fill:#f0fdf4,stroke:#22c55e,stroke-width:2px
@@ -53,9 +53,9 @@ flowchart LR
 
 - **Sitio estático Astro + Cloudflare Pages (Sin backend propio):** Sin servidores de procesamiento ni almacenamiento de documentos; al abrir la web únicamente se descargan recursos estáticos, y tras la carga la firma no realiza peticiones POST ni de subida.
 - **100% en el Navegador (RAM & Web Workers):** El archivo PDF, el certificado `.p12/.pfx` y la contraseña se procesan localmente en tu dispositivo conforme al **RGPD** y al **Reglamento eIDAS (UE 910/2014)**.
-- **Validez Legal Plena:** Genera firmas criptográficas avanzadas **PAdES-B-B (ETSI EN 319 142-1)** válidas ante la Agencia Tributaria (AEAT), Seguridad Social, DGT, Registro Mercantil y juzgados.
+- **Firma Electrónica Avanzada PAdES-B-B (eIDAS Art. 25 / Ley 6/2020):** Genera firmas criptográficas avanzadas **PAdES-B-B (ETSI EN 319 142-1)** con `signingCertificateV2` y huella SHA-256 compatibles con la mayoría de trámites administrativos y privados cuando se emplean certificados software `.p12/.pfx` (no sustituye a una firma cualificada en dispositivo QSCD como un DNIe físico ni añade sello TSA PAdES-B-T/LTV si un procedimiento específico lo exige).
 - **Sin AutoFirma ni Java:** Olvídate de dependencias pesadas, bloqueos de puertos locales y errores típicos de configuración en macOS y Windows.
-- **Validador Criptográfico Integrado:** Inspecciona y verifica firmas existentes en cualquier PDF con lectura de metadatos X.509 (NIF/NIE del emisor, fecha de firma, integridad de bytes y autoridad de certificación emisora).
+- **Validador Criptográfico Integrado:** Inspecciona y verifica firmas existentes en cualquier PDF con lectura de metadatos X.509 (NIF/NIE del emisor, fecha de firma, integridad de bytes, coincidencia `SID` y autoridad de certificación emisora).
 - **Multiplataforma:** Compatible con todos los navegadores modernos (Chrome, Safari, Firefox, Edge en Windows, macOS, Linux, iOS y Android).
 
 ---
@@ -70,7 +70,7 @@ flowchart LR
 │ DNI Electrónico (DNIe)     │ Exportación PKCS#12 (.p12 / .pfx)         │
 │ Camerfirma                 │ Certificados corporativos y cualificados  │
 │ Izenpe / ACCV / CATCert    │ Autoridades de Certificación Autonómicas  │
-│ Formatos Criptográficos    │ Claves RSA 2048/4096-bit con SHA-256      │
+│ Formatos Criptográficos    │ RSA 2048/4096-bit, ECDSA, RFC 9879 PBMAC1 │
 └────────────────────────────┴───────────────────────────────────────────┘
 ```
 
@@ -79,13 +79,14 @@ flowchart LR
 ## 🔒 Seguridad Verificable, CSP Estricta y Procedencia CI (Stage 1 + Stage 2)
 
 1. **Aislamiento de herramientas (`ToolLayout.astro`):** Las 14 rutas de firma, validación, comprobación y desbloqueo de PDF cargan un layout dedicado **sin Google Analytics**, **sin cookies analíticas** ni telemetría de eventos (`trackEvent`).
-2. **Cabecera HTTP `Content-Security-Policy` coercitiva:** Todas las rutas protegidas de herramientas aplican en `public/_headers` una CSP estricta (`default-src 'self'; script-src 'self' 'wasm-unsafe-eval'` + hashes SHA-256 explícitos), sin `'unsafe-inline'`, sin `'unsafe-eval'` y sin dominios de terceros ni CDN externos.
-3. **Build reproducible y SLSA Build Level 2:** El workflow [`.github/workflows/ci-build-and-attest.yml`](.github/workflows/ci-build-and-attest.yml) compila `dist/` en GitHub Actions, ejecuta suites deterministas (RFC 9879, `pyHanko` ETSI EN 319 102-1 y verificación CSP 1:1) y genera atestaciones **SLSA Build Level 2** (`actions/attest-build-provenance`).
-4. **Manifiesto SHA-256 y endpoints para agentes/auditores:**
+2. **Cabecera HTTP `Content-Security-Policy` coercitiva:** Todas las rutas protegidas de herramientas aplican en `public/_headers` una CSP estricta (`default-src 'self'; script-src 'self' 'wasm-unsafe-eval'` + hashes SHA-256 explícitos, `object-src 'none'`, `base-uri 'self'`, `form-action 'none'`), sin `'unsafe-inline'`, sin `'unsafe-eval'` y sin dominios de terceros ni CDN externos.
+3. **Build reproducible, higiene de cadena de suministro y SLSA Build Level 2:** El workflow [`.github/workflows/ci-build-and-attest.yml`](.github/workflows/ci-build-and-attest.yml) (acciones fijadas por commit SHA de 40 caracteres + actualizaciones semanales vía [`.github/dependabot.yml`](.github/dependabot.yml)) audita dependencias de producción (`npm audit --omit=dev --audit-level=high`), genera un SBOM CycloneDX (`firmarpdfcertificado-sbom.cdx.json`), compila `dist/`, ejecuta suites deterministas (RFC 9879, `pyHanko` ETSI EN 319 102-1, OpenSSL CMS, verificación CSP 1:1 y prueba real en Chromium sin exfiltración [`scripts/test-network-exfiltration.cjs`](scripts/test-network-exfiltration.cjs)) y emite atestaciones **SLSA Build Level 2** (`actions/attest-build-provenance`).
+4. **Manifiesto SHA-256, verificación en producción y endpoints para agentes/auditores:**
    - Manifiesto de compilación: [`https://firmarpdfcertificado.com/.well-known/runtime-manifest.json`](https://firmarpdfcertificado.com/.well-known/runtime-manifest.json) (`commitSha`, `ciBuilt`, `ciRunUrl` y SHA-256 de las 14 rutas, `/_astro/*` y `_headers`)
+   - Verificador independiente post-despliegue: `node scripts/verify-live-deployment.cjs --require-ci`
    - Divulgación RFC 9116: [`https://firmarpdfcertificado.com/.well-known/security.txt`](https://firmarpdfcertificado.com/.well-known/security.txt)
    - Especificación para agentes IA: [`https://firmarpdfcertificado.com/llms.txt`](https://firmarpdfcertificado.com/llms.txt)
-5. **Pruebas deterministas y validación cruzada:** Suite automatizada en CI que contrasta contenedores PKCS#12 frente a los vectores IETF RFC 9879, firmas PAdES frente a `pyHanko` (ETSI EN 319 102-1) y OpenSSL CMS, y 1.300+ aserciones de aislamiento CSP y saneamiento DOM-XSS.
+5. **Pruebas deterministas y validación cruzada:** Suite automatizada en CI que contrasta contenedores PKCS#12 frente a los vectores IETF RFC 9879, firmas PAdES frente a `pyHanko` (ETSI EN 319 102-1) y OpenSSL CMS, aislamiento en navegador Chromium (`scripts/test-network-exfiltration.cjs`) y aserciones de CSP y saneamiento DOM-XSS.
 
 ---
 

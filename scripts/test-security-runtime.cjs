@@ -91,7 +91,7 @@ function resolveImports(entryRelPath, visited = new Set()) {
   }
 
   // Also detect Vite compiled worker asset references inside bundle string literals
-  const workerRe = /\/_astro\/signer\.worker-[A-Za-z0-9_-]+\.js/g;
+  const workerRe = /\/_astro\/(?:signer|cert-checker)\.worker-[A-Za-z0-9_-]+\.js/g;
   while ((m = workerRe.exec(code)) !== null) {
     const workerRel = m[0].slice(1);
     if (fs.existsSync(path.join(distDir, workerRel))) {
@@ -194,7 +194,7 @@ for (const file of blogHelpHtmls) {
   const rel = path.relative(distDir, file);
   assert(!/<input[^>]*type=["']file["']/i.test(html), `${rel}: editorial/help must NOT contain <input type="file">`);
   assert(!/cert-password/i.test(html), `${rel}: editorial/help must NOT contain certificate password input`);
-  assert(!/signer\.worker/i.test(html), `${rel}: editorial/help must NOT reference signer.worker`);
+  assert(!/(?:signer|cert-checker)\.worker/i.test(html), `${rel}: editorial/help must NOT reference worker bundles`);
   assert(!/arrastra tu pdf|arrastra tu documento aquí|aquí mismo en 3 segundos|en esta misma página/i.test(html), `${rel}: editorial/help must NOT keep outdated drag-and-drop/inline uploader UI copy`);
   assert(html.includes('__loadFirmarGA'), `${rel}: editorial/help must retain Consent Mode GA4 stub`);
 }
@@ -487,7 +487,12 @@ console.log('\n=== 6. Strict 1:1 CSP Hash Verification Across All 14 Protected R
     const styleTokens = dirs['style-src'] || [];
     assert(scriptTokens.includes("'self'") && scriptTokens.includes("'wasm-unsafe-eval'"), `${route}: enforced script-src must enforce 'self' 'wasm-unsafe-eval'`);
     assert(styleTokens.includes("'self'"), `${route}: enforced style-src must include 'self'`);
-    assert((dirs['object-src'] || []).includes("'none'") && (dirs['base-uri'] || []).includes("'self'"), `${route}: enforced CSP must set object-src 'none' and base-uri 'self'`);
+    assert(
+      (dirs['object-src'] || []).includes("'none'") &&
+        (dirs['base-uri'] || []).includes("'self'") &&
+        (dirs['form-action'] || []).includes("'none'"),
+      `${route}: enforced CSP must set object-src 'none', base-uri 'self', and form-action 'none'`
+    );
 
     const scriptHashes = new Set();
     const sRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;

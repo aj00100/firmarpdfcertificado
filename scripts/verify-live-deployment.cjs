@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+/**
+ * Independent Post-Deploy Live Verification Script
+ *
+ * Fetches /.well-known/runtime-manifest.json from the live deployment, then:
+ * 1. Downloads every protected tool route HTML and verifies its SHA-256 matches the manifest.
+ * 2. Verifies live HTTP security headers (enforced CSP hashes, form-action 'none', object-src 'none',
+ *    base-uri 'self', zero unsafe-inline/unsafe-eval, HSTS, nosniff, Permissions-Policy).
+ * 3. Downloads every /_astro/* bundle listed in bundleDigests and verifies SHA-256 + byte length.
+ *
+ * Usage:
+ *   node scripts/verify-live-deployment.cjs
+ *   node scripts/verify-live-deployment.cjs --base-url https://firmarpdfcertificado.com --require-ci
+ */
+
+const crypto = require('node:crypto');
+
+function parseArgs(argv) {
+  let baseUrl = 'https://firmarpdfcertificado.com';
+  let requireCi = false;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--base-url' && argv[i + 1]) {
+      baseUrl = argv[++i].replace(/\/+$/, '');
+    } else if (argv[i] === '--require-ci') {
+      requireCi = true;
+    }
+  }
+  return { baseUrl, requireCi };
+}
+
+function sha256Hex(buf) {
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+function parseCspDirectives(cspHeader) {
+  const directives = Object.create(null);
+  for (const part of String(cspHeader || '').split(';')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const tokens = trimmed.split(/\s+/);
+    const name = tokens.shift().toLowerCase();
+    directives[name] = tokens;
+  }
+  return directives;
+}
+
+async function fetchRaw(url) {
+  const res = await fetch(url, {
+    redirect: 'follow',
+    cache: 'no-store',
+    headers: { 'user-agent': 'firmarpdfcertificado-live-verifier/1.0' },
+  });
+  const buf = Buffer.from(await res.arrayBuffer());
+  return { res, buf };
+}
+
+async function main() {
+  const { baseUrl, requireCi } = parseArgs(process.argv.slice(2));
+  const failures = [];
+  const check = (cond, msg) => {
+    if (!cond) {
+      failures.push(msg);
+      console.error(`  ❌ ${msg}`);
+    }
+  };
+
+  console.log(`=== Verifying live deployment: ${baseUrl} ===`);
+  const manifestUrl = `${baseUrl}/.well-known/runtime-manifest.json`;
+  const { res: mRes, buf: mBuf } = await fetchRaw(manifestUrl);
+  if (!mRes.ok) {
+    console.error(`❌ Failed to fetch ${manifestUrl}: HTTP ${mRes.status}`);
+    process.exit(1);
+  }
+
+  const manifest = JSON.parse(mBuf.toString('utf8'));
+  console.log(`  Commit SHA : ${manifest.commitSha || 'unknown'}`);
+  console.log(`  CI Built   : ${manifest.ciBuilt}`);
+  console.log(`  CI Run URL : ${manifest.ciRunUrl || 'none'}`);
+  console.log(`  Routes     : ${(manifest.protectedToolRoutes || []).length}`);
+
+  check(manifest.schemaVersion === 1, `Expected manifest schemaVersion=1, got ${manifest.schemaVersion}`);
+  if (requireCi) {
+    check(manifest.ciBuilt === true, 'Live manifest ciBuilt is not true (--require-ci enabled)');
+    check(
+      typeof manifest.ciRunUrl === 'string' && manifest.ciRunUrl.startsWith('https://github.com/'),
+      `Live manifest ciRunUrl is missing or invalid: ${manifest.ciRunUrl}`
+    );
+  }
+
+  console.log('\n=== 1. Verifying Protected Tool Routes (Live HTML SHA-256 & HTTP Headers) ===');
+  for (const entry of manifest.protectedToolRoutes || []) {
+    const url = `${baseUrl}${entry.route}`;
+    const { res, buf } = await fetchRaw(url);
+    check(res.ok, `${entry.route}: HTTP ${res.status}`);
+    if (!res.ok) continue;
+
+    const actualSha = sha256Hex(buf);
+    check(
+      actualSha === entry.htmlSha256,
+      `${entry.route}: HTML SHA-256 mismatch (live=${actualSha}, manifest=${entry.htmlSha256})`
+    );
+
+    const csp = res.headers.get('content-security-policy') || '';
+    const cspRo = res.headers.get('content-security-policy-report-only');
+    check(Boolean(csp), `${entry.route}: missing enforced Content-Security-Policy header`);
+    check(!cspRo, `${entry.route}: unexpected Content-Security-Policy-Report-Only header`);
+
+    const dirs = parseCspDirectives(csp);
+    const scriptSrc = dirs['script-src'] || [];
+    check(!scriptSrc.includes("'unsafe-inline'"), `${entry.route}: CSP script-src must NOT allow 'unsafe-inline'`);
+    check(!scriptSrc.includes("'unsafe-eval'"), `${entry.route}: CSP script-src must NOT allow 'unsafe-eval'`);
+    check((dirs['object-src'] || []).includes("'none'"), `${entry.route}: CSP must set object-src 'none'`);
+    check((dirs['base-uri'] || []).includes("'self'"), `${entry.route}: CSP must set base-uri 'self'`);
+    check((dirs['form-action'] || []).includes("'none'"), `${entry.route}: CSP must set form-action 'none'`);
+
+    for (const expectedHash of entry.inlineScriptSha256Csp || []) {
+      check(
+        scriptSrc.includes(expectedHash),
+        `${entry.route}: live CSP script-src missing manifest hash ${expectedHash}`
+      );
+    }
+
+    const xcto = (res.headers.get('x-content-type-options') || '').toLowerCase();
+    check(xcto === 'nosniff', `${entry.route}: X-Content-Type-Options expected 'nosniff', got '${xcto}'`);
+
+    const hsts = res.headers.get('strict-transport-security') || '';
+    check(/max-age=\d+/i.test(hsts), `${entry.route}: missing Strict-Transport-Security max-age`);
+
+    const perm = res.headers.get('permissions-policy') || '';
+    check(Boolean(perm), `${entry.route}: missing Permissions-Policy header`);
+
+    if (actualSha === entry.htmlSha256 && csp) {
+      console.log(`  ✅ ${entry.route} (HTML SHA-256 + CSP headers verified)`);
+    }
+  }
+
+  console.log('\n=== 2. Verifying Live Deployed JS/CSS Bundles Against Manifest ===');
+  const digests = manifest.bundleDigests || {};
+  let bundleCount = 0;
+  for (const [assetPath, meta] of Object.entries(digests)) {
+    if (assetPath === '_headers' || !assetPath.startsWith('/')) continue;
+    bundleCount++;
+    const url = `${baseUrl}${assetPath}`;
+    const { res, buf } = await fetchRaw(url);
+    check(res.ok, `${assetPath}: HTTP ${res.status}`);
+    if (!res.ok) continue;
+
+    const actualSha = sha256Hex(buf);
+    check(
+      actualSha === meta.sha256,
+      `${assetPath}: SHA-256 mismatch (live=${actualSha}, manifest=${meta.sha256})`
+    );
+    check(
+      buf.length === meta.bytes,
+      `${assetPath}: byte length mismatch (live=${buf.length}, manifest=${meta.bytes})`
+    );
+    if (actualSha === meta.sha256 && buf.length === meta.bytes) {
+      console.log(`  ✅ ${assetPath} (${buf.length} bytes)`);
+    }
+  }
+  check(bundleCount > 0, 'Expected at least 1 public bundle in manifest.bundleDigests');
+
+  console.log('\n===============================================================');
+  if (failures.length > 0) {
+    console.error(`❌ LIVE VERIFICATION FAILED (${failures.length} issue(s))`);
+    process.exit(1);
+  }
+  console.log(`✅ LIVE VERIFICATION PASSED (${(manifest.protectedToolRoutes || []).length} routes, ${bundleCount} bundles verified)`);
+}
+
+main().catch((err) => {
+  console.error('❌ Unexpected error during live verification:', err);
+  process.exit(1);
+});

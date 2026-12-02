@@ -7,7 +7,7 @@ import Icon from '../components/Icon.astro';
 const faqs = [
   {
     q: "¿Tiene la misma validez legal que firmar con AutoFirma o Adobe Acrobat?",
-    a: "Sí, exactamente la misma validez jurídica plena. Nuestra herramienta genera una firma criptográfica avanzada en formato estándar europeo PAdES-B-B (ETSI EN 319 142-1) incrustando tu certificado X.509 reconocido (FNMT, DNIe, ACCV, Camerfirma, Izenpe o idCAT) y el atributo obligatorio signingCertificateV2. El documento resultante es 100% admitido en todas las sedes electrónicas de la Agencia Tributaria (AEAT), Seguridad Social, DGT, LexNET, Red.es, juzgados y registros públicos conforme al Reglamento (UE) 910/2014 (eIDAS) y la Ley 6/2020."
+    a: "Genera una firma electrónica avanzada en formato estándar europeo PAdES-B-B (ETSI EN 319 142-1) respaldada por tu certificado X.509 (FNMT, ACCV, Camerfirma, Izenpe o idCAT) e incluye el atributo firmado signingCertificateV2 y huella SHA-256. Conforme al artículo 25 del Reglamento (UE) 910/2014 (eIDAS) y la Ley 6/2020, no se le pueden denegar efectos jurídicos por su formato electrónico y es compatible con la mayoría de trámites administrativos y privados. Ten en cuenta que, al utilizar un archivo software .p12/.pfx en navegador, constituye una firma electrónica avanzada (no cualificada en dispositivo QSCD como un DNIe físico) y no añade sello de tiempo TSA (PAdES-B-T/LTV); si una sede o procedimiento exige firma cualificada QSCD o sellado de tiempo, verifica previamente sus requisitos o contrasta el PDF en VALIDe."
   },
   {
     q: "¿Es seguro cargar mi certificado digital (.p12 / .pfx) en esta página web?",
@@ -176,7 +176,7 @@ const faqs = [
           ¿Qué validez legal tiene firmar un PDF con certificado digital online sin AutoFirma?
         </h2>
         <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
-          La firma electrónica avanzada en formato <strong>PAdES-B-B</strong> (estándar europeo ETSI EN 319 142-1 e ISO 32000-1) realizada directamente en el navegador tiene exactamente la misma validez jurídica que AutoFirma o Adobe Acrobat Reader en España. Al utilizar un certificado cualificado X.509 emitido por la <a href="https://www.sede.fnmt.gob.es/certificados/persona-fisica" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">FNMT-RCM</a>, DNIe, Camerfirma o ACCV junto al atributo obligatorio <code>signingCertificateV2</code> y huella SHA-256, el PDF resultante cumple íntegramente el <a href="https://www.boe.es/buscar/doc.php?id=DOUE-L-2014-81824" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Reglamento (UE) 910/2014 (eIDAS)</a> y la <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2020-14046" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Ley 6/2020</a>. Como el descifrado PKCS#12 y el cálculo criptográfico ocurren al 100% en memoria RAM local mediante WebCrypto sin subir ningún byte a servidores externos, garantiza el secreto profesional ante la <a href="https://sede.agenciatributaria.gob.es/" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Agencia Tributaria (AEAT)</a>, Seguridad Social, DGT y LexNET, compatible con Windows 11, macOS e iOS.
+          La firma electrónica avanzada en formato <strong>PAdES-B-B</strong> (estándar europeo ETSI EN 319 142-1 e ISO 32000-1) generada en el navegador utiliza el mismo estándar técnico de firma PDF que las herramientas de escritorio cuando firmas con un certificado X.509 software emitido por la <a href="https://www.sede.fnmt.gob.es/certificados/persona-fisica" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">FNMT-RCM</a>, Camerfirma o ACCV junto al atributo <code>signingCertificateV2</code> y huella SHA-256, en el marco del <a href="https://www.boe.es/buscar/doc.php?id=DOUE-L-2014-81824" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Reglamento (UE) 910/2014 (eIDAS)</a> y la <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2020-14046" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">Ley 6/2020</a>. A diferencia de una firma cualificada creada con dispositivo físico QSCD (como el chip del DNIe) o perfiles con sello de tiempo TSA (PAdES-B-T/LTV), este motor produce una <strong>firma electrónica avanzada PAdES-B-B</strong>; revisa siempre si el portal receptor (<a href="https://sede.agenciatributaria.gob.es/" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">AEAT</a>, Seguridad Social, DGT o LexNET) exige un perfil adicional y verifica el resultado en VALIDe cuando proceda.
         </p>
       </section>
 
@@ -212,7 +212,7 @@ const faqs = [
               <span>Cabecera HTTP Content-Security-Policy Estricta</span>
             </h3>
             <p class="text-slate-600 text-xs leading-relaxed">
-              En producción aplicamos de forma coercitiva una <code>Content-Security-Policy</code> estricta (<code>default-src 'self'</code>, <code>script-src 'self' 'wasm-unsafe-eval'</code> con hashes SHA-256 explícitos), bloqueando <code>'unsafe-inline'</code>, <code>'unsafe-eval'</code>, scripts externos y analíticas en todas las rutas de herramientas.
+              En producción aplicamos de forma coercitiva una <code>Content-Security-Policy</code> estricta (<code>default-src 'self'</code>, <code>script-src 'self' 'wasm-unsafe-eval'</code> con hashes SHA-256 explícitos, <code>object-src 'none'</code>, <code>base-uri 'self'</code> y <code>form-action 'none'</code>), bloqueando <code>'unsafe-inline'</code>, <code>'unsafe-eval'</code>, scripts externos y analíticas en todas las rutas de herramientas.
             </p>
           </div>
 
@@ -222,7 +222,7 @@ const faqs = [
               <span>CI Reproducible en GitHub Actions + SLSA Build Level 2</span>
             </h3>
             <p class="text-slate-600 text-xs leading-relaxed">
-              Cada compilación en <code>main</code> se ejecuta en GitHub Actions con pruebas deterministas (RFC 9879 y validación cruzada con <strong>pyHanko</strong>), atestación criptográfica <strong>SLSA Build Level 2</strong> y resúmenes SHA-256 públicos en <a href="/.well-known/runtime-manifest.json" class="text-blue-700 font-semibold underline">/.well-known/runtime-manifest.json</a>.
+              Cada compilación en <code>main</code> se ejecuta en GitHub Actions con auditoría de dependencias, SBOM CycloneDX, pruebas deterministas (RFC 9879 y validación cruzada con <strong>pyHanko</strong>), prueba en Chromium sin exfiltración, atestación criptográfica <strong>SLSA Build Level 2</strong> y resúmenes SHA-256 públicos en <a href="/.well-known/runtime-manifest.json" class="text-blue-700 font-semibold underline">/.well-known/runtime-manifest.json</a> (verificables frente a producción con <code>verify-live-deployment.cjs</code>).
             </p>
           </div>
 
@@ -356,7 +356,7 @@ const faqs = [
               <span>1. Reglamento (UE) Nº 910/2014 (eIDAS) y Ley 6/2020</span>
             </h3>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              El artículo 25 del Reglamento europeo eIDAS y la <strong>Ley 6/2020, de 11 de noviembre, reguladora de determinados aspectos de los servicios electrónicos de confianza</strong>, establecen que una firma electrónica respaldada por un certificado cualificado garantiza de forma indubitada tres propiedades jurídicas: la <strong>autenticidad del origen</strong> (identificación fehaciente del firmante mediante su NIF/NIE o CIF), la <strong>integridad del documento</strong> (cualquier modificación posterior de un solo carácter invalida el resumen SHA-256) y el <strong>no repudio</strong> ante los tribunales de justicia (artículo 326 de la Ley de Enjuiciamiento Civil).
+              El artículo 25 del Reglamento europeo eIDAS y la <strong>Ley 6/2020, de 11 de noviembre, reguladora de determinados aspectos de los servicios electrónicos de confianza</strong>, establecen que no se denegarán efectos jurídicos ni admisibilidad como prueba a una firma electrónica por el mero hecho de ser electrónica o no cumplir los requisitos de la firma cualificada (solo la <strong>firma electrónica cualificada</strong> creada en dispositivo QSCD equivale automáticamente a la firma manuscrita). Una firma <strong>PAdES-B-B avanzada</strong> respaldada por certificado reconocido aporta integridad criptográfica verificable (cualquier alteración invalida el resumen SHA-256) y vinculación técnica al titular del certificado (artículo 326 de la Ley de Enjuiciamiento Civil).
             </p>
           </div>
 

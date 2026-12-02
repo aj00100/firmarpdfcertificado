@@ -272,7 +272,7 @@ const faqs = [
 </ToolLayout>
 
 <script>
-  import { PDFDocument, PDFName, PDFDict, PDFArray } from 'pdf-lib';
+  import { PDFDocument, PDFName, PDFDict, PDFArray, PDFRef, EncryptedPDFError } from 'pdf-lib';
 
   const fileInput = document.getElementById('rm-pdf-input') as HTMLInputElement;
   const dropzone = document.getElementById('rm-pdf-dropzone') as HTMLElement;
@@ -296,68 +296,260 @@ const faqs = [
     statusBox.textContent = msg;
   }
 
+  function isSigValueDict(dict: PDFDict): boolean {
+    const vType = dict.lookup(PDFName.of('Type'));
+    const vTypeStr = vType instanceof PDFName ? vType.toString() : null;
+    if (vTypeStr === '/Sig' || vTypeStr === '/DocTimeStamp') return true;
+    const hasByteRange = Boolean(dict.lookup(PDFName.of('ByteRange')));
+    const hasContents = Boolean(dict.lookup(PDFName.of('Contents')));
+    return hasByteRange && hasContents;
+  }
+
+  const MAX_STRIP_PDF_BYTES = 100 * 1024 * 1024;
+
   async function stripSignaturesFromPdf(file: File) {
     titleEl.textContent = `📄 ${file.name}`;
     subEl.textContent = `${(file.size / 1024).toFixed(1)} KB · Limpiando firmas criptográficas...`;
     resultBox.classList.add('hidden');
+    if (file.size > MAX_STRIP_PDF_BYTES) {
+      showStatus('⚠️ El archivo PDF supera el límite máximo de 100 MB en memoria local.', true);
+      return;
+    }
     showStatus('⏳ Inspeccionando estructura /AcroForm y eliminando diccionarios /Sig...', false);
 
     try {
       const buffer = await file.arrayBuffer();
-      const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
-      let removedCount = 0;
-
-      // Helper to detect signature widgets/fields even when /FT /Sig is inherited from /Parent or /V points to /Type /Sig
-      const isSignatureDict = (dict: PDFDict): boolean => {
-        const ft = dict.lookup(PDFName.of('FT'));
-        if (ft && ft.toString() === '/Sig') return true;
-
-        const vDict = dict.lookupMaybe(PDFName.of('V'), PDFDict);
-        if (vDict) {
-          const vType = vDict.lookup(PDFName.of('Type'));
-          if (vType && vType.toString() === '/Sig') return true;
-          if (vDict.get(PDFName.of('ByteRange'))) return true;
+      let pdfDoc: PDFDocument;
+      try {
+        pdfDoc = await PDFDocument.load(buffer);
+      } catch (loadErr: any) {
+        if (
+          loadErr instanceof EncryptedPDFError ||
+          loadErr?.name === 'EncryptedPDFError' ||
+          /encrypted/i.test(String(loadErr?.message || ''))
+        ) {
+          throw new Error('Este PDF está cifrado o protegido con contraseña. Desbloquéalo antes de eliminar firmas.');
         }
+        throw loadErr;
+      }
 
-        const parentDict = dict.lookupMaybe(PDFName.of('Parent'), PDFDict);
-        if (parentDict) {
-          const parentFt = parentDict.lookup(PDFName.of('FT'));
-          if (parentFt && parentFt.toString() === '/Sig') return true;
+      if (pdfDoc.isEncrypted || pdfDoc.context.trailerInfo.Encrypt) {
+        throw new Error('Este PDF está cifrado o protegido con contraseña. Desbloquéalo antes de eliminar firmas.');
+      }
+
+      const refsToDelete = new Set<PDFRef>();
+      const candidateSubtreeRefs = new Set<PDFRef>();
+      const uniqueRemovedSigs = new Set<PDFDict>();
+
+      const collectIndirectRefs = (val: unknown, target: Set<PDFRef>, visited = new Set<unknown>(), depth = 0) => {
+        if (!val || depth > 20 || visited.has(val)) return;
+        visited.add(val);
+        if (val instanceof PDFRef) {
+          target.add(val);
+          const resolved = pdfDoc.context.lookup(val);
+          if (resolved) collectIndirectRefs(resolved, target, visited, depth + 1);
+          return;
+        }
+        if (val instanceof PDFDict) {
+          for (const [k, v] of val.entries()) {
+            const keyName = k.toString();
+            if (keyName === '/P' || keyName === '/Parent' || keyName === '/Pages') continue;
+            collectIndirectRefs(v, target, visited, depth + 1);
+          }
+        } else if (val instanceof PDFArray) {
+          for (let i = 0; i < val.size(); i++) {
+            collectIndirectRefs(val.get(i), target, visited, depth + 1);
+          }
+        } else if (typeof val === 'object' && val !== null && (val as any).dict instanceof PDFDict) {
+          collectIndirectRefs((val as any).dict, target, visited, depth + 1);
+        }
+      };
+
+      const getSigValueDict = (dict: PDFDict): PDFDict | null => {
+        const vVal = dict.lookup(PDFName.of('V'));
+        if (vVal instanceof PDFDict && isSigValueDict(vVal)) {
+          return vVal;
+        }
+        return null;
+      };
+
+      const isSignatureDict = (dict: PDFDict): boolean => {
+        const visited = new Set<PDFDict>();
+        let cur: PDFDict | null = dict;
+        for (let depth = 0; depth < 16 && cur && !visited.has(cur); depth++) {
+          visited.add(cur);
+          const ft = cur.lookup(PDFName.of('FT'));
+          if (ft instanceof PDFName && ft.toString() === '/Sig') return true;
+          if (isSigValueDict(cur) || getSigValueDict(cur)) return true;
+          const parentVal = cur.lookup(PDFName.of('Parent'));
+          cur = parentVal instanceof PDFDict ? parentVal : null;
         }
         return false;
       };
 
+      const resolveCanonicalSigTarget = (dict: PDFDict): PDFDict => {
+        const visited = new Set<PDFDict>();
+        let cur: PDFDict | null = dict;
+        let highestSigAncestor: PDFDict | null = null;
+        for (let depth = 0; depth < 16 && cur && !visited.has(cur); depth++) {
+          visited.add(cur);
+          const vDict = getSigValueDict(cur);
+          if (vDict) return vDict;
+          const ft = cur.lookup(PDFName.of('FT'));
+          if ((ft instanceof PDFName && ft.toString() === '/Sig') || isSigValueDict(cur)) {
+            highestSigAncestor = cur;
+          }
+          const parentVal = cur.lookup(PDFName.of('Parent'));
+          cur = parentVal instanceof PDFDict ? parentVal : null;
+        }
+        return highestSigAncestor || dict;
+      };
+
+      const markSignatureTargetForDeletion = (dict: PDFDict, rawRef: unknown) => {
+        uniqueRemovedSigs.add(resolveCanonicalSigTarget(dict));
+
+        if (rawRef instanceof PDFRef) refsToDelete.add(rawRef);
+        const apEntry = dict.get(PDFName.of('AP'));
+        if (apEntry) collectIndirectRefs(apEntry, candidateSubtreeRefs);
+
+        const visitedParents = new Set<PDFDict>();
+        let ancestor: PDFDict | null = dict;
+        for (let depth = 0; depth < 16 && ancestor && !visitedParents.has(ancestor); depth++) {
+          visitedParents.add(ancestor);
+          const vRaw = ancestor.get(PDFName.of('V'));
+          if (vRaw instanceof PDFRef) refsToDelete.add(vRaw);
+          const pVal = ancestor.lookup(PDFName.of('Parent'));
+          ancestor = pVal instanceof PDFDict ? pVal : null;
+        }
+
+        const collectKids = (parent: PDFDict, depth = 0) => {
+          if (depth > 16) return;
+          const kidsVal = parent.lookup(PDFName.of('Kids'));
+          if (!(kidsVal instanceof PDFArray)) return;
+          for (let k = 0; k < kidsVal.size(); k++) {
+            const kRaw = kidsVal.get(k);
+            if (kRaw instanceof PDFRef) refsToDelete.add(kRaw);
+            const kObj = kidsVal.lookup(k);
+            if (kObj instanceof PDFDict) {
+              const kvRaw = kObj.get(PDFName.of('V'));
+              if (kvRaw instanceof PDFRef) refsToDelete.add(kvRaw);
+              const kidAp = kObj.get(PDFName.of('AP'));
+              if (kidAp) collectIndirectRefs(kidAp, candidateSubtreeRefs);
+              collectKids(kObj, depth + 1);
+            }
+          }
+        };
+        collectKids(dict);
+      };
+
       // 1. Remove signature annotations (visible & invisible) from every page
       for (const page of pdfDoc.getPages()) {
-        const annots = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
-        if (!annots) continue;
+        const annotsVal = page.node.lookup(PDFName.of('Annots'));
+        if (!(annotsVal instanceof PDFArray)) continue;
 
-        for (let i = annots.size() - 1; i >= 0; i--) {
-          const annotDict = annots.lookupMaybe(i, PDFDict);
-          if (!annotDict) continue;
-          if (isSignatureDict(annotDict)) {
-            annots.remove(i);
-            removedCount++;
+        for (let i = annotsVal.size() - 1; i >= 0; i--) {
+          const rawRef = annotsVal.get(i);
+          const annotVal = annotsVal.lookup(i);
+          if (!(annotVal instanceof PDFDict)) continue;
+          if (isSignatureDict(annotVal)) {
+            annotsVal.remove(i);
+            markSignatureTargetForDeletion(annotVal, rawRef);
           }
+        }
+        if (annotsVal.size() === 0) {
+          page.node.delete(PDFName.of('Annots'));
         }
       }
 
-      // 2. Clean /AcroForm /Fields (including hierarchical Kids) and reset /SigFlags
-      const acroForm = pdfDoc.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
-      if (acroForm) {
-        acroForm.delete(PDFName.of('SigFlags'));
-        const fields = acroForm.lookupMaybe(PDFName.of('Fields'), PDFArray);
-        if (fields) {
-          for (let i = fields.size() - 1; i >= 0; i--) {
-            const fieldDict = fields.lookupMaybe(i, PDFDict);
-            if (!fieldDict) continue;
-            if (isSignatureDict(fieldDict)) {
-              fields.remove(i);
-              removedCount++;
+      // 2. Recursively clean /AcroForm /Fields -> /Kids and delete /SigFlags
+      const cleanFieldArray = (arr: PDFArray, depth = 0) => {
+        if (depth > 20) return;
+        for (let i = arr.size() - 1; i >= 0; i--) {
+          const rawRef = arr.get(i);
+          const fieldVal = arr.lookup(i);
+          if (!(fieldVal instanceof PDFDict)) continue;
+          if (isSignatureDict(fieldVal)) {
+            arr.remove(i);
+            markSignatureTargetForDeletion(fieldVal, rawRef);
+          } else {
+            const kidsVal = fieldVal.lookup(PDFName.of('Kids'));
+            if (kidsVal instanceof PDFArray) {
+              cleanFieldArray(kidsVal, depth + 1);
+              if (kidsVal.size() === 0 && !fieldVal.get(PDFName.of('FT'))) {
+                arr.remove(i);
+                if (rawRef instanceof PDFRef) refsToDelete.add(rawRef);
+              }
             }
           }
         }
+      };
+
+      const acroVal = pdfDoc.catalog.lookup(PDFName.of('AcroForm'));
+      if (acroVal instanceof PDFDict) {
+        acroVal.delete(PDFName.of('SigFlags'));
+        const fieldsVal = acroVal.lookup(PDFName.of('Fields'));
+        if (fieldsVal instanceof PDFArray) {
+          cleanFieldArray(fieldsVal);
+        }
       }
+
+      // 3. Remove certification/rights locks (/Perms: /DocMDP / /UR3) and LTV /DSS stores
+      const permsRaw = pdfDoc.catalog.get(PDFName.of('Perms'));
+      if (permsRaw) collectIndirectRefs(permsRaw, candidateSubtreeRefs);
+      if (permsRaw instanceof PDFRef) refsToDelete.add(permsRaw);
+      pdfDoc.catalog.delete(PDFName.of('Perms'));
+
+      const dssRaw = pdfDoc.catalog.get(PDFName.of('DSS'));
+      if (dssRaw) collectIndirectRefs(dssRaw, candidateSubtreeRefs);
+      if (dssRaw instanceof PDFRef) refsToDelete.add(dssRaw);
+      pdfDoc.catalog.delete(PDFName.of('DSS'));
+
+      // 4. Purge all collected signature objects + any remaining orphaned /Type /Sig or /DocTimeStamp objects
+      for (const [ref, obj] of pdfDoc.context.enumerateIndirectObjects()) {
+        if (obj instanceof PDFDict && isSigValueDict(obj)) {
+          refsToDelete.add(ref);
+          uniqueRemovedSigs.add(obj);
+        }
+      }
+
+      // 5. Transitively trace live references from remaining non-deleted/non-candidate objects
+      // so shared fonts or images stay intact while orphaned /AP /N stamps and /DSS /Certs are purged.
+      const stillReferenced = new Set<PDFRef>();
+      const bfsQueue: unknown[] = [];
+      const scannedContainers = new Set<unknown>();
+      if (pdfDoc.context.trailerInfo.Info) bfsQueue.push(pdfDoc.context.trailerInfo.Info);
+      for (const [ref, obj] of pdfDoc.context.enumerateIndirectObjects()) {
+        if (!refsToDelete.has(ref) && !candidateSubtreeRefs.has(ref)) {
+          bfsQueue.push(obj);
+        }
+      }
+      while (bfsQueue.length > 0) {
+        const cur = bfsQueue.pop();
+        if (!cur || scannedContainers.has(cur)) continue;
+        scannedContainers.add(cur);
+        if (cur instanceof PDFRef) {
+          if (!refsToDelete.has(cur) && !stillReferenced.has(cur)) {
+            stillReferenced.add(cur);
+            const targetObj = pdfDoc.context.lookup(cur);
+            if (targetObj) bfsQueue.push(targetObj);
+          }
+        } else if (cur instanceof PDFDict) {
+          for (const [, v] of cur.entries()) bfsQueue.push(v);
+        } else if (cur instanceof PDFArray) {
+          for (let i = 0; i < cur.size(); i++) bfsQueue.push(cur.get(i));
+        } else if (typeof cur === 'object' && (cur as any).dict instanceof PDFDict) {
+          bfsQueue.push((cur as any).dict);
+        }
+      }
+      for (const ref of candidateSubtreeRefs) {
+        if (!stillReferenced.has(ref)) refsToDelete.add(ref);
+      }
+
+      for (const ref of refsToDelete) {
+        pdfDoc.context.delete(ref);
+      }
+
+      const removedCount = uniqueRemovedSigs.size;
 
       const cleanedBytes = await pdfDoc.save();
       if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);

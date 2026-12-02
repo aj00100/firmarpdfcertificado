@@ -18,9 +18,13 @@ import subprocess
 import urllib.request
 import urllib.parse
 
-PROPERTY_ID = "561091170"
-CREDS_PATH = "/data/data/com.termux/files/home/micro-tools/.gsc_credentials.json"
-ALT_CREDS_PATH = "/sdcard/Download/gen-lang-client-0695474766-bd4b18ce3951.json"
+_PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_MICRO_TOOLS_DIR = os.environ.get(
+    "MICRO_TOOLS_DIR", os.path.join(os.path.dirname(_PROJECT_DIR), "micro-tools")
+)
+PROPERTY_ID = os.environ.get("GA4_PROPERTY_ID", "561091170")
+CREDS_PATH = os.environ.get("GSC_CREDS_PATH", os.path.join(_MICRO_TOOLS_DIR, ".gsc_credentials.json"))
+ALT_CREDS_PATH = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", os.path.join(_PROJECT_DIR, ".gsc_credentials.json"))
 
 def b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode("utf-8").rstrip("=")

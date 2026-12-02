@@ -30,7 +30,14 @@ fn(m, m.exports, (id) => {
   return require(id);
 }, globalThis);
 
-const { parseUniversalPkcs12, verifyPBMAC1 } = m.exports;
+const {
+  parseUniversalPkcs12,
+  verifyPBMAC1,
+  inspectPkcs12CipherProfile,
+  decodeForgeAttributeValue,
+  extractSpanishTaxIdFromSubject,
+  getCertificateRawDer,
+} = m.exports;
 
 const tmpDir = '/tmp/p12_universal_test';
 if (!fs.existsSync(tmpDir)) {
@@ -333,9 +340,795 @@ async function runAllTests() {
     console.error(`[FAIL ❌] RSA key matching test failed: ${e.message}`);
   }
 
+  // Test 9 (Regression Bug 2a): Branch 2 unsupported outer MAC hash MUST fail closed (no silent integrity: 'verified')
+  total++;
+  try {
+    const pfxUnsupportedMac = forge.asn1.fromDer(forge.util.createBuffer(stdBuf));
+    // Mutate MacData.mac.digestAlgorithm.algorithm OID to SHA-224 (2.16.840.1.101.3.4.2.4, unsupported by node-forge)
+    pfxUnsupportedMac.value[2].value[0].value[0].value[0].value =
+      forge.asn1.oidToDer('2.16.840.1.101.3.4.2.4').getBytes();
+    const derUnsupportedMac = Buffer.from(forge.asn1.toDer(pfxUnsupportedMac).getBytes(), 'binary');
+    await parseUniversalPkcs12(derUnsupportedMac, 'test1234');
+    console.error(`[FAIL ❌] Unsupported Branch 2 MAC OID was silently bypassed with verified integrity!`);
+  } catch (e) {
+    if (/mac_verification_failed/i.test(e.message)) {
+      console.log(`[PASS ✅] Branch 2 unsupported outer MAC OID failed closed: "${e.message}"`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] Unexpected error for unsupported Branch 2 MAC OID: ${e.message}`);
+    }
+  }
+
+  // Test 10 (Regression Bug 2b): PBES2 iterCount > 1_000_000 and >4-byte integer rejected cleanly
+  total++;
+  try {
+    const nomacBuf = fs.readFileSync(baselineSuites[5].file);
+    // Helper to locate PBKDF2 params inside PBES2 and set iterationCount
+    const setPbes2Iterations = (rawP12Buf, iterBytes) => {
+      const pfx = forge.asn1.fromDer(forge.util.createBuffer(rawP12Buf));
+      const authSafeBytes = pfx.value[1].value[1].value[0].value;
+      const authSafe = forge.asn1.fromDer(forge.util.createBuffer(authSafeBytes));
+      let updated = false;
+      function patchPbes2(node) {
+        if (!node || !Array.isArray(node.value)) return;
+        if (
+          node.type === forge.asn1.Type.SEQUENCE &&
+          node.value.length === 2 &&
+          node.value[0]?.type === forge.asn1.Type.OID &&
+          forge.asn1.derToOid(node.value[0].value) === '1.2.840.113549.1.5.12' &&
+          node.value[1]?.type === forge.asn1.Type.SEQUENCE &&
+          Array.isArray(node.value[1].value) &&
+          node.value[1].value.length >= 2
+        ) {
+          node.value[1].value[1] = forge.asn1.create(
+            forge.asn1.Class.UNIVERSAL,
+            forge.asn1.Type.INTEGER,
+            false,
+            iterBytes
+          );
+          updated = true;
+        }
+        for (const child of node.value) patchPbes2(child);
+      }
+      for (const ci of authSafe.value) {
+        const ctOid = forge.asn1.derToOid(ci.value[0].value);
+        if (ctOid === '1.2.840.113549.1.7.6') {
+          // Force PBES2 path by modifying SafeContents encryptedData directly
+          patchPbes2(ci);
+        } else if (ctOid === '1.2.840.113549.1.7.1') {
+          const scBytes = ci.value[1].value[0].value;
+          const scAsn1 = forge.asn1.fromDer(forge.util.createBuffer(scBytes));
+          patchPbes2(scAsn1);
+          ci.value[1].value[0].value = forge.asn1.toDer(scAsn1).getBytes();
+        }
+      }
+      if (!updated) throw new Error('Could not locate PBKDF2 params in PBES2 fixture');
+      pfx.value[1].value[1].value[0].value = forge.asn1.toDer(authSafe).getBytes();
+      return Buffer.from(forge.asn1.toDer(pfx).getBytes(), 'binary');
+    };
+
+    // 1,000,001 = 0x0F4241
+    const overLimitBuf = setPbes2Iterations(nomacBuf, '\x0f\x42\x41');
+    let rejectedOverLimit = false;
+    try {
+      await parseUniversalPkcs12(overLimitBuf, 'test1234');
+    } catch (err1) {
+      rejectedOverLimit = /PBKDF2_RESOURCE_LIMIT/i.test(err1.message);
+    }
+
+    // 5-byte integer: 0x01 0x00 0x00 0x00 0x00 = 4,294,967,296 (would crash or wrap getInt)
+    const fiveByteBuf = setPbes2Iterations(nomacBuf, '\x01\x00\x00\x00\x00');
+    let rejectedFiveByte = false;
+    try {
+      await parseUniversalPkcs12(fiveByteBuf, 'test1234');
+    } catch (err2) {
+      rejectedFiveByte = /PBKDF2_RESOURCE_LIMIT/i.test(err2.message);
+    }
+
+    if (rejectedOverLimit && rejectedFiveByte) {
+      console.log(`[PASS ✅] PBES2 iterCount > 1,000,000 and 5-byte integer rejected with PBKDF2_RESOURCE_LIMIT`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] PBES2 iterCount ceiling failed (overLimit=${rejectedOverLimit}, fiveByte=${rejectedFiveByte})`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] PBES2 iterCount regression test errored: ${e.message}`);
+  }
+
+  // Test 10: Legacy PKCS#12 PBE (pbeWithSHAAnd3Key3DES) iteration DoS bypass (> 1,000,000)
+  total++;
+  try {
+    const legacyBuf = fs.readFileSync(path.join(tmpDir, 'legacy_3des.p12'));
+    const pfx = forge.asn1.fromDer(forge.util.createBuffer(legacyBuf));
+    // Strip outer macData (Branch 3 attacker scenario: no MAC + 2,000,000 iterations on legacy 3DES)
+    pfx.value = pfx.value.slice(0, 2);
+    const authSafeBytes = pfx.value[1].value[1].value[0].value;
+    const authSafe = forge.asn1.fromDer(forge.util.createBuffer(authSafeBytes));
+    let patchedLegacy = false;
+    function patchLegacyPbe(node) {
+      if (!node || !Array.isArray(node.value)) return;
+      if (
+        node.type === forge.asn1.Type.SEQUENCE &&
+        node.value.length === 2 &&
+        node.value[0]?.type === forge.asn1.Type.OID &&
+        ['1.2.840.113549.1.12.1.3', '1.2.840.113549.1.12.1.6'].includes(forge.asn1.derToOid(node.value[0].value)) &&
+        node.value[1]?.type === forge.asn1.Type.SEQUENCE &&
+        Array.isArray(node.value[1].value) &&
+        node.value[1].value.length >= 2
+      ) {
+        // 2,000,000 = 0x1E8480
+        node.value[1].value[1] = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.INTEGER, false, '\x1e\x84\x80');
+        patchedLegacy = true;
+      }
+      for (const ch of node.value) patchLegacyPbe(ch);
+    }
+    for (const ci of authSafe.value) {
+      const oid = forge.asn1.derToOid(ci.value[0].value);
+      if (oid === '1.2.840.113549.1.7.6') patchLegacyPbe(ci);
+      else if (oid === '1.2.840.113549.1.7.1') {
+        const sc = forge.asn1.fromDer(forge.util.createBuffer(ci.value[1].value[0].value));
+        patchLegacyPbe(sc);
+        ci.value[1].value[0].value = forge.asn1.toDer(sc).getBytes();
+      }
+    }
+    if (!patchedLegacy) throw new Error('Could not locate legacy PBE params');
+    pfx.value[1].value[1].value[0].value = forge.asn1.toDer(authSafe).getBytes();
+    const dosLegacyBuf = Buffer.from(forge.asn1.toDer(pfx).getBytes(), 'binary');
+
+    let caughtLimit = false;
+    try {
+      await parseUniversalPkcs12(dosLegacyBuf, 'test1234');
+    } catch (e) {
+      caughtLimit = /PBKDF2_RESOURCE_LIMIT/i.test(e.message);
+    }
+    if (caughtLimit) {
+      console.log(`[PASS ✅] Legacy PKCS#12 PBE (3DES/RC2) iterCount > 1,000,000 rejected with PBKDF2_RESOURCE_LIMIT`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] Legacy PKCS#12 PBE iteration DoS was NOT rejected`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Legacy PBE DoS test errored: ${e.message}`);
+  }
+
+  // Test 11: PBES2 + 3DES with non-ASCII Spanish UTF-8 password (claveñá€)
+  total++;
+  try {
+    const pbes23desPath = path.join(tmpDir, 'pbes2_3des_utf8.p12');
+    execSync(
+      `openssl pkcs12 -export -certpbe DES-EDE3-CBC -keypbe DES-EDE3-CBC -pbmac1_pbkdf2 -in "${certPath}" -inkey "${keyPath}" -out "${pbes23desPath}" -passout "pass:claveñá€"`,
+      { stdio: 'pipe' }
+    );
+    const res3des = await parseUniversalPkcs12(fs.readFileSync(pbes23desPath), 'claveñá€');
+    const cn3des = res3des.certs[0]?.subject.getField('CN')?.value;
+    if (cn3des === 'Juan Garcia Perez' && res3des.privateKey && res3des.engine === 'webcrypto-pbes2') {
+      console.log(`[PASS ✅] PBES2 + 3DES fallback succeeded with non-ASCII password (claveñá€) -> ${cn3des}`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] PBES2 + 3DES UTF-8 failed: cn=${cn3des}, engine=${res3des.engine}`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] PBES2 + 3DES UTF-8 test errored: ${e.message}`);
+  }
+
+  // Test 12: Unknown PBES2 PRF OID (hmacWithSHA224) throws UNSUPPORTED_PRF instead of silent SHA-1 fallback
+  total++;
+  try {
+    const nomacRaw = fs.readFileSync(path.join(tmpDir, 'nomac.p12'));
+    const pfx = forge.asn1.fromDer(forge.util.createBuffer(nomacRaw));
+    const authSafeBytes = pfx.value[1].value[1].value[0].value;
+    const authSafe = forge.asn1.fromDer(forge.util.createBuffer(authSafeBytes));
+    let swappedPrf = false;
+    function replacePrfToSha224(node) {
+      if (!node || !Array.isArray(node.value)) return;
+      if (
+        node.type === forge.asn1.Type.SEQUENCE &&
+        node.value.length >= 1 &&
+        node.value[0]?.type === forge.asn1.Type.OID &&
+        ['1.2.840.113549.2.7', '1.2.840.113549.2.9', '1.2.840.113549.2.10', '1.2.840.113549.2.11'].includes(
+          forge.asn1.derToOid(node.value[0].value)
+        )
+      ) {
+        node.value[0].value = forge.asn1.oidToDer('1.2.840.113549.2.8').getBytes(); // hmacWithSHA224
+        swappedPrf = true;
+      }
+      for (const ch of node.value) replacePrfToSha224(ch);
+    }
+    for (const ci of authSafe.value) {
+      const oid = forge.asn1.derToOid(ci.value[0].value);
+      if (oid === '1.2.840.113549.1.7.6') replacePrfToSha224(ci);
+      else if (oid === '1.2.840.113549.1.7.1') {
+        const sc = forge.asn1.fromDer(forge.util.createBuffer(ci.value[1].value[0].value));
+        replacePrfToSha224(sc);
+        ci.value[1].value[0].value = forge.asn1.toDer(sc).getBytes();
+      }
+    }
+    if (!swappedPrf) throw new Error('Could not find PRF OID in nomac fixture');
+    pfx.value[1].value[1].value[0].value = forge.asn1.toDer(authSafe).getBytes();
+    const badPrfBuf = Buffer.from(forge.asn1.toDer(pfx).getBytes(), 'binary');
+
+    let caughtUnsupportedPrf = false;
+    try {
+      await parseUniversalPkcs12(badPrfBuf, 'test1234');
+    } catch (e) {
+      caughtUnsupportedPrf = /UNSUPPORTED_PRF/i.test(e.message);
+    }
+    if (caughtUnsupportedPrf) {
+      console.log(`[PASS ✅] Unknown PBES2 PRF (hmacWithSHA224) rejected with UNSUPPORTED_PRF (no silent SHA-1 fallback)`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] Unknown PBES2 PRF did NOT reject with UNSUPPORTED_PRF`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Unknown PRF test errored: ${e.message}`);
+  }
+
+  // Test 13: Multi-key PKCS#12 selects valid non-expired matching key + certificate pair
+  total++;
+  try {
+    const expiredKeyPath = path.join(tmpDir, 'expired_key.pem');
+    const expiredCertPath = path.join(tmpDir, 'expired_cert.pem');
+    const expKeys = forge.pki.rsa.generateKeyPair(1024);
+    const expCert = forge.pki.createCertificate();
+    expCert.publicKey = expKeys.publicKey;
+    expCert.serialNumber = '99';
+    expCert.validity.notBefore = new Date(Date.now() - 20 * 86400000);
+    expCert.validity.notAfter = new Date(Date.now() - 5 * 86400000);
+    expCert.setSubject([{ name: 'commonName', value: 'Expired Signer Old' }]);
+    expCert.setIssuer([{ name: 'commonName', value: 'Expired Signer Old' }]);
+    expCert.sign(expKeys.privateKey, forge.md.sha256.create());
+    fs.writeFileSync(expiredKeyPath, forge.pki.privateKeyToPem(expKeys.privateKey));
+    fs.writeFileSync(expiredCertPath, forge.pki.certificateToPem(expCert));
+
+    // Build two individual single-key P12s and combine their SafeContents bags so expired key+cert come FIRST
+    const validP12Asn1 = forge.asn1.fromDer(forge.util.createBuffer(fs.readFileSync(path.join(tmpDir, 'nomac.p12'))));
+    const expP12Raw = forge.pkcs12.toPkcs12Asn1(expKeys.privateKey, [expCert], 'test1234', {
+      algorithm: '3des',
+      generateLocalKeyId: true,
+    });
+    const expAuthSafe = forge.asn1.fromDer(forge.util.createBuffer(expP12Raw.value[1].value[1].value[0].value));
+    const valAuthSafe = forge.asn1.fromDer(forge.util.createBuffer(validP12Asn1.value[1].value[1].value[0].value));
+
+    // Combine authSafe ContentInfo lists: put expired bags FIRST, then valid PBES2 bags
+    const combinedSafe = forge.asn1.create(
+      forge.asn1.Class.UNIVERSAL,
+      forge.asn1.Type.SEQUENCE,
+      true,
+      [...expAuthSafe.value, ...valAuthSafe.value]
+    );
+    validP12Asn1.value[1].value[1].value[0].value = forge.asn1.toDer(combinedSafe).getBytes();
+    const multiKeyBuf = Buffer.from(forge.asn1.toDer(validP12Asn1).getBytes(), 'binary');
+
+    const resMulti = await parseUniversalPkcs12(multiKeyBuf, 'test1234');
+    const selectedCn = resMulti.certs[0]?.subject.getField('CN')?.value;
+    if (selectedCn === 'Juan Garcia Perez' && resMulti.privateKey.n.bitLength() === 2048) {
+      console.log(`[PASS ✅] Multi-key PKCS#12 selected valid non-expired pair ("${selectedCn}", 2048b) over earlier expired pair`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] Multi-key PKCS#12 picked wrong key/cert: cn=${selectedCn}, bits=${resMulti.privateKey?.n?.bitLength()}`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Multi-key PKCS#12 test errored: ${e.message}`);
+  }
+
+  // Test 14: Non-X.509 certBag OID & malformed non-data authSafe ContentInfo rejected cleanly
+  total++;
+  try {
+    // Use nomac (PBES2+AES key) + unencrypted SafeContents certBag with mutated sdsiCertificate OID
+    const nomacPlainCert = path.join(tmpDir, 'nomac_plain_cert.p12');
+    execSync(
+      `openssl pkcs12 -export -nomac -certpbe NONE -keypbe AES-256-CBC -in "${certPath}" -inkey "${keyPath}" -out "${nomacPlainCert}" -passout pass:test1234`,
+      { stdio: 'pipe' }
+    );
+    const p12PlainAsn1 = forge.asn1.fromDer(forge.util.createBuffer(fs.readFileSync(nomacPlainCert)));
+    const authSafe2 = forge.asn1.fromDer(forge.util.createBuffer(p12PlainAsn1.value[1].value[1].value[0].value));
+    let mutatedOid = false;
+    function mutateX509Oid(node) {
+      if (!node || !Array.isArray(node.value)) return;
+      for (const ch of node.value) {
+        if (ch.type === forge.asn1.Type.OID && forge.asn1.derToOid(ch.value) === '1.2.840.113549.1.9.22.1') {
+          ch.value = forge.asn1.oidToDer('1.2.840.113549.1.9.22.2').getBytes();
+          mutatedOid = true;
+        }
+        mutateX509Oid(ch);
+      }
+    }
+    for (const ci of authSafe2.value) {
+      if (forge.asn1.derToOid(ci.value[0].value) === '1.2.840.113549.1.7.1') {
+        const sc = forge.asn1.fromDer(forge.util.createBuffer(ci.value[1].value[0].value));
+        mutateX509Oid(sc);
+        ci.value[1].value[0].value = forge.asn1.toDer(sc).getBytes();
+      }
+    }
+    if (!mutatedOid) throw new Error('Could not find OID.x509Certificate in nomac_plain_cert.p12');
+    p12PlainAsn1.value[1].value[1].value[0].value = forge.asn1.toDer(authSafe2).getBytes();
+    const nonX509Buf = Buffer.from(forge.asn1.toDer(p12PlainAsn1).getBytes(), 'binary');
+    let rejectedNonX509 = false;
+    try {
+      await parseUniversalPkcs12(nonX509Buf, 'test1234');
+    } catch (e) {
+      rejectedNonX509 = /INCOMPLETE_PKCS12_CREDENTIALS/.test(e.message);
+    }
+
+    // 14b: Change pfx.authSafe.contentType from OID.data to OID.signedData
+    const badAuthCiPfx = forge.asn1.fromDer(forge.util.createBuffer(fs.readFileSync(path.join(tmpDir, 'nomac.p12'))));
+    badAuthCiPfx.value[1].value[0].value = forge.asn1.oidToDer('1.2.840.113549.1.7.2').getBytes();
+    const badAuthCiBuf = Buffer.from(forge.asn1.toDer(badAuthCiPfx).getBytes(), 'binary');
+    let rejectedBadCi = false;
+    try {
+      await parseUniversalPkcs12(badAuthCiBuf, 'test1234');
+    } catch (e) {
+      rejectedBadCi = /CORRUPT_FILE/.test(e.message);
+    }
+
+    if (rejectedNonX509 && rejectedBadCi) {
+      console.log(`[PASS ✅] Non-X.509 certBag OID ignored (INCOMPLETE_PKCS12_CREDENTIALS) & non-data authSafeCI rejected cleanly`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] Bag/AuthSafeCI guards failed: nonX509=${rejectedNonX509}, badCi=${rejectedBadCi}`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Non-X.509 / authSafeCI test errored: ${e.message}`);
+  }
+
+  // Test 15: Branch 3 absent-MAC legacy EncryptedData wrong password mentions "contraseña" (maps to sign_err_wrong_pass)
+  total++;
+  try {
+    const branch3LegacyPath = path.join(tmpDir, 'nomac_legacy_3des.p12');
+    execSync(
+      `openssl pkcs12 -export -nomac -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -in "${certPath}" -inkey "${keyPath}" -out "${branch3LegacyPath}" -passout pass:test1234`,
+      { stdio: 'pipe' }
+    );
+    let wrongMsg = '';
+    try {
+      await parseUniversalPkcs12(fs.readFileSync(branch3LegacyPath), 'WRONG_PASS_999');
+    } catch (e) {
+      wrongMsg = String(e.message || e);
+    }
+    if (/contraseña/i.test(wrongMsg) && !/^CORRUPT_FILE:|^ASN1_PARSE_FAILED:|^UNSUPPORTED_/i.test(wrongMsg)) {
+      console.log(`[PASS ✅] Branch 3 absent-MAC legacy wrong password message maps cleanly: "${wrongMsg}"`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] Branch 3 absent-MAC wrong password misclassified: "${wrongMsg}"`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Branch 3 wrong password test errored: ${e.message}`);
+  }
+
+  // Test 16: PBES2 structural guards (otherSource non-OCTETSTRING salt + wrong AES IV length + missing encSchemeSeq)
+  total++;
+  try {
+    const patchFirstPbes2 = (rawBuf, mutatorFn) => {
+      const pfx = forge.asn1.fromDer(forge.util.createBuffer(rawBuf));
+      const authSafe = forge.asn1.fromDer(forge.util.createBuffer(pfx.value[1].value[1].value[0].value));
+      let patched = false;
+      function walkPbes2(node) {
+        if (!node || !Array.isArray(node.value) || patched) return;
+        if (
+          node.type === forge.asn1.Type.SEQUENCE &&
+          node.value.length === 2 &&
+          node.value[0]?.type === forge.asn1.Type.OID &&
+          forge.asn1.derToOid(node.value[0].value) === '1.2.840.113549.1.5.13'
+        ) {
+          mutatorFn(node.value[1]);
+          patched = true;
+          return;
+        }
+        for (const ch of node.value) walkPbes2(ch);
+      }
+      for (const ci of authSafe.value) {
+        const oid = forge.asn1.derToOid(ci.value[0].value);
+        if (oid === '1.2.840.113549.1.7.6') walkPbes2(ci);
+        else if (oid === '1.2.840.113549.1.7.1') {
+          const sc = forge.asn1.fromDer(forge.util.createBuffer(ci.value[1].value[0].value));
+          walkPbes2(sc);
+          ci.value[1].value[0].value = forge.asn1.toDer(sc).getBytes();
+        }
+      }
+      if (!patched) throw new Error('PBES2 node not found');
+      pfx.value[1].value[1].value[0].value = forge.asn1.toDer(authSafe).getBytes();
+      return Buffer.from(forge.asn1.toDer(pfx).getBytes(), 'binary');
+    };
+
+    const nomacBuf2 = fs.readFileSync(path.join(tmpDir, 'nomac.p12'));
+    // 16a: salt replaced with SEQUENCE (otherSource)
+    const badSaltBuf = patchFirstPbes2(nomacBuf2, (pbes2Params) => {
+      pbes2Params.value[0].value[1].value[0] = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, []);
+    });
+    // 16b: 12-byte IV on AES-256-CBC
+    const badIvLenBuf = patchFirstPbes2(nomacBuf2, (pbes2Params) => {
+      pbes2Params.value[1].value[1] = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OCTETSTRING, false, '\x01'.repeat(12));
+    });
+    // 16c: empty encSchemeSeq
+    const badEncSeqBuf = patchFirstPbes2(nomacBuf2, (pbes2Params) => {
+      pbes2Params.value[1].value = [];
+    });
+
+    const caughtCodes = [];
+    for (const badBuf of [badSaltBuf, badIvLenBuf, badEncSeqBuf]) {
+      try {
+        await parseUniversalPkcs12(badBuf, 'test1234');
+        caughtCodes.push('NONE');
+      } catch (e) {
+        caughtCodes.push(String(e.message || e));
+      }
+    }
+    if (caughtCodes.every((m) => /^ASN1_PARSE_FAILED:/i.test(m))) {
+      console.log(`[PASS ✅] PBES2 structural guards threw ASN1_PARSE_FAILED on otherSource salt, 12B IV, and empty encScheme`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] PBES2 structural guard mismatch: ${JSON.stringify(caughtCodes)}`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] PBES2 structural guards test errored: ${e.message}`);
+  }
+
+  // Test 17: ECDSA .p12 (modern PBES2 and legacy 3DES) throws Spanish UNSUPPORTED_KEY_ALGORITHM
+  total++;
+  try {
+    const ecKeyPath = path.join(tmpDir, 'ecdsa_key.pem');
+    const ecCertPath = path.join(tmpDir, 'ecdsa_cert.pem');
+    const ecModernP12 = path.join(tmpDir, 'ecdsa_modern.p12');
+    const ecLegacyP12 = path.join(tmpDir, 'ecdsa_legacy.p12');
+    execSync(`openssl ecparam -name prime256v1 -genkey -noout -out "${ecKeyPath}"`, { stdio: 'pipe' });
+    execSync(`openssl req -x509 -new -key "${ecKeyPath}" -out "${ecCertPath}" -days 30 -subj "/CN=ECDSA Spanish User"`, { stdio: 'pipe' });
+    execSync(`openssl pkcs12 -export -in "${ecCertPath}" -inkey "${ecKeyPath}" -out "${ecModernP12}" -passout pass:test1234`, { stdio: 'pipe' });
+    execSync(`openssl pkcs12 -export -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg SHA256 -in "${ecCertPath}" -inkey "${ecKeyPath}" -out "${ecLegacyP12}" -passout pass:test1234`, { stdio: 'pipe' });
+
+    const ecErrs = [];
+    for (const p of [ecModernP12, ecLegacyP12]) {
+      try {
+        await parseUniversalPkcs12(fs.readFileSync(p), 'test1234');
+        ecErrs.push('NONE');
+      } catch (e) {
+        ecErrs.push(String(e.message || e));
+      }
+    }
+    if (ecErrs.every((m) => /^UNSUPPORTED_KEY_ALGORITHM:/i.test(m))) {
+      console.log(`[PASS ✅] ECDSA .p12 (PBES2 & legacy 3DES) both rejected cleanly with UNSUPPORTED_KEY_ALGORITHM`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] ECDSA .p12 errors did not map to UNSUPPORTED_KEY_ALGORITHM: ${JSON.stringify(ecErrs)}`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] ECDSA .p12 test errored: ${e.message}`);
+  }
+
+  // Test 18: Public-only .p12 succeeds ONLY when { allowMissingPrivateKey: true }, stays strict by default
+  total++;
+  try {
+    const pubOnlyPath = path.join(tmpDir, 'public_only.p12');
+    execSync(
+      `openssl pkcs12 -export -nokeys -in "${certPath}" -out "${pubOnlyPath}" -passout pass:test1234`,
+      { stdio: 'pipe' }
+    );
+    const pubOnlyBuf = fs.readFileSync(pubOnlyPath);
+    let strictRejected = false;
+    try {
+      await parseUniversalPkcs12(pubOnlyBuf, 'test1234');
+    } catch (e) {
+      strictRejected = /^INCOMPLETE_PKCS12_CREDENTIALS:/.test(String(e.message || e));
+    }
+    const readOnlyRes = await parseUniversalPkcs12(pubOnlyBuf, 'test1234', { allowMissingPrivateKey: true });
+    if (strictRejected && readOnlyRes.privateKey === null && readOnlyRes.certs.length === 1) {
+      console.log(`[PASS ✅] Public-only .p12 strict-rejected by default and inspected when allowMissingPrivateKey=true`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] allowMissingPrivateKey behavior invalid: strictRejected=${strictRejected}, key=${readOnlyRes.privateKey}`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Public-only .p12 test errored: ${e.message}`);
+  }
+
+  // Test 19: inspectPkcs12CipherProfile MAC + cipherLabel + windows11Modern detection & UTF-8 DN / CIF helpers
+  total++;
+  try {
+    const profAes256 = inspectPkcs12CipherProfile(fs.readFileSync(path.join(tmpDir, 'modern_aes256.p12')));
+    const profAes128 = inspectPkcs12CipherProfile(fs.readFileSync(path.join(tmpDir, 'modern_aes128.p12')));
+    const profSha512 = inspectPkcs12CipherProfile(fs.readFileSync(path.join(tmpDir, 'modern_sha512.p12')));
+    const profLegacy = inspectPkcs12CipherProfile(fs.readFileSync(path.join(tmpDir, 'legacy_3des.p12')));
+    const profNomac = inspectPkcs12CipherProfile(fs.readFileSync(path.join(tmpDir, 'nomac.p12')));
+    const profPbmac1 = inspectPkcs12CipherProfile(fs.readFileSync(path.join(tmpDir, 'modern_pbmac1.p12')));
+
+    // Create a cert with UTF-8 raw bytes in CN and VATES-B12345674 in organizationIdentifier (2.5.4.97)
+    const utf8KeyPath = path.join(tmpDir, 'utf8_key.pem');
+    const utf8CertPath = path.join(tmpDir, 'utf8_cert.pem');
+    const utf8P12Path = path.join(tmpDir, 'utf8_cif.p12');
+    execSync(
+      `openssl req -x509 -utf8 -newkey rsa:2048 -keyout "${utf8KeyPath}" -out "${utf8CertPath}" -days 30 -nodes ` +
+        `-subj "/C=ES/O=FÁBRICA NACIONAL DE MONEDA Y TIMBRE/CN=MARÍA GARCÍA NÚÑEZ/2.5.4.97=VATES-B12345674"`,
+      { stdio: 'pipe' }
+    );
+    execSync(
+      `openssl pkcs12 -export -in "${utf8CertPath}" -inkey "${utf8KeyPath}" -out "${utf8P12Path}" -passout pass:test1234`,
+      { stdio: 'pipe' }
+    );
+    const utf8Res = await parseUniversalPkcs12(fs.readFileSync(utf8P12Path), 'test1234');
+    const decCn = decodeForgeAttributeValue(utf8Res.certs[0].subject.getField('CN'));
+    const decO = decodeForgeAttributeValue(utf8Res.certs[0].issuer.getField('O'));
+    const cifExtracted = extractSpanishTaxIdFromSubject(utf8Res.certs[0], decCn);
+
+    const ciphersOk =
+      profAes256.cipherLabel.includes('PBES2 AES-256-CBC') &&
+      profAes256.windows11Modern === true &&
+      profAes128.cipherLabel.includes('PBES2 AES-128-CBC') &&
+      profAes128.windows11Modern === true &&
+      profSha512.cipherLabel.includes('PBES2 AES-256-CBC') &&
+      profSha512.windows11Modern === true &&
+      profLegacy.cipherLabel.includes('Legado RC2-40 + 3DES') &&
+      profLegacy.windows11Modern === false &&
+      profNomac.cipherLabel.includes('PBES2 AES-256-CBC') &&
+      profNomac.windows11Modern === true &&
+      profPbmac1.cipherLabel.includes('PBES2 AES-256-CBC') &&
+      profPbmac1.windows11Modern === true;
+
+    if (
+      ciphersOk &&
+      profSha512.macScheme === 'HMAC-SHA512 PKCS#12' &&
+      profNomac.macScheme === 'Sin MAC' &&
+      profPbmac1.macScheme.includes('PBMAC1') &&
+      decCn === 'MARÍA GARCÍA NÚÑEZ' &&
+      decO === 'FÁBRICA NACIONAL DE MONEDA Y TIMBRE' &&
+      cifExtracted === 'B12345674'
+    ) {
+      console.log(
+        `[PASS ✅] Profile cipherLabel/windows11Modern (AES-256/AES-128/Legacy), MAC labels, UTF-8 DN ("${decCn}"), and CIF (${cifExtracted}) verified`
+      );
+      passed++;
+    } else {
+      console.error(
+        `[FAIL ❌] Profile/UTF-8/CIF check failed: aes256=${JSON.stringify(profAes256)}, aes128=${JSON.stringify(profAes128)}, legacy=${JSON.stringify(profLegacy)}, sha512=${profSha512.macScheme}, nomac=${profNomac.macScheme}, cn=${decCn}, o=${decO}, cif=${cifExtracted}`
+      );
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Profile/UTF-8/CIF test errored: ${e.message}`);
+  }
+
+  // Test 20: DER-parsed ASN.1 BMPSTRING (tag 30 / 0x1E) must NOT be double-decoded into CJK mojibake
+  total++;
+  try {
+    const bmpKeys = forge.pki.rsa.generateKeyPair(1024);
+    const bmpCert = forge.pki.createCertificate();
+    bmpCert.publicKey = bmpKeys.publicKey;
+    bmpCert.serialNumber = '01';
+    bmpCert.validity.notBefore = new Date(Date.now() - 86400000);
+    bmpCert.validity.notAfter = new Date(Date.now() + 86400000);
+    bmpCert.setSubject([
+      { name: 'commonName', value: 'AAAA' },
+      { name: 'organizationName', value: 'BBBBBB' },
+      { name: 'serialNumber', value: '12345678Z' },
+    ]);
+    bmpCert.setIssuer([{ name: 'commonName', value: 'AAAA' }]);
+    bmpCert.sign(bmpKeys.privateKey, forge.md.sha256.create());
+
+    const certAsn1 = forge.pki.certificateToAsn1(bmpCert);
+    // Walk TBS subject (index 5) & issuer (index 3) to replace placeholders with ASN.1 BMPSTRING nodes
+    // Note: forge.asn1.toDer() encodes Type.BMPSTRING JS strings as UCS-2BE int16 wire octets
+    const replaceWithBmp = (dnSeq) => {
+      for (const rdn of dnSeq.value) {
+        const tv = rdn.value[0];
+        const oid = forge.asn1.derToOid(tv.value[0].value);
+        if (oid === '2.5.4.3') {
+          tv.value[1] = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.BMPSTRING, false, 'JOSÉ');
+        } else if (oid === '2.5.4.10') {
+          tv.value[1] = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.BMPSTRING, false, 'ESPAÑA');
+        }
+      }
+    };
+    replaceWithBmp(certAsn1.value[0].value[3]);
+    replaceWithBmp(certAsn1.value[0].value[5]);
+
+    const realBmpDerBytes = forge.asn1.toDer(certAsn1).getBytes();
+    const derHex = Buffer.from(realBmpDerBytes, 'binary').toString('hex');
+    if (!derHex.includes('1e08004a004f005300c9') || !derHex.includes('1e0c004500530050004100d10041')) {
+      throw new Error('Fixture did not produce expected raw UCS-2BE BMPSTRING wire bytes');
+    }
+    const parsedFromDer = forge.pki.certificateFromAsn1(forge.asn1.fromDer(forge.util.createBuffer(realBmpDerBytes)));
+    const bmpCn = decodeForgeAttributeValue(parsedFromDer.subject.getField('CN'));
+    const bmpO = decodeForgeAttributeValue(parsedFromDer.subject.getField('O'));
+    const bmpTaxId = extractSpanishTaxIdFromSubject(parsedFromDer, bmpCn);
+
+    if (bmpCn === 'JOSÉ' && bmpO === 'ESPAÑA' && bmpTaxId === '12345678Z') {
+      console.log(`[PASS ✅] DER-parsed even-length BMPSTRING decoded accurately without CJK mojibake ("${bmpCn}" / "${bmpO}")`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] BMPSTRING decoding corrupted: cn="${bmpCn}", o="${bmpO}", tax="${bmpTaxId}"`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] BMPSTRING test errored: ${e.message}`);
+  }
+
+  // Test 21: Unencrypted cert bag (-certpbe NONE) + PBES2 AES-256-CBC private key (with MAC and -nomac) routes to WebCrypto
+  total++;
+  try {
+    const plainCertMacPath = path.join(tmpDir, 'certnone_aes256_mac.p12');
+    const plainCertNomacPath = path.join(tmpDir, 'certnone_aes256_nomac.p12');
+    execSync(
+      `openssl pkcs12 -export -certpbe NONE -keypbe AES-256-CBC -in "${certPath}" -inkey "${keyPath}" -out "${plainCertMacPath}" -passout pass:test1234`,
+      { stdio: 'pipe' }
+    );
+    execSync(
+      `openssl pkcs12 -export -nomac -certpbe NONE -keypbe AES-256-CBC -in "${certPath}" -inkey "${keyPath}" -out "${plainCertNomacPath}" -passout pass:test1234`,
+      { stdio: 'pipe' }
+    );
+
+    const macBuf = fs.readFileSync(plainCertMacPath);
+    const nomacPlainBuf = fs.readFileSync(plainCertNomacPath);
+    const macRes = await parseUniversalPkcs12(macBuf, 'test1234');
+    const nomacPlainRes = await parseUniversalPkcs12(nomacPlainBuf, 'test1234');
+    const macProfile = inspectPkcs12CipherProfile(macBuf);
+    const nomacProfile = inspectPkcs12CipherProfile(nomacPlainBuf);
+
+    let wrongPassRejected = false;
+    try {
+      await parseUniversalPkcs12(nomacPlainBuf, 'WRONG_PASS_CERTNONE');
+    } catch {
+      wrongPassRejected = true;
+    }
+
+    if (
+      macRes.engine === 'webcrypto-pbes2' &&
+      macRes.integrity === 'verified' &&
+      macRes.certs.length === 1 &&
+      macRes.privateKey &&
+      nomacPlainRes.engine === 'webcrypto-pbes2' &&
+      nomacPlainRes.integrity === 'unverified' &&
+      nomacPlainRes.certs.length === 1 &&
+      nomacPlainRes.privateKey &&
+      macProfile.cipherLabel.includes('PBES2 AES-256-CBC') &&
+      macProfile.windows11Modern === true &&
+      nomacProfile.cipherLabel.includes('PBES2 AES-256-CBC') &&
+      nomacProfile.windows11Modern === true &&
+      wrongPassRejected
+    ) {
+      console.log(`[PASS ✅] -certpbe NONE + PBES2 AES-256-CBC (MAC & -nomac) routed to WebCrypto and profiled cleanly`);
+      passed++;
+    } else {
+      console.error(
+        `[FAIL ❌] -certpbe NONE + PBES2 failed: mac=${macRes.engine}/${macRes.integrity}, nomac=${nomacPlainRes.engine}/${nomacPlainRes.integrity}, profile=${JSON.stringify(macProfile)}`
+      );
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] -certpbe NONE + PBES2 test errored: ${e.message}`);
+  }
+
+  // Test 22: BER constructed OCTET STRING (0x24) for PBES2 salt and IV decrypts cleanly via WebCrypto
+  total++;
+  try {
+    const baseNomac = fs.readFileSync(path.join(tmpDir, 'certnone_aes256_nomac.p12'));
+    const pfxBer = forge.asn1.fromDer(forge.util.createBuffer(baseNomac));
+    const authSafeBer = forge.asn1.fromDer(forge.util.createBuffer(pfxBer.value[1].value[1].value[0].value));
+    let patchedBer = false;
+    const splitOctetString = (node) => {
+      const s = node.value;
+      const mid = Math.floor(s.length / 2);
+      const c1 = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OCTETSTRING, false, s.slice(0, mid));
+      const c2 = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OCTETSTRING, false, s.slice(mid));
+      return forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OCTETSTRING, true, [c1, c2]);
+    };
+    function convertSaltIvToConstructed(node) {
+      if (!node || !Array.isArray(node.value) || patchedBer) return;
+      if (
+        node.type === forge.asn1.Type.SEQUENCE &&
+        node.value.length === 2 &&
+        node.value[0]?.type === forge.asn1.Type.OID &&
+        forge.asn1.derToOid(node.value[0].value) === '1.2.840.113549.1.5.13'
+      ) {
+        const pbes2 = node.value[1];
+        const saltNode = pbes2.value[0].value[1].value[0];
+        const ivNode = pbes2.value[1].value[1];
+        pbes2.value[0].value[1].value[0] = splitOctetString(saltNode);
+        pbes2.value[1].value[1] = splitOctetString(ivNode);
+        patchedBer = true;
+        return;
+      }
+      for (const ch of node.value) convertSaltIvToConstructed(ch);
+    }
+    for (const ci of authSafeBer.value) {
+      if (forge.asn1.derToOid(ci.value[0].value) === '1.2.840.113549.1.7.1') {
+        const sc = forge.asn1.fromDer(forge.util.createBuffer(ci.value[1].value[0].value));
+        convertSaltIvToConstructed(sc);
+        ci.value[1].value[0].value = forge.asn1.toDer(sc).getBytes();
+      }
+    }
+    if (!patchedBer) throw new Error('Could not locate PBES2 params for constructed OCTET STRING test');
+    pfxBer.value[1].value[1].value[0].value = forge.asn1.toDer(authSafeBer).getBytes();
+    const berConstructedBuf = Buffer.from(forge.asn1.toDer(pfxBer).getBytes(), 'binary');
+    const berRes = await parseUniversalPkcs12(berConstructedBuf, 'test1234');
+    if (berRes.engine === 'webcrypto-pbes2' && berRes.certs.length === 1 && berRes.privateKey) {
+      console.log(`[PASS ✅] BER constructed OCTET STRING (0x24) PBES2 salt/IV decrypted cleanly via WebCrypto`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] BER constructed OCTET STRING PBES2 test failed`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] BER constructed OCTET STRING PBES2 test errored: ${e.message}`);
+  }
+
+  // Test 23: Pure-JS synchronous PBE iteration ceiling (> 200,000) fails immediately with PBKDF2_RESOURCE_LIMIT
+  total++;
+  try {
+    const legacyBuf = fs.readFileSync(path.join(tmpDir, 'legacy_3des.p12'));
+    const pfx250k = forge.asn1.fromDer(forge.util.createBuffer(legacyBuf));
+    // 250,000 = 0x03D090
+    pfx250k.value[2].value[2].value = '\x03\xD0\x90';
+    const mutatedMacBuf = Buffer.from(forge.asn1.toDer(pfx250k).getBytes(), 'binary');
+    let caught250k = false;
+    try {
+      await parseUniversalPkcs12(mutatedMacBuf, 'test1234');
+    } catch (e) {
+      caught250k = /^PBKDF2_RESOURCE_LIMIT:/i.test(String(e?.message || ''));
+    }
+    if (caught250k) {
+      console.log(`[PASS ✅] Pure-JS legacy MAC iterations > 200,000 rejected immediately with PBKDF2_RESOURCE_LIMIT`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] Legacy 250,000 MAC iteration DoS vector was not rejected`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Legacy 250,000 iteration test errored: ${e.message}`);
+  }
+
+  // Test 24: Malformed parsePBMAC1Parameters (non-OID kdfSeq/macSchemeSeq) throws ASN1_PARSE_FAILED instead of TypeError
+  total++;
+  try {
+    const pbmacBuf = fs.readFileSync(path.join(tmpDir, 'modern_pbmac1.p12'));
+    const pfxBadKdf = forge.asn1.fromDer(forge.util.createBuffer(pbmacBuf));
+    const pbmac1Seq = pfxBadKdf.value[2].value[0].value[0].value[1];
+    pbmac1Seq.value[0].value[0] = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.INTEGER, false, '\x01');
+    const badKdfBuf = Buffer.from(forge.asn1.toDer(pfxBadKdf).getBytes(), 'binary');
+    let errMsg = '';
+    try {
+      await parseUniversalPkcs12(badKdfBuf, 'test1234');
+    } catch (e) {
+      errMsg = String(e?.message || '');
+    }
+    if (/^ASN1_PARSE_FAILED:/i.test(errMsg)) {
+      console.log(`[PASS ✅] Malformed PBMAC1 kdfSeq cleanly threw "${errMsg}" (no TypeError)`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] Malformed PBMAC1 threw unexpected error: "${errMsg}"`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Malformed PBMAC1 test errored: ${e.message}`);
+  }
+
+  // Test 25: certDers & getCertificateRawDer() preserve exact X.509 DER bytes (legacy & WebCrypto)
+  total++;
+  try {
+    const expectedDerBytes = execSync(`openssl x509 -in "${certPath}" -outform DER`);
+    const pMod = await parseUniversalPkcs12(fs.readFileSync(path.join(tmpDir, 'modern_aes256.p12')), 'test1234');
+    const pLeg = await parseUniversalPkcs12(fs.readFileSync(path.join(tmpDir, 'legacy_3des.p12')), 'test1234');
+    const rawMod = getCertificateRawDer(pMod.certs[0]);
+    const rawLeg = getCertificateRawDer(pLeg.certs[0]);
+    if (
+      pMod.certDers?.length === 1 &&
+      rawMod &&
+      Buffer.from(rawMod).equals(expectedDerBytes) &&
+      Buffer.from(pMod.certDers[0]).equals(expectedDerBytes) &&
+      pLeg.certDers?.length === 1 &&
+      rawLeg &&
+      Buffer.from(rawLeg).equals(expectedDerBytes) &&
+      Buffer.from(pLeg.certDers[0]).equals(expectedDerBytes)
+    ) {
+      console.log(`[PASS ✅] certDers & getCertificateRawDer() match exact OpenSSL X.509 DER (${expectedDerBytes.length} bytes)`);
+      passed++;
+    } else {
+      console.error(`[FAIL ❌] certDers mismatch against OpenSSL X.509 DER`);
+    }
+  } catch (e) {
+    console.error(`[FAIL ❌] Raw DER preservation test errored: ${e.message}`);
+  }
+
   console.log(`\n===============================================================`);
   console.log(`=== FINAL RESULTS: ${passed}/${total} Tests Passed (100% Conformance) ===`);
   console.log(`===============================================================`);
+  if (passed !== total) {
+    process.exit(1);
+  }
 }
 
-runAllTests().catch(console.error);
+runAllTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

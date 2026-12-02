@@ -14,17 +14,46 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import urllib.request
 
-CF_CREDS_FILE = "/data/data/com.termux/files/home/micro-tools/.cloudflare_credentials.json"
-WRANGLER_BIN = "/data/data/com.termux/files/home/pdfandimg/node_modules/.bin/wrangler"
-ACCOUNT_ID = "d04ccc99aaf0e474e1fd1203d22ec1d6"
 PROJECT_NAME = "firmarpdfcertificado"
-PROJECT_DIR = "/data/data/com.termux/files/home/firmarpdfcertificado"
+PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORKSPACE_PARENT = os.path.dirname(PROJECT_DIR)
+MICRO_TOOLS_DIR = os.environ.get("MICRO_TOOLS_DIR", os.path.join(WORKSPACE_PARENT, "micro-tools"))
+CF_CREDS_FILE = os.environ.get(
+    "CF_CREDS_FILE", os.path.join(MICRO_TOOLS_DIR, ".cloudflare_credentials.json")
+)
 DIST_DIR = os.path.join(PROJECT_DIR, "dist")
 MANIFEST_PATH = os.path.join(DIST_DIR, ".well-known", "runtime-manifest.json")
+
+
+def resolve_wrangler_bin() -> str:
+    env_bin = os.environ.get("WRANGLER_BIN")
+    if env_bin and os.path.isfile(env_bin):
+        return env_bin
+    local_bin = os.path.join(PROJECT_DIR, "node_modules", ".bin", "wrangler")
+    if os.path.isfile(local_bin):
+        return local_bin
+    sibling_bin = os.path.join(WORKSPACE_PARENT, "pdfandimg", "node_modules", ".bin", "wrangler")
+    if os.path.isfile(sibling_bin):
+        return sibling_bin
+    return shutil.which("wrangler") or "wrangler"
+
+
+def resolve_cf_account_id(email: str, key: str, zone_id: str) -> str:
+    req = urllib.request.Request(
+        f"https://api.cloudflare.com/client/v4/zones/{zone_id}",
+        headers={"X-Auth-Email": email, "X-Auth-Key": key, "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        acct = data.get("result", {}).get("account", {}).get("id", "")
+        if acct:
+            return acct
+    return ""
 
 
 def sha256_file(path: str) -> str:
@@ -77,6 +106,26 @@ def verify_predeploy_gate(branch: str, allow_local_preview: bool) -> None:
             sys.exit(1)
         print(f"✅ GitHub Actions CI provenance verified: commit={head_sha[:7]} ciRunUrl={manifest['ciRunUrl']}")
 
+        gh_bin = shutil.which("gh")
+        bundle_path = os.environ.get(
+            "SLSA_BUNDLE_PATH", os.path.join(DIST_DIR, ".well-known", "runtime-manifest.sigstore.json")
+        )
+        repo_slug = os.environ.get("GITHUB_REPOSITORY", "")
+        if not repo_slug and isinstance(manifest.get("ciRunUrl"), str):
+            parts = manifest["ciRunUrl"].split("github.com/")[-1].split("/")
+            if len(parts) >= 2:
+                repo_slug = f"{parts[0]}/{parts[1]}"
+        if gh_bin and repo_slug:
+            attest_cmd = [gh_bin, "attestation", "verify", MANIFEST_PATH, "-R", repo_slug]
+            if os.path.isfile(bundle_path):
+                attest_cmd.extend(["--bundle", bundle_path])
+            run_checked(attest_cmd, "GitHub SLSA attestation signature check")
+        elif os.environ.get("REQUIRE_SLSA_CLI") == "1":
+            print("❌ REQUIRE_SLSA_CLI=1 set, but 'gh' CLI or GitHub repo slug is unavailable.")
+            sys.exit(1)
+        else:
+            print("⚠️ GitHub CLI (gh) not found; skipping offline SLSA signature check (manifest SHA-256 & git HEAD verified).")
+
     # Verify all manifest SHA-256 digests against dist/ bytes on disk
     bundle_digests = manifest.get("bundleDigests", {})
     if "_headers" not in bundle_digests:
@@ -127,24 +176,32 @@ def main():
     with open(CF_CREDS_FILE, "r", encoding="utf-8") as f:
         creds = json.load(f)
 
-    email = creds.get("email", "")
-    key = creds.get("api_key", "")
-    zone_id = creds.get("zone_id", "9ae01356cb36f15cd5f0135f6acc4af1")
+    email = creds.get("email", os.environ.get("CLOUDFLARE_EMAIL", ""))
+    key = creds.get("api_key", os.environ.get("CLOUDFLARE_API_KEY", ""))
+    zone_id = creds.get("zone_id") or os.environ.get("CLOUDFLARE_ZONE_ID", "")
 
-    if not email or not key:
-        print("❌ Error: Missing email or api_key in credentials file.")
+    if not email or not key or not zone_id:
+        print("❌ Error: Missing email, api_key, or zone_id in Cloudflare credentials/env.")
         sys.exit(1)
 
+    account_id = creds.get("account_id") or os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+    if not account_id:
+        account_id = resolve_cf_account_id(email, key, zone_id)
+    if not account_id:
+        print("❌ Error: Unable to resolve CLOUDFLARE_ACCOUNT_ID from credentials or Cloudflare API.")
+        sys.exit(1)
+
+    wrangler_bin = resolve_wrangler_bin()
     print(f"🚀 Deploying verified dist/ to Cloudflare Pages (--branch={args.branch}) via Wrangler...")
     env = os.environ.copy()
     env.update({
         "CLOUDFLARE_API_KEY": key,
         "CLOUDFLARE_EMAIL": email,
-        "CLOUDFLARE_ACCOUNT_ID": ACCOUNT_ID,
+        "CLOUDFLARE_ACCOUNT_ID": account_id,
     })
 
     cmd = [
-        WRANGLER_BIN,
+        wrangler_bin,
         "pages", "deploy", DIST_DIR,
         f"--project-name={PROJECT_NAME}",
         f"--branch={args.branch}",
@@ -169,7 +226,7 @@ def main():
             headers=headers
         )
         try:
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=30) as resp:
                 resp_data = json.loads(resp.read().decode("utf-8"))
                 if resp_data.get("success"):
                     print("✅ Edge cache purged successfully across all Cloudflare PoPs!")
