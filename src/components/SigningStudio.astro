@@ -697,6 +697,19 @@ const resolvedSubtitle =
 
   function handlePdfFile(file: File) {
     resetSignedOutputState(false);
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.p12') || lowerName.endsWith('.pfx')) {
+      selectedPdfFile = null;
+      if (pdfInput) pdfInput.value = '';
+      pdfTitle.textContent = '1. Selecciona o arrastra tu archivo PDF.';
+      pdfSub.textContent = 'Contratos, facturas, modelos AEAT o escritos (Máx. 100 MB).';
+      pdfDropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
+      showStatus(
+        '⚠️ Has subido tu certificado (.p12/.pfx) en la casilla del PDF. Cárgalo en el Paso 2 (derecha).',
+        'error'
+      );
+      return;
+    }
     if (file.size === 0 || file.size > MAX_SIGNING_PDF_BYTES) {
       selectedPdfFile = null;
       if (pdfInput) pdfInput.value = '';
@@ -711,6 +724,7 @@ const resolvedSubtitle =
       );
       return;
     }
+    statusBox.classList.add('hidden');
     selectedPdfFile = file;
     pdfTitle.textContent = `✅ ${file.name}`;
     pdfSub.textContent = `${(file.size / 1024).toFixed(1)} KB · Listo para firmar`;
@@ -719,6 +733,31 @@ const resolvedSubtitle =
 
   function handleP12File(file: File) {
     resetSignedOutputState(true);
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.pdf')) {
+      selectedP12File = null;
+      if (p12Input) p12Input.value = '';
+      p12Title.textContent = '2. Carga tu Certificado Digital (.p12 o .pfx).';
+      p12Sub.textContent = 'FNMT, ACCV, Camerfirma, DNIe o copia exportada.';
+      p12Dropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
+      showStatus(
+        '⚠️ Has subido un PDF en la casilla del certificado. Cárgalo en el Paso 1 (izquierda).',
+        'error'
+      );
+      return;
+    }
+    if (lowerName.endsWith('.cer') || lowerName.endsWith('.crt') || lowerName.endsWith('.pem')) {
+      selectedP12File = null;
+      if (p12Input) p12Input.value = '';
+      p12Title.textContent = '2. Carga tu Certificado Digital (.p12 o .pfx).';
+      p12Sub.textContent = 'Requiere archivo con clave privada (.p12 / .pfx).';
+      p12Dropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
+      showStatus(
+        '⚠️ Un archivo .cer/.crt/.pem solo contiene la clave pública y no puede firmar. Exporta tu certificado marcando "Exportar la clave privada" para obtener un .p12 o .pfx (ver guía abajo).',
+        'error'
+      );
+      return;
+    }
     if (file.size === 0 || file.size > MAX_P12_BYTES) {
       selectedP12File = null;
       if (p12Input) p12Input.value = '';
@@ -733,11 +772,20 @@ const resolvedSubtitle =
       );
       return;
     }
+    statusBox.classList.add('hidden');
     selectedP12File = file;
     p12Title.textContent = `✅ ${file.name}`;
     p12Sub.textContent = `Certificado PKCS#12 cargado en memoria local`;
     p12Dropzone.classList.add('border-emerald-500', 'bg-emerald-50/30');
   }
+
+  pdfInput?.addEventListener('click', () => {
+    pdfInput.value = '';
+  });
+
+  p12Input?.addEventListener('click', () => {
+    p12Input.value = '';
+  });
 
   pdfInput?.addEventListener('change', () => {
     if (pdfInput.files?.[0]) handlePdfFile(pdfInput.files[0]);
@@ -770,6 +818,13 @@ const resolvedSubtitle =
     const isPass = passwordInput.type === 'password';
     passwordInput.type = isPass ? 'text' : 'password';
     togglePassBtn.textContent = isPass ? 'Ocultar' : 'Ver';
+  });
+
+  passwordInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !signBtn.disabled) {
+      e.preventDefault();
+      signBtn.click();
+    }
   });
 
   async function executeSigningJob(allowUnverifiedMac = false) {

@@ -2179,7 +2179,10 @@ import Icon from './Icon.astro';
 
   const MAX_VALIDATOR_PDF_BYTES = 100 * 1024 * 1024;
 
+  let auditRunId = 0;
+
   async function handleFile(file: File) {
+    const runId = ++auditRunId;
     dropzone.classList.add("hidden");
     resultsPanel.classList.remove("hidden");
     filenameEl.textContent = file.name;
@@ -2205,6 +2208,7 @@ import Icon from './Icon.astro';
 
     try {
       const { fullDocHashHex, signatures } = await auditPdfBuffer(file);
+      if (runId !== auditRunId) return;
       const sizeKb = (file.size / 1024).toFixed(1);
       filemetaEl.textContent = `${sizeKb} KB · SHA-256: ${fullDocHashHex.slice(0, 24)}...`;
 
@@ -2565,7 +2569,9 @@ import Icon from './Icon.astro';
       }
 
     } catch (_err: any) {
+      if (runId !== auditRunId) return;
       statusBanner.className = "mt-6 p-5 rounded-xl border bg-red-50 border-red-300 text-red-900 flex items-start gap-4";
+      renderStatusIcon("text-red-600", "error");
       statusTitle.textContent = "Error al leer el archivo PDF";
       statusDesc.textContent = "El archivo está dañado o protegido con contraseña de apertura.";
       clearSignaturesList();

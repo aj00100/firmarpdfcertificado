@@ -546,10 +546,23 @@ const faqs = [
 
   function handleFile(file: File) {
     resultBox?.classList.add('hidden');
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.cer') || lowerName.endsWith('.crt') || lowerName.endsWith('.pem')) {
+      selectedFile = null;
+      if (fileInput) fileInput.value = '';
+      titleEl.textContent = 'Selecciona o arrastra tu certificado (.p12 / .pfx)';
+      subEl.textContent = 'Máximo 10 MB en memoria local';
+      dropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
+      showMsg(
+        '⚠️ Esta herramienta inspecciona contenedores PKCS#12 (.p12 o .pfx). Exporta tu certificado desde el navegador en formato .p12/.pfx para comprobar su caducidad y cifrado.',
+        true
+      );
+      return;
+    }
     if (file.size === 0 || file.size > MAX_CERT_CHECK_BYTES) {
       selectedFile = null;
       if (fileInput) fileInput.value = '';
-      titleEl.textContent = 'Selecciona o arrastra tu certificado (.p12 / .pfx / .cer / .pem)';
+      titleEl.textContent = 'Selecciona o arrastra tu certificado (.p12 / .pfx)';
       subEl.textContent = 'Máximo 10 MB en memoria local';
       dropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
       showMsg(
@@ -560,14 +573,26 @@ const faqs = [
       );
       return;
     }
+    statusBox.classList.add('hidden');
     selectedFile = file;
     titleEl.textContent = `✅ ${file.name}`;
     subEl.textContent = `${(file.size / 1024).toFixed(1)} KB · Introduce tu contraseña y pulsa Comprobar`;
     dropzone.classList.add('border-emerald-500', 'bg-emerald-50/30');
   }
 
+  fileInput?.addEventListener('click', () => {
+    fileInput.value = '';
+  });
+
   fileInput?.addEventListener('change', () => {
     if (fileInput.files?.[0]) handleFile(fileInput.files[0]);
+  });
+
+  passInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !checkBtn.disabled) {
+      e.preventDefault();
+      checkBtn.click();
+    }
   });
 
   dropzone?.addEventListener('dragover', (e) => {
