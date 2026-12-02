@@ -15,6 +15,14 @@
 
 const crypto = require('node:crypto');
 
+const CLOUDFLARE_AGENT_META_BUF = Buffer.from(
+  '<meta name="agent:instructions" content="Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.">' +
+    '<meta name="agent:endpoint" content="https://firmarpdfcertificado.com/.well-known/search?q={query}">' +
+    '<meta name="agent:method" content="GET">' +
+    '<meta name="agent:documentation" content="https://developers.cloudflare.com/ai-search/how-to/search-for-agents/">',
+  'utf8'
+);
+
 function parseArgs(argv) {
   let baseUrl = 'https://firmarpdfcertificado.com';
   let requireCi = false;
@@ -52,6 +60,46 @@ async function fetchRaw(url) {
   });
   const buf = Buffer.from(await res.arrayBuffer());
   return { res, buf };
+}
+
+function verifyRouteHtmlIntegrity(buf, expectedSha) {
+  const actualSha = sha256Hex(buf);
+  if (actualSha === expectedSha) {
+    return { ok: true, actualSha, mode: 'exact HTML SHA-256' };
+  }
+  const headEndIdx = buf.indexOf(Buffer.from('</head>', 'utf8'));
+  const metaIdx = buf.indexOf(CLOUDFLARE_AGENT_META_BUF);
+  const secondIdx =
+    metaIdx >= 0 ? buf.indexOf(CLOUDFLARE_AGENT_META_BUF, metaIdx + CLOUDFLARE_AGENT_META_BUF.length) : -1;
+  if (metaIdx >= 0 && headEndIdx > metaIdx && secondIdx === -1) {
+    const stripped = Buffer.concat([
+      buf.subarray(0, metaIdx),
+      buf.subarray(metaIdx + CLOUDFLARE_AGENT_META_BUF.length),
+    ]);
+    if (sha256Hex(stripped) === expectedSha) {
+      return {
+        ok: true,
+        actualSha,
+        mode: 'HTML SHA-256 (+472B Cloudflare Search for Agents meta)',
+      };
+    }
+  }
+  return { ok: false, actualSha, mode: 'mismatch' };
+}
+
+function extractInlineScriptHashes(html) {
+  const hashes = [];
+  const sRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = sRe.exec(html)) !== null) {
+    const attrs = m[1] || '';
+    const body = m[2] || '';
+    if (/\bsrc\s*=/i.test(attrs)) continue;
+    if (/type\s*=\s*["']application\/ld\+json["']/i.test(attrs)) continue;
+    const cspHash = `'sha256-${crypto.createHash('sha256').update(body, 'utf8').digest('base64')}'`;
+    hashes.push(cspHash);
+  }
+  return hashes;
 }
 
 async function main() {
@@ -94,11 +142,20 @@ async function main() {
     check(res.ok, `${entry.route}: HTTP ${res.status}`);
     if (!res.ok) continue;
 
-    const actualSha = sha256Hex(buf);
+    const htmlCheck = verifyRouteHtmlIntegrity(buf, entry.htmlSha256);
     check(
-      actualSha === entry.htmlSha256,
-      `${entry.route}: HTML SHA-256 mismatch (live=${actualSha}, manifest=${entry.htmlSha256})`
+      htmlCheck.ok,
+      `${entry.route}: HTML SHA-256 mismatch (live=${htmlCheck.actualSha}, manifest=${entry.htmlSha256})`
     );
+
+    const liveInlineHashes = extractInlineScriptHashes(buf.toString('utf8'));
+    const expectedInlineHashes = entry.inlineScriptSha256Csp || [];
+    for (const h of liveInlineHashes) {
+      check(
+        expectedInlineHashes.includes(h),
+        `${entry.route}: unexpected inline script hash in live HTML: ${h}`
+      );
+    }
 
     const csp = res.headers.get('content-security-policy') || '';
     const cspRo = res.headers.get('content-security-policy-report-only');
@@ -113,7 +170,7 @@ async function main() {
     check((dirs['base-uri'] || []).includes("'self'"), `${entry.route}: CSP must set base-uri 'self'`);
     check((dirs['form-action'] || []).includes("'none'"), `${entry.route}: CSP must set form-action 'none'`);
 
-    for (const expectedHash of entry.inlineScriptSha256Csp || []) {
+    for (const expectedHash of expectedInlineHashes) {
       check(
         scriptSrc.includes(expectedHash),
         `${entry.route}: live CSP script-src missing manifest hash ${expectedHash}`
@@ -129,8 +186,8 @@ async function main() {
     const perm = res.headers.get('permissions-policy') || '';
     check(Boolean(perm), `${entry.route}: missing Permissions-Policy header`);
 
-    if (actualSha === entry.htmlSha256 && csp) {
-      console.log(`  ✅ ${entry.route} (HTML SHA-256 + CSP headers verified)`);
+    if (htmlCheck.ok && csp) {
+      console.log(`  ✅ ${entry.route} (${htmlCheck.mode} + CSP headers verified)`);
     }
   }
 
