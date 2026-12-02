@@ -92,7 +92,7 @@ jobs:
 
   network-exfiltration-check:
     name: Real Chromium Zero-Exfiltration Signing Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: verify-and-attest
     steps:
       - name: Checkout repository
@@ -113,7 +113,7 @@ jobs:
         run: npm run build
 
       - name: Install Playwright Chromium for network-isolation test
-        run: npm install --no-save playwright@1.52.0 && npx playwright install --with-deps chromium
+        run: npm install --no-save playwright@1.65.2 && npx playwright install --with-deps chromium
 
       - name: Run real-browser network exfiltration & storage isolation test
         run: node scripts/test-network-exfiltration.cjs

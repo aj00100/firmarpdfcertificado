@@ -168,7 +168,7 @@ async function main() {
   try {
     playwright = require('playwright');
   } catch {
-    console.error('❌ Playwright is not installed. Run: npm install --no-save playwright@1.52.0 && npx playwright install chromium');
+    console.error('❌ Playwright is not installed. Run: npm install --no-save playwright@1.65.2 && npx playwright install chromium');
     process.exit(1);
   }
 
