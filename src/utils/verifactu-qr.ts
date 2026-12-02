@@ -183,33 +183,46 @@ export function auditVerifactuQrUrl(rawInput: string): VerifactuAuditResult {
 
   const host = parsed.hostname.toLowerCase();
   const path = parsed.pathname;
+  const hasAuthorityOverride = Boolean(parsed.port || parsed.username || parsed.password);
 
   let environment: VerifactuAuditResult['environment'] = 'Dominio No Oficial';
   if (host === 'www2.agenciatributaria.gob.es' || host === 'www2.aeat.es') {
     environment = 'Producción AEAT';
     checks.push({
       field: 'Sede AEAT',
-      status: parsed.protocol === 'https:' ? 'ok' : 'error',
+      status: parsed.protocol === 'https:' && !hasAuthorityOverride ? 'ok' : 'error',
       message:
-        parsed.protocol === 'https:'
-          ? `Dominio oficial de producción AEAT (${host}) con HTTPS.`
-          : 'El enlace debe usar HTTPS obligatorio.',
+        parsed.protocol !== 'https:'
+          ? 'El enlace debe usar HTTPS obligatorio.'
+          : hasAuthorityOverride
+            ? 'La URL oficial AEAT no debe incluir puerto explícito ni credenciales (usuario/contraseña).'
+            : `Dominio oficial de producción AEAT (${host}) con HTTPS.`,
     });
   } else if (host === 'prewww2.aeat.es') {
     environment = 'Pruebas AEAT (Preproducción)';
     checks.push({
       field: 'Sede AEAT',
-      status: parsed.protocol === 'https:' ? 'warn' : 'error',
+      status: parsed.protocol !== 'https:' || hasAuthorityOverride ? 'error' : 'warn',
       message:
-        parsed.protocol === 'https:'
-          ? 'Entorno de preproducción/pruebas AEAT (prewww2.aeat.es). Cámbialo a www2.agenciatributaria.gob.es en facturas reales.'
-          : 'El enlace de pruebas AEAT (prewww2.aeat.es) debe usar HTTPS obligatorio.',
+        parsed.protocol !== 'https:'
+          ? 'El enlace de pruebas AEAT (prewww2.aeat.es) debe usar HTTPS obligatorio.'
+          : hasAuthorityOverride
+            ? 'La URL de pruebas AEAT no debe incluir puerto explícito ni credenciales (usuario/contraseña).'
+            : 'Entorno de preproducción/pruebas AEAT (prewww2.aeat.es). Cámbialo a www2.agenciatributaria.gob.es en facturas reales.',
     });
   } else {
     checks.push({
       field: 'Sede AEAT',
       status: 'error',
       message: `Dominio "${host}" no reconocido como endpoint oficial de cotejo AEAT.`,
+    });
+  }
+
+  if (parsed.hash) {
+    checks.push({
+      field: 'URL del QR',
+      status: 'error',
+      message: 'La URL del QR no debe incluir fragmentos (#) según la especificación técnica AEAT.',
     });
   }
 
@@ -236,6 +249,18 @@ export function auditVerifactuQrUrl(rawInput: string): VerifactuAuditResult {
       field: 'Endpoint TIKE-CONT',
       status: 'error',
       message: `Ruta "${path}" no coincide con /wlpl/TIKE-CONT/ValidarQR ni ValidarQRNoVerifactu.`,
+    });
+  }
+
+  const allowedParams = new Set(['nif', 'numserie', 'fecha', 'importe']);
+  const unexpectedParams = Array.from(
+    new Set(Array.from(parsed.searchParams.keys()).filter((k) => !allowedParams.has(k)))
+  );
+  if (unexpectedParams.length > 0) {
+    checks.push({
+      field: 'Parámetros adicionales',
+      status: 'warn',
+      message: `Se detectaron parámetros no estándar en la URL (${unexpectedParams.join(', ')}). La especificación AEAT solo define nif, numserie, fecha e importe.`,
     });
   }
 

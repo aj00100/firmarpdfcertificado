@@ -22,6 +22,7 @@ import urllib.error
 import urllib.request
 
 PROJECT_NAME = "firmarpdfcertificado"
+EXPECTED_REPO_SLUG = "aj00100/firmarpdfcertificado"
 PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKSPACE_PARENT = os.path.dirname(PROJECT_DIR)
 MICRO_TOOLS_DIR = os.environ.get("MICRO_TOOLS_DIR", os.path.join(WORKSPACE_PARENT, "micro-tools"))
@@ -151,11 +152,12 @@ def verify_slsa_via_github_api(repo_slug: str, manifest_sha: str, head_sha: str,
             continue
 
         inv_id = ((pred.get("runDetails") or {}).get("metadata") or {}).get("invocationId", "")
-        if ci_run_url and inv_id and not inv_id.startswith(ci_run_url):
+        if not inv_id or (ci_run_url and not inv_id.startswith(ci_run_url)):
             continue
 
         print(
-            f"✅ GitHub Attestations REST API verified SLSA v1 provenance: "
+            f"⚠️ GitHub Attestations REST API fallback verified SLSA v1 metadata only "
+            f"(no local Sigstore cryptographic verification without 'gh'): "
             f"commit={head_sha[:7]} workflow={wf.get('path')} invocation={inv_id}"
         )
         return True
@@ -209,28 +211,28 @@ def verify_predeploy_gate(branch: str, allow_local_preview: bool) -> None:
         bundle_path = os.environ.get(
             "SLSA_BUNDLE_PATH", os.path.join(DIST_DIR, ".well-known", "runtime-manifest.sigstore.json")
         )
-        repo_slug = os.environ.get("GITHUB_REPOSITORY", "")
-        if not repo_slug and isinstance(manifest.get("ciRunUrl"), str):
-            parts = manifest["ciRunUrl"].split("github.com/")[-1].split("/")
-            if len(parts) >= 2:
-                repo_slug = f"{parts[0]}/{parts[1]}"
+        repo_slug = EXPECTED_REPO_SLUG
 
         manifest_sha = sha256_file(MANIFEST_PATH)
-        if gh_bin and repo_slug:
+        if gh_bin:
             attest_cmd = [gh_bin, "attestation", "verify", MANIFEST_PATH, "-R", repo_slug]
             if os.path.isfile(bundle_path):
                 attest_cmd.extend(["--bundle", bundle_path])
             run_checked(attest_cmd, "GitHub SLSA attestation signature check")
-        elif repo_slug and verify_slsa_via_github_api(repo_slug, manifest_sha, head_sha, manifest.get("ciRunUrl", "")):
-            pass
-        elif (
-            branch != "main"
-            and os.environ.get("ALLOW_UNVERIFIED_SLSA") == "1"
-        ):
-            print("⚠️ ALLOW_UNVERIFIED_SLSA=1 set on non-main branch: bypassing SLSA verification.")
-        else:
-            print("❌ Refusing production deploy: SLSA attestation verification failed.")
+        elif os.environ.get("REQUIRE_CRYPTO_SLSA") == "1":
+            print(
+                "❌ Refusing production deploy: REQUIRE_CRYPTO_SLSA=1 is set and 'gh' CLI is missing "
+                "(local Sigstore cryptographic verification required)."
+            )
             sys.exit(1)
+        else:
+            print(
+                "⚠️ 'gh' CLI not found: falling back to GitHub Attestations REST API metadata verification only "
+                "(no local Sigstore cryptographic verification; set REQUIRE_CRYPTO_SLSA=1 to fail closed)."
+            )
+            if not verify_slsa_via_github_api(repo_slug, manifest_sha, head_sha, manifest.get("ciRunUrl", "")):
+                print("❌ Refusing production deploy: SLSA attestation verification failed.")
+                sys.exit(1)
 
     # Reject unexpected files in dist/_astro/ and forbid dist/functions/
     if os.path.exists(os.path.join(DIST_DIR, "functions")):

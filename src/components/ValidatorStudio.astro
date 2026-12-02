@@ -196,6 +196,11 @@ import Icon from './Icon.astro';
     const tag = bytes[offset++];
     if (offset >= maxOffset) return null;
 
+    if ((tag & 0x1f) === 0x1f) {
+      while (offset < maxOffset && (bytes[offset++] & 0x80) !== 0) {}
+      if (offset >= maxOffset) return null;
+    }
+
     let isIndefinite = false;
     let length = bytes[offset++];
     if (length === 0x80) {
@@ -221,10 +226,12 @@ import Icon from './Icon.astro';
     if (isConstructed) {
       node.children = [];
       let childOffset = valueStart;
+      let sawEoc = false;
       const end = isIndefinite ? maxOffset : valueStart + length;
       while (childOffset < end) {
-        if (childOffset + 1 < end && bytes[childOffset] === 0x00 && bytes[childOffset + 1] === 0x00) {
+        if (isIndefinite && childOffset + 1 < end && bytes[childOffset] === 0x00 && bytes[childOffset + 1] === 0x00) {
           childOffset += 2;
+          sawEoc = true;
           break;
         }
         const child = parseAsn1(bytes, childOffset, end, depth + 1);
@@ -235,6 +242,7 @@ import Icon from './Icon.astro';
         node.children.push(child);
         childOffset = child.valueStart + child.length;
       }
+      if (isIndefinite && !sawEoc) return null;
       if (isIndefinite) {
         node.length = childOffset - valueStart;
       }
@@ -491,6 +499,9 @@ import Icon from './Icon.astro';
 
   function encodeNodeAsDer(bytes: Uint8Array, node: Asn1Node, overrideTag?: number, depth = 0): Uint8Array {
     const tag = overrideTag ?? node.tag;
+    if (depth > MAX_ASN1_DEPTH && hasIndefiniteLength(node)) {
+      return new Uint8Array(0);
+    }
     if (depth > MAX_ASN1_DEPTH || !node.children || !hasIndefiniteLength(node)) {
       const raw = bytes.subarray(node.start, node.start + node.headerLen + node.length);
       if (overrideTag === undefined) return raw;
@@ -499,12 +510,23 @@ import Icon from './Icon.astro';
       return copy;
     }
     const encodedChildren = node.children.map((ch) => encodeNodeAsDer(bytes, ch, undefined, depth + 1));
+    if (encodedChildren.some((part, idx) => part.length === 0 && (node.children![idx].headerLen > 0 || node.children![idx].length > 0))) {
+      return new Uint8Array(0);
+    }
     const contentLen = encodedChildren.reduce((sum, part) => sum + part.length, 0);
     const lenBytes = encodeDerLength(contentLen);
-    const out = new Uint8Array(1 + lenBytes.length + contentLen);
-    out[0] = tag;
-    out.set(lenBytes, 1);
-    let pos = 1 + lenBytes.length;
+    let tagBytes: Uint8Array;
+    if (overrideTag === undefined && (node.tag & 0x1f) === 0x1f) {
+      let tagEnd = node.start + 1;
+      while (tagEnd < node.valueStart && (bytes[tagEnd++] & 0x80) !== 0) {}
+      tagBytes = bytes.subarray(node.start, tagEnd);
+    } else {
+      tagBytes = new Uint8Array([tag]);
+    }
+    const out = new Uint8Array(tagBytes.length + lenBytes.length + contentLen);
+    out.set(tagBytes, 0);
+    out.set(lenBytes, tagBytes.length);
+    let pos = tagBytes.length + lenBytes.length;
     for (const part of encodedChildren) {
       out.set(part, pos);
       pos += part.length;
@@ -1411,6 +1433,10 @@ import Icon from './Icon.astro';
     return ka.length > 0 && ka.length === kb.length && ka.every((k) => a[k] === b[k]);
   }
 
+  function normalizeSerialHex(serialHex: string): string {
+    return serialHex.replace(/^0+(?=.)/, "").toLowerCase();
+  }
+
   function matchCertificateForSigner(
     certs: ExtractedCert[],
     si: ExtractedSignerInfo
@@ -1421,25 +1447,25 @@ import Icon from './Icon.astro';
       if (bySki) return { cert: bySki, sidMatched: true };
       return { cert: certs[0] || null, sidMatched: false };
     }
-    const normSidSerial = si.sidSerialHex.replace(/^0+/, "").toLowerCase();
+    const normSidSerial = normalizeSerialHex(si.sidSerialHex);
     const normSidIssuer = si.sidIssuerDerHex.toLowerCase();
     if (normSidSerial) {
       if (normSidIssuer) {
         const exact = certs.find(
           (c) =>
             c.issuerDerHex.toLowerCase() === normSidIssuer &&
-            c.serialHex.replace(/^0+/, "").toLowerCase() === normSidSerial
+            normalizeSerialHex(c.serialHex) === normSidSerial
         );
         if (exact) return { cert: exact, sidMatched: true };
         const rdnMatched = certs.find(
           (c) =>
             dnMapsEqual(c.issuerMap, si.sidIssuerMap) &&
-            c.serialHex.replace(/^0+/, "").toLowerCase() === normSidSerial
+            normalizeSerialHex(c.serialHex) === normSidSerial
         );
         if (rdnMatched) return { cert: rdnMatched, sidMatched: true };
         return { cert: certs[0] || null, sidMatched: false };
       }
-      const bySerial = certs.find((c) => c.serialHex.replace(/^0+/, "").toLowerCase() === normSidSerial);
+      const bySerial = certs.find((c) => normalizeSerialHex(c.serialHex) === normSidSerial);
       if (bySerial) return { cert: bySerial, sidMatched: true };
     }
     return { cert: certs[0] || null, sidMatched: false };
@@ -1612,7 +1638,11 @@ import Icon from './Icon.astro';
         sigAlgorithmLabel = "RSA-PSS";
         mathSignatureStatus = "UNSUPPORTED_ALGORITHM";
         mathSignatureValid = null;
-      } else if (isEcdsa && matchedCert?.spkiBytes) {
+      } else if (!matchedCert?.spkiBytes?.length) {
+        sigAlgorithmLabel = "Certificado embebido ausente";
+        mathSignatureStatus = "NOT_CHECKED";
+        mathSignatureValid = null;
+      } else if (isEcdsa) {
         const curveMap: Record<string, { name: string; byteLen: number }> = {
           "1.2.840.10045.3.1.7": { name: "P-256", byteLen: 32 },
           "1.3.132.0.34": { name: "P-384", byteLen: 48 },
@@ -1652,28 +1682,33 @@ import Icon from './Icon.astro';
             mathSignatureStatus = "INVALID";
           }
         }
-      } else if (isRsa && matchedCert?.spkiBytes && verifyPayload.length > 0) {
+      } else if (isRsa) {
         const rsaBits = matchedCert.rsaKeyBits;
         sigAlgorithmLabel = rsaBits ? `RSA PKCS#1 v1.5 (${rsaBits} bits)` : "RSA PKCS#1 v1.5";
-        try {
-          const pubKey = await crypto.subtle.importKey(
-            "spki",
-            matchedCert.spkiBytes,
-            { name: "RSASSA-PKCS1-v1_5", hash: { name: si.digestAlgorithm } },
-            false,
-            ["verify"]
-          );
-          const ok = await crypto.subtle.verify(
-            "RSASSA-PKCS1-v1_5",
-            pubKey,
-            si.sigBytes,
-            verifyPayload
-          );
-          mathSignatureValid = ok;
-          mathSignatureStatus = ok ? "VALID" : "INVALID";
-        } catch {
+        if (verifyPayload.length === 0) {
           mathSignatureValid = false;
           mathSignatureStatus = "INVALID";
+        } else {
+          try {
+            const pubKey = await crypto.subtle.importKey(
+              "spki",
+              matchedCert.spkiBytes,
+              { name: "RSASSA-PKCS1-v1_5", hash: { name: si.digestAlgorithm } },
+              false,
+              ["verify"]
+            );
+            const ok = await crypto.subtle.verify(
+              "RSASSA-PKCS1-v1_5",
+              pubKey,
+              si.sigBytes,
+              verifyPayload
+            );
+            mathSignatureValid = ok;
+            mathSignatureStatus = ok ? "VALID" : "INVALID";
+          } catch {
+            mathSignatureValid = false;
+            mathSignatureStatus = "INVALID";
+          }
         }
       } else {
         sigAlgorithmLabel = `Algoritmo ${sigAlgoOid || keyAlgoOid || "desconocido"}`;
@@ -2119,6 +2154,14 @@ import Icon from './Icon.astro';
         return;
       }
 
+      const isCertOutOfValidityForSig = (sig: (typeof signatures)[number]): boolean => {
+        const isDocTimeStamp = sig.signerInfo?.isDocTimeStamp ?? false;
+        const claimedDate = sig.signerInfo?.signingTime ? sig.signerInfo.signingTime : sig.pdfMDate;
+        const validFrom = sig.matchedCert?.validFrom;
+        const validTo = sig.matchedCert?.validTo;
+        return Boolean(!isDocTimeStamp && claimedDate && validFrom && validTo && (claimedDate < validFrom || claimedDate > validTo));
+      };
+
       // Evaluación global del documento y sus firmas
       const hasCorruptedHash = signatures.some(s => !s.hashMatches && !s.digestSkippedUnsupported);
       const hasFailedMath = signatures.some(s => s.mathSignatureStatus === "INVALID");
@@ -2127,6 +2170,7 @@ import Icon from './Icon.astro';
       const hasMalformedEssCert = signatures.some(s => s.hasMalformedEssCert);
       const hasMalformedSignedAttrs = signatures.some(s => s.hasMalformedSignedAttrs);
       const hasUnsupportedAlgorithm = signatures.some(s => s.mathSignatureStatus === "UNSUPPORTED_ALGORITHM");
+      const hasNotCheckedCert = signatures.some(s => s.mathSignatureStatus === "NOT_CHECKED");
       const hasSha1 = signatures.some(s => s.isSha1);
       const hasWeakRsaKey = signatures.some(s => s.isWeakRsaKey);
 
@@ -2135,6 +2179,7 @@ import Icon from './Icon.astro';
       const hasTrailingData = !latestSig.coversEntireFile;
       const hasUncoveredNonLatest = signatures.some(s => !s.isLatestSignature && !s.isEnclosedBySubsequent);
       const hasSidMismatch = signatures.some(s => !s.sidMatched);
+      const hasCertOutOfValidity = signatures.some(isCertOutOfValidityForSig);
 
       if (hasCorruptedHash || hasFailedMath || hasGapTampering || hasCertSubstitution || hasMalformedEssCert || hasMalformedSignedAttrs) {
         statusBanner.className = "mt-6 p-5 rounded-xl border bg-red-50 border-red-300 text-red-950 flex items-start gap-4";
@@ -2169,11 +2214,21 @@ import Icon from './Icon.astro';
         statusDesc.textContent = hasUnverifiedDigest
           ? `El documento contiene firmas con algoritmo (${unsupportedList}) cuyo digest o firma matemática no pueden ser verificados localmente en este navegador.`
           : `El documento contiene firmas con algoritmo (${unsupportedList}) que no pueden ser verificadas localmente en este navegador. El resumen del documento es coherente, pero la firma matemática no pudo ser contrastada.`;
+      } else if (hasNotCheckedCert) {
+        statusBanner.className = "mt-6 p-5 rounded-xl border bg-amber-50 border-amber-300 text-amber-950 flex items-start gap-4";
+        renderStatusIcon("text-amber-600", "warn");
+        statusTitle.textContent = "Firma No Verificada: Certificado Embebido Ausente";
+        statusDesc.textContent = "El bloque CMS no incluye el certificado X.509 necesario (o su clave pública SPKI) para comprobar la firma matemática localmente.";
       } else if (hasSidMismatch) {
         statusBanner.className = "mt-6 p-5 rounded-xl border bg-amber-50 border-amber-300 text-amber-950 flex items-start gap-4";
         renderStatusIcon("text-amber-600", "warn");
         statusTitle.textContent = "Advertencia: Identificador de Firmante (SignerIdentifier) No Coincidente";
         statusDesc.textContent = "El identificador SignerIdentifier (sid) declarado en el bloque CMS no coincide con ningún certificado embebido en la firma. Revisa los detalles de la tarjeta antes de confiar en la identidad mostrada.";
+      } else if (hasCertOutOfValidity) {
+        statusBanner.className = "mt-6 p-5 rounded-xl border bg-amber-50 border-amber-300 text-amber-950 flex items-start gap-4";
+        renderStatusIcon("text-amber-600", "warn");
+        statusTitle.textContent = "Advertencia: Certificado Fuera de Vigencia en la Fecha Declarada";
+        statusDesc.textContent = "La integridad matemática coincide con el archivo original, pero la fecha de firma declarada queda fuera del periodo de validez (notBefore/notAfter) del certificado embebido.";
       } else if (hasSha1) {
         statusBanner.className = "mt-6 p-5 rounded-xl border bg-amber-50 border-amber-300 text-amber-950 flex items-start gap-4";
         renderStatusIcon("text-amber-600", "warn");
@@ -2277,6 +2332,7 @@ import Icon from './Icon.astro';
         let badgeLabel = "✓ Integridad Matemática Comprobada";
 
         const hashCorruptedOnCard = !sig.hashMatches && !sig.digestSkippedUnsupported;
+        const sigOutOfValidity = isCertOutOfValidityForSig(sig);
         if (sig.mathSignatureStatus === "INVALID" || hashCorruptedOnCard || !sig.gapIntegrityValid || sig.certSubstitutionDetected || sig.hasMalformedEssCert || sig.hasMalformedSignedAttrs) {
           badgeClass = "bg-red-100 text-red-800";
           badgeLabel = sig.hasMalformedSignedAttrs
@@ -2290,9 +2346,15 @@ import Icon from './Icon.astro';
         } else if (sig.mathSignatureStatus === "UNSUPPORTED_ALGORITHM") {
           badgeClass = "bg-amber-100 text-amber-800";
           badgeLabel = `⚠ Algoritmo No Soportado (${sig.sigAlgorithmLabel})`;
+        } else if (sig.mathSignatureStatus === "NOT_CHECKED") {
+          badgeClass = "bg-amber-100 text-amber-800";
+          badgeLabel = `⚠ Firma No Verificada (${sig.sigAlgorithmLabel})`;
         } else if (!sig.sidMatched) {
           badgeClass = "bg-amber-100 text-amber-800";
           badgeLabel = "⚠ SignerIdentifier (sid) No Coincidente";
+        } else if (sigOutOfValidity) {
+          badgeClass = "bg-amber-100 text-amber-800";
+          badgeLabel = "⚠ Certificado Fuera de Vigencia";
         } else if (sig.isSha1) {
           badgeClass = "bg-amber-100 text-amber-800";
           badgeLabel = "⚠ Algoritmo SHA-1 (Legado)";
@@ -2314,6 +2376,8 @@ import Icon from './Icon.astro';
           mathResultText = `✓ Válida (${sig.sigAlgorithmLabel})`;
         } else if (sig.mathSignatureStatus === "UNSUPPORTED_ALGORITHM") {
           mathResultText = `⚠ Algoritmo ${sig.sigAlgorithmLabel} no soportado localmente (Firma no verificada)`;
+        } else if (sig.mathSignatureStatus === "NOT_CHECKED") {
+          mathResultText = `⚠ No verificada (${sig.sigAlgorithmLabel})`;
         } else {
           mathResultText = `✕ Fallo de verificación matemática (${sig.sigAlgorithmLabel})`;
         }
@@ -2421,8 +2485,9 @@ import Icon from './Icon.astro';
           extraBox.appendChild(createEl("strong", "text-slate-800 block", `Cofirmantes adicionales en este bloque CMS (${sig.additionalSigners.length}):`));
           for (const extra of sig.additionalSigners) {
             const ok = extra.hashMatches && extra.mathSignatureStatus === "VALID" && !extra.certSubstitutionDetected && !extra.hasMalformedEssCert;
-            const label = ok ? "✓ Válido" : extra.mathSignatureStatus === "UNSUPPORTED_ALGORITHM" ? "⚠ No soportado" : "✕ Inválido";
-            const cls = ok ? "text-slate-700" : extra.mathSignatureStatus === "UNSUPPORTED_ALGORITHM" ? "text-amber-800 font-semibold" : "text-red-700 font-semibold";
+            const warnOnly = extra.hashMatches && !extra.certSubstitutionDetected && !extra.hasMalformedEssCert && (extra.mathSignatureStatus === "UNSUPPORTED_ALGORITHM" || extra.mathSignatureStatus === "NOT_CHECKED");
+            const label = ok ? "✓ Válido" : warnOnly ? (extra.mathSignatureStatus === "NOT_CHECKED" ? "⚠ No verificado" : "⚠ No soportado") : "✕ Inválido";
+            const cls = ok ? "text-slate-700" : warnOnly ? "text-amber-800 font-semibold" : "text-red-700 font-semibold";
             const sidNote = !extra.sidMatched ? " · ⚠ sid no coincidente" : "";
             extraBox.appendChild(createEl("div", cls, `${label} · ${extra.signerName} (${extra.sigAlgorithmLabel})${sidNote}`));
           }

@@ -239,6 +239,107 @@ async function main() {
       sidListText.includes('SignerIdentifier (sid) no coincide'),
       'ValidatorStudio UI surfaces sidMatched === false warning in signature card'
     );
+
+    // Synthetic out-of-validity signingTime & missing-embedded-cert UI warning checks
+    const expKeys = forgeSid.pki.rsa.generateKeyPair(2048);
+    const expCert = forgeSid.pki.createCertificate();
+    expCert.publicKey = expKeys.publicKey;
+    expCert.serialNumber = '2A';
+    expCert.validity.notBefore = new Date('2020-01-01T00:00:00Z');
+    expCert.validity.notAfter = new Date('2021-01-01T00:00:00Z');
+    expCert.setSubject([{ name: 'commonName', value: 'Expired Cert Signer' }]);
+    expCert.setIssuer([{ name: 'commonName', value: 'Expired Cert Signer' }]);
+    expCert.sign(expKeys.privateKey, forgeSid.md.sha256.create());
+
+    const slotLen = 8192;
+    const brPat = '[0 00000000 00000000 00000000]';
+    const expPdfTemplate = `%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n2 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /ByteRange ${brPat} /Contents <${'0'.repeat(slotLen)}> >>\nendobj\n%%EOF\n`;
+    const expBuf = Buffer.from(expPdfTemplate, 'latin1');
+    const cStartExp = expPdfTemplate.indexOf(`<${'0'.repeat(slotLen)}>`);
+    const cEndExp = cStartExp + slotLen + 2;
+    const realBr = `[0 ${cStartExp} ${cEndExp} ${expBuf.length - cEndExp}]`.padEnd(brPat.length, ' ');
+    expBuf.write(realBr, expPdfTemplate.indexOf(brPat), brPat.length, 'latin1');
+    const signedSliceExp = Buffer.concat([expBuf.subarray(0, cStartExp), expBuf.subarray(cEndExp)]);
+    const expP7 = forgeSid.pkcs7.createSignedData();
+    expP7.content = forgeSid.util.createBuffer(signedSliceExp.toString('binary'));
+    expP7.addCertificate(expCert);
+    expP7.addSigner({
+      key: expKeys.privateKey,
+      certificate: expCert,
+      digestAlgorithm: forgeSid.pki.oids.sha256,
+      authenticatedAttributes: [
+        { type: forgeSid.pki.oids.contentType, value: forgeSid.pki.oids.data },
+        { type: forgeSid.pki.oids.messageDigest },
+        { type: forgeSid.pki.oids.signingTime, value: new Date('2026-12-01T12:00:00Z') },
+      ],
+    });
+    expP7.sign({ detached: true });
+    const expHex = Buffer.from(forgeSid.asn1.toDer(expP7.toAsn1()).getBytes(), 'binary').toString('hex').toUpperCase().padEnd(slotLen, '0');
+    expBuf.write(expHex, cStartExp + 1, slotLen, 'latin1');
+
+    const expDom = new JSDOM(`<!DOCTYPE html><html><body>${templateHtml}</body></html>`, {
+      runScripts: 'outside-only',
+      url: 'https://firmarpdfcertificado.com/validar-firma-digital-pdf/',
+    });
+    expDom.window.crypto = webcrypto;
+    new Function('window', 'document', 'File', 'crypto', 'globalThis', transpiledJs)(
+      expDom.window, expDom.window.document, MockFileSid, webcrypto, expDom.window
+    );
+    const expInput = expDom.window.document.getElementById('pdf-audit-input');
+    Object.defineProperty(expInput, 'files', { value: [new MockFileSid(expBuf, 'expired_cert.pdf')], writable: true });
+    expInput.dispatchEvent(new expDom.window.Event('change'));
+    tries = 0;
+    while (!expDom.window.document.getElementById('signatures-list').textContent.includes('Firma #1') && tries < 50) {
+      await new Promise((r) => setTimeout(r, 50));
+      tries++;
+    }
+    const expBannerCls = expDom.window.document.getElementById('audit-status-banner').className;
+    const expTitle = expDom.window.document.getElementById('audit-status-title').textContent;
+    const expListText = expDom.window.document.getElementById('signatures-list').textContent;
+    assert(
+      expBannerCls.includes('bg-amber-50') &&
+        !expBannerCls.includes('bg-slate-100') &&
+        expTitle.includes('Fuera de Vigencia') &&
+        expListText.includes('⚠ Certificado Fuera de Vigencia'),
+      'ValidatorStudio UI surfaces amber warning banner and card badge when signingTime is outside cert validity'
+    );
+
+    // Missing embedded certificate UI warning check (NOT_CHECKED + "Certificado embebido ausente")
+    const noCertAsn1 = forgeSid.asn1.fromDer(forgeSid.util.createBuffer(Buffer.from(cleanHex, 'hex').toString('binary')), {
+      parseAllBytes: false,
+    });
+    const noCertSd = noCertAsn1.value[1].value[0];
+    noCertSd.value = noCertSd.value.filter(
+      (n) => !(n.tagClass === forgeSid.asn1.Class.CONTEXT_SPECIFIC && n.type === 0)
+    );
+    const noCertHex = forgeSid.asn1.toDer(noCertAsn1).toHex().toUpperCase().padEnd(slotHex.length, '0');
+    const noCertBuf = Buffer.concat([pbBuf.subarray(0, l0), Buffer.from('<' + noCertHex + '>', 'latin1'), pbBuf.subarray(b1)]);
+    const noCertDom = new JSDOM(`<!DOCTYPE html><html><body>${templateHtml}</body></html>`, {
+      runScripts: 'outside-only',
+      url: 'https://firmarpdfcertificado.com/validar-firma-digital-pdf/',
+    });
+    noCertDom.window.crypto = webcrypto;
+    new Function('window', 'document', 'File', 'crypto', 'globalThis', transpiledJs)(
+      noCertDom.window, noCertDom.window.document, MockFileSid, webcrypto, noCertDom.window
+    );
+    const noCertInput = noCertDom.window.document.getElementById('pdf-audit-input');
+    Object.defineProperty(noCertInput, 'files', { value: [new MockFileSid(noCertBuf, 'no_cert.pdf')], writable: true });
+    noCertInput.dispatchEvent(new noCertDom.window.Event('change'));
+    tries = 0;
+    while (!noCertDom.window.document.getElementById('signatures-list').textContent.includes('Firma #1') && tries < 50) {
+      await new Promise((r) => setTimeout(r, 50));
+      tries++;
+    }
+    const ncBannerCls = noCertDom.window.document.getElementById('audit-status-banner').className;
+    const ncTitle = noCertDom.window.document.getElementById('audit-status-title').textContent;
+    const ncListText = noCertDom.window.document.getElementById('signatures-list').textContent;
+    assert(
+      ncBannerCls.includes('bg-amber-50') &&
+        ncTitle.includes('Certificado Embebido Ausente') &&
+        ncListText.includes('Certificado embebido ausente') &&
+        !ncListText.includes('Algoritmo No Soportado'),
+      'ValidatorStudio UI surfaces amber NOT_CHECKED warning for missing embedded certificate without mislabeling as unsupported algorithm'
+    );
   }
 
   if (!ciSynthetic) {
@@ -305,7 +406,7 @@ async function main() {
       Contents: PDFHexString.of('0'.repeat(SIG_CAP)),
       Reason: PDFString.of('<img src=x onerror="window.__validatorXss=5">'),
       Location: PDFString.of('<svg onload="window.__validatorXss=6">'),
-      M: PDFString.of("D:20261129120000+00'00'"),
+      M: PDFString.of(`D:${now.toISOString().replace(/[-:T]/g, '').slice(0, 14)}+00'00'`),
       Name: PDFString.of(xssCn),
     });
     const sigRef = pdfDoc.context.register(sigDict);
@@ -981,6 +1082,30 @@ async function main() {
         ckCertNone.keyClass.includes('text-emerald-700'),
       `comprobar-validez: -certpbe NONE + AES-256-CBC renders cleanly with #res-cipher="${ckCertNone.cipherText}"`
     );
+
+    const ckEmptyDom = new JSDOM(`<!DOCTYPE html><html><body>${ckHtml}</body></html>`, {
+      url: 'https://firmarpdfcertificado.com/comprobar-validez-certificado-digital/',
+    });
+    const ckPassAttr = ckEmptyDom.window.document.getElementById('cert-check-pass');
+    assert(
+      ckPassAttr?.getAttribute('autocomplete') === 'new-password' &&
+        ckPassAttr?.getAttribute('data-lpignore') === 'true' &&
+        ckPassAttr?.hasAttribute('data-1p-ignore'),
+      'comprobar-validez: #cert-check-pass sets password-manager suppression attributes'
+    );
+    new Function('window', 'document', 'crypto', 'Worker', 'globalThis', 'TextEncoder', 'TextDecoder', 'require', ckBundledJs)(
+      ckEmptyDom.window, ckEmptyDom.window.document, webcrypto, () => {}, ckEmptyDom.window, TextEncoder, TextDecoder, require
+    );
+    const ckEmptyInput = ckEmptyDom.window.document.getElementById('cert-check-input');
+    Object.defineProperty(ckEmptyInput, 'files', {
+      value: [{ name: 'empty.p12', size: 0, arrayBuffer: async () => new ArrayBuffer(0) }],
+      configurable: true,
+    });
+    ckEmptyInput.dispatchEvent(new ckEmptyDom.window.Event('change'));
+    assert(
+      ckEmptyDom.window.document.getElementById('cert-check-status').textContent.includes('vacío (0 bytes)'),
+      'comprobar-validez: Rejects 0-byte file in handleFile'
+    );
   })();
 
   // -----------------------------------------------------------------
@@ -1064,8 +1189,34 @@ async function main() {
       'SigningStudio: customRole and customReason live-update stamp preview'
     );
 
+    const ssPassEl = ssDom.window.document.getElementById('cert-password');
+    assert(
+      ssPassEl?.getAttribute('autocomplete') === 'new-password' &&
+        ssPassEl?.getAttribute('data-lpignore') === 'true' &&
+        ssPassEl?.hasAttribute('data-1p-ignore'),
+      'SigningStudio: #cert-password sets password-manager suppression attributes'
+    );
+
     const pdfInp = ssDom.window.document.getElementById('pdf-input');
     const p12Inp = ssDom.window.document.getElementById('p12-input');
+    Object.defineProperty(pdfInp, 'files', {
+      value: [{ name: 'empty.pdf', size: 0, arrayBuffer: async () => new ArrayBuffer(0) }],
+      configurable: true,
+    });
+    pdfInp.dispatchEvent(new ssDom.window.Event('change'));
+    assert(
+      ssDom.window.document.getElementById('status-box').textContent.includes('vacío (0 bytes)'),
+      'SigningStudio: Rejects 0-byte PDF cleanly in handlePdfFile'
+    );
+    Object.defineProperty(p12Inp, 'files', {
+      value: [{ name: 'empty.p12', size: 0, arrayBuffer: async () => new ArrayBuffer(0) }],
+      configurable: true,
+    });
+    p12Inp.dispatchEvent(new ssDom.window.Event('change'));
+    assert(
+      ssDom.window.document.getElementById('status-box').textContent.includes('vacío (0 bytes)'),
+      'SigningStudio: Rejects 0-byte certificate cleanly in handleP12File'
+    );
     Object.defineProperty(pdfInp, 'files', {
       value: [{ name: 'huge_105mb.pdf', size: 105 * 1024 * 1024, arrayBuffer: async () => { throw new Error('Should not allocate >100MB'); } }],
       configurable: true,
