@@ -287,6 +287,32 @@ async function main() {
       violations.push(`sessionStorage written during signing: ${storageState.sessionStorageKeys.join(', ')}`);
     }
 
+    // Smoke-check remaining 4 tool studio routes online under enforced strict CSP
+    await context.setOffline(false);
+    const studioRoutes = [
+      '/validar-firma-digital-pdf/',
+      '/comprobar-validez-certificado-digital/',
+      '/quitar-firma-digital-pdf/',
+      '/verificador-qr-verifactu/',
+    ];
+    for (const route of studioRoutes) {
+      console.log(`=== Smoke-checking studio route online: ${baseUrl}${route} ===`);
+      const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle' });
+      if (!resp || !resp.ok()) {
+        violations.push(`${route}: HTTP ${resp ? resp.status() : 'no response'}`);
+      }
+      const routeStorage = await page.evaluate(() => ({
+        localStorageKeys: Object.keys(window.localStorage),
+        sessionStorageKeys: Object.keys(window.sessionStorage),
+      }));
+      if (routeStorage.localStorageKeys.length > 0) {
+        violations.push(`${route}: localStorage written: ${routeStorage.localStorageKeys.join(', ')}`);
+      }
+      if (routeStorage.sessionStorageKeys.length > 0) {
+        violations.push(`${route}: sessionStorage written: ${routeStorage.sessionStorageKeys.join(', ')}`);
+      }
+    }
+
     for (const ce of consoleErrors) violations.push(`Console error: ${ce}`);
     for (const pe of pageErrors) violations.push(`Page error: ${pe}`);
 

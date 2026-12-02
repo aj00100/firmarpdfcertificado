@@ -51,7 +51,7 @@ async function testDomForFile(filePath, expectedType, testLabel) {
   // Setup fresh JSDOM for each test
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${templateHtml}</body></html>`, {
     runScripts: 'outside-only',
-    url: 'https://firmarpdfcertificado.es/validar-firma-digital-pdf/'
+    url: 'https://firmarpdfcertificado.com/validar-firma-digital-pdf/'
   });
 
   const { window } = dom;
@@ -562,6 +562,23 @@ async function main() {
       'ValidatorStudio DOM: Rejects >100 MB PDF with red size-limit banner without calling arrayBuffer()'
     );
 
+    Object.defineProperty(fileInput, 'files', {
+      value: [{
+        name: 'empty_0b.pdf',
+        size: 0,
+        type: 'application/pdf',
+        arrayBuffer: async () => { throw new Error('Should not allocate buffer for 0-byte PDF'); },
+      }],
+      configurable: true,
+    });
+    fileInput.dispatchEvent(new xssDom.window.Event('change'));
+    await new Promise((r) => setTimeout(r, 30));
+    assert(
+      xssDom.window.document.getElementById('audit-status-title').textContent.includes('Archivo PDF vacío (0 bytes)') &&
+        xssDom.window.document.getElementById('audit-status-banner').className.includes('bg-red-50'),
+      'ValidatorStudio DOM: Rejects 0-byte PDF with red empty-file banner without calling arrayBuffer()'
+    );
+
     const sidMutBytes = new Uint8Array(prepBytes);
     const sidCmsAsn1 = forgeXss.asn1.fromDer(forgeXss.util.createBuffer(Buffer.from(cmsHex, 'hex')));
     const sidSdSeq = sidCmsAsn1.value[1].value[0];
@@ -715,6 +732,24 @@ async function main() {
     }
     assert(rmStatusBox.className.includes('bg-red-50') && /cifrado|contraseña/i.test(rmStatusBox.textContent), 'quitar-firma: Encrypted PDF rejected cleanly with Spanish unlock error');
     assert(capturedBlobs.length === 1, 'quitar-firma: Encrypted PDF did NOT generate corrupted output blob');
+
+    // 0-byte empty PDF rejection
+    Object.defineProperty(rmInput, 'files', {
+      value: [{
+        name: 'empty.pdf',
+        size: 0,
+        arrayBuffer: async () => { throw new Error('Should not call arrayBuffer on 0-byte PDF'); },
+      }],
+      configurable: true,
+    });
+    rmStatusBox.className = 'hidden';
+    rmStatusBox.textContent = '';
+    rmInput.dispatchEvent(new rmDom.window.Event('change'));
+    await new Promise((r) => setTimeout(r, 20));
+    assert(
+      rmStatusBox.className.includes('bg-red-50') && rmStatusBox.textContent.includes('vacío (0 bytes)'),
+      'quitar-firma: Rejects 0-byte PDF cleanly without calling arrayBuffer()'
+    );
 
     // Split signature field + widget pair (parent field in /Fields with /V, child widget in /Annots with /Parent & no /V) -> MUST count 1, NOT 2
     const splitDoc = await PDFDocument.create();
@@ -1457,6 +1492,33 @@ async function main() {
       vfDom.window.document.getElementById('vf-url-input').value === vfUrl2 &&
         vfDom.window.document.getElementById('vf-banner-badge').textContent === 'VÁLIDO · AEAT',
       'verificador-qr: Clicking QR #2 selector switches URL input and audits SEG-02 invoice'
+    );
+
+    // 6. Production URL with extra param MUST NOT claim "PRUEBAS AEAT"
+    const prodExtraUrl = 'https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F-EXTRA&fecha=01-12-2026&importe=121.00&extra=1';
+    vfDom.window.document.getElementById('vf-url-input').value = prodExtraUrl;
+    vfDom.window.document.getElementById('vf-audit-btn').click();
+    assert(
+      vfDom.window.document.getElementById('vf-banner-badge').textContent === 'VÁLIDO CON AVISOS' &&
+        !vfDom.window.document.getElementById('vf-banner-title').textContent.includes('Pruebas AEAT'),
+      'verificador-qr: Production URL with &extra=1 shows "VÁLIDO CON AVISOS" (not "PRUEBAS AEAT")'
+    );
+
+    // 7. 0-byte file rejection in inspectFile()
+    Object.defineProperty(vfFileInput, 'files', {
+      value: [{
+        name: 'empty_vf.pdf',
+        type: 'application/pdf',
+        size: 0,
+        arrayBuffer: async () => { throw new Error('Should not allocate buffer for 0-byte file'); },
+      }],
+      configurable: true,
+    });
+    vfFileInput.dispatchEvent(new vfDom.window.Event('change'));
+    await new Promise((r) => setTimeout(r, 20));
+    assert(
+      vfDom.window.document.getElementById('vf-status').textContent.includes('vacío (0 bytes)'),
+      'verificador-qr: Rejects 0-byte file upload without calling arrayBuffer()'
     );
   })();
 

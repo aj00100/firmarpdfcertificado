@@ -314,6 +314,14 @@ const faqs = [
   import VerifactuPdfWorker from '../workers/verifactu-pdf.worker.ts?worker';
   import { auditVerifactuQrUrl } from '../utils/verifactu-qr';
 
+  let activeVerifactuWorker: Worker | null = null;
+  window.addEventListener('pagehide', () => {
+    if (activeVerifactuWorker) {
+      activeVerifactuWorker.terminate();
+      activeVerifactuWorker = null;
+    }
+  });
+
   async function extractVerifactuPdfInBackground(pdfBuffer: ArrayBuffer): Promise<string[]> {
     if (typeof Worker === 'undefined') {
       const bytes = new Uint8Array(pdfBuffer);
@@ -328,9 +336,15 @@ const faqs = [
     }
 
     return new Promise<string[]>((resolve, reject) => {
+      if (activeVerifactuWorker) {
+        activeVerifactuWorker.terminate();
+        activeVerifactuWorker = null;
+      }
       const worker = new VerifactuPdfWorker();
+      activeVerifactuWorker = worker;
       worker.onmessage = (e: MessageEvent<{ status: 'done' | 'error'; urls?: string[]; error?: string }>) => {
         worker.terminate();
+        if (activeVerifactuWorker === worker) activeVerifactuWorker = null;
         if (e.data?.status === 'done' && Array.isArray(e.data.urls)) {
           resolve(e.data.urls);
         } else {
@@ -339,6 +353,7 @@ const faqs = [
       };
       worker.onerror = (err) => {
         worker.terminate();
+        if (activeVerifactuWorker === worker) activeVerifactuWorker = null;
         reject(new Error(err?.message || 'Error en el worker local al leer el PDF.'));
       };
       worker.postMessage({ pdfBuffer }, [pdfBuffer]);
@@ -398,11 +413,16 @@ const faqs = [
       bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-emerald-200 text-emerald-900 shrink-0';
       bannerBadge.textContent = 'VÁLIDO · AEAT';
     } else if (res.overall === 'warning') {
+      const isPreProd = res.environment === 'Pruebas AEAT (Preproducción)';
       bannerEl.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-950');
-      bannerTitle.textContent = '⚠️ Estructura Válida en Entorno de Pruebas AEAT';
-      bannerDesc.textContent = 'Los parámetros están bien formateados, pero apunta a preproducción (prewww2.aeat.es). Cámbialo a www2.agenciatributaria.gob.es antes de emitir.';
+      bannerTitle.textContent = isPreProd
+        ? '⚠️ Estructura Válida en Entorno de Pruebas AEAT'
+        : '⚠️ Estructura Válida con Advertencias Menores';
+      bannerDesc.textContent = isPreProd
+        ? 'Los parámetros están bien formateados, pero apunta a preproducción (prewww2.aeat.es). Cámbialo a www2.agenciatributaria.gob.es antes de emitir.'
+        : 'Los 4 parámetros obligatorios y el endpoint de producción AEAT son correctos, pero revisa las advertencias detalladas abajo (p. ej. parámetros adicionales no estándar).';
       bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-amber-200 text-amber-900 shrink-0';
-      bannerBadge.textContent = 'PRUEBAS AEAT';
+      bannerBadge.textContent = isPreProd ? 'PRUEBAS AEAT' : 'VÁLIDO CON AVISOS';
     } else {
       bannerEl.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-950');
       bannerTitle.textContent = '❌ Incidencia detectada en parámetros o URL del QR';
@@ -488,6 +508,10 @@ const faqs = [
     fileTitle.textContent = `📄 ${file.name}`;
     fileSub.textContent = `${(file.size / 1024).toFixed(1)} KB · Analizando en memoria RAM...`;
 
+    if (file.size === 0) {
+      setStatus('⚠️ El archivo seleccionado está vacío (0 bytes).', true);
+      return;
+    }
     if (file.size > MAX_VF_FILE_BYTES) {
       setStatus('⚠️ El archivo supera el límite máximo de 50 MB permitido para inspección local.', true);
       return;

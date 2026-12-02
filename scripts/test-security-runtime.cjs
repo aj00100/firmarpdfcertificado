@@ -91,7 +91,7 @@ function resolveImports(entryRelPath, visited = new Set()) {
   }
 
   // Also detect Vite compiled worker asset references inside bundle string literals
-  const workerRe = /\/_astro\/(?:signer|cert-checker|verifactu-pdf)\.worker-[A-Za-z0-9_-]+\.js/g;
+  const workerRe = /\/_astro\/[A-Za-z0-9_.-]+\.worker-[A-Za-z0-9_-]+\.js/g;
   while ((m = workerRe.exec(code)) !== null) {
     const workerRel = m[0].slice(1);
     if (fs.existsSync(path.join(distDir, workerRel))) {
@@ -492,6 +492,14 @@ console.log('\n=== 6. Strict 1:1 CSP Hash Verification Across All 14 Protected R
         (dirs['base-uri'] || []).includes("'self'") &&
         (dirs['form-action'] || []).includes("'none'"),
       `${route}: enforced CSP must set object-src 'none', base-uri 'self', and form-action 'none'`
+    );
+    assert(
+      (dirs['worker-src'] || []).length === 1 && dirs['worker-src'][0] === "'self'",
+      `${route}: enforced CSP must set worker-src 'self' (no blob:)`
+    );
+    assert(
+      (dirs['frame-ancestors'] || []).length === 1 && dirs['frame-ancestors'][0] === "'none'",
+      `${route}: enforced CSP must set frame-ancestors 'none'`
     );
 
     const scriptHashes = new Set();

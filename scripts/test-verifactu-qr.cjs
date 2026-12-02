@@ -280,4 +280,34 @@ console.log('=== VeriFactu QR & PDF Stream Extraction Regression Tests ===');
   );
 }
 
+// 13. Regression (M2): Skip /Subtype /Image streams before inflating so 32 MB budget isn't exhausted
+{
+  const bigZeroDeflated = Buffer.from(pako.deflate(Buffer.alloc(7 * 1024 * 1024)));
+  const imgChunks = [];
+  for (let i = 1; i <= 5; i++) {
+    imgChunks.push(
+      Buffer.from(
+        `${i} 0 obj\n<< /Type /XObject /Subtype /Image /Width 2000 /Height 3500 /Length ${bigZeroDeflated.length} /Filter /FlateDecode >>\nstream\n`,
+        'latin1'
+      ),
+      bigZeroDeflated,
+      Buffer.from(`\nendstream\nendobj\n`, 'latin1')
+    );
+  }
+  const targetQr = 'https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=IMG-BUDGET&fecha=01-12-2026&importe=250.00';
+  const qrDeflated = Buffer.from(pako.deflate(Buffer.from(`BT (${targetQr}) Tj ET`, 'latin1')));
+  const budgetPdf = Buffer.concat([
+    Buffer.from('%PDF-1.4\n', 'latin1'),
+    ...imgChunks,
+    Buffer.from(`6 0 obj\n<< /Length ${qrDeflated.length} /Filter /FlateDecode >>\nstream\n`, 'latin1'),
+    qrDeflated,
+    Buffer.from(`\nendstream\nendobj\n%%EOF\n`, 'latin1'),
+  ]);
+  const extractedAfterImages = extractVerifactuUrlsFromPdfBytes(new Uint8Array(budgetPdf));
+  check(
+    extractedAfterImages.length === 1 && extractedAfterImages[0] === targetQr,
+    'Skipped 5 x 7 MB /Subtype /Image streams (35 MB) and extracted ValidarQR URL cleanly'
+  );
+}
+
 console.log(`\n=== ALL VERIFACTU QR TESTS PASSED: ${passed}/${total} ===`);

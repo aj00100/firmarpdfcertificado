@@ -2026,6 +2026,155 @@ async function runParserHardeningTests() {
       'H20f: Signature without embedded certificate reports NOT_CHECKED and "Certificado embebido ausente"'
     );
   }
+
+  // H21: Batch B Audit Hardening (Definite truncated child, Stream decoy obj, pkcs7.sha1, ESSCertIDv2 malformed, UTF-8 T61String)
+  {
+    // H21a (C1): Definite-length SEQUENCE with truncated child MUST return null (no silent break)
+    const truncChildDef = new Uint8Array([0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x05, 0x01]);
+    assert(parseAsn1(truncChildDef) === null, 'H21a: Definite-length SEQUENCE with truncated child returns null');
+
+    // H21b (H1): Stream containing full fake "99 0 obj << /Type /Sig ... /ByteRange [...] >> endobj" MUST be ignored
+    const streamObjDecoy = Buffer.from(
+      `\n990 0 obj\n<< /Length 140 >>\nstream\n991 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /ByteRange [0 10 20 30] /Contents <0011> >>\nendobj\nendstream\nendobj\n`,
+      'latin1'
+    );
+    const h21bRes = await auditBuffer(Buffer.concat([originalBuf, streamObjDecoy]), 'H21b Stream-Embedded Obj Decoy');
+    assert(
+      h21bRes.signatures.length === 1,
+      `H21b: Ignored full /Type /Sig object embedded inside PDF stream (found ${h21bRes.signatures.length})`
+    );
+
+    // H21c (H2): /adbe.pkcs7.sha1 WITH signedAttrs + empty eContent MUST fail closed & flag isSha1 === true
+    const { keys: k21, cert: c21 } = makeSelfOrIssuedCert({ commonName: 'H21 SHA1 Signer', serialHex: '25' });
+    const { pdfBytes: sha1WithAttrsEmpty } = await buildAndSignPdf(
+      { Type: 'Sig', SubFilter: 'adbe.pkcs7.sha1' },
+      (signedBytes) => {
+        const p7 = forge.pkcs7.createSignedData();
+        p7.content = forge.util.createBuffer(signedBytes.toString('binary'));
+        p7.addCertificate(c21);
+        p7.addSigner({
+          key: k21.privateKey,
+          certificate: c21,
+          digestAlgorithm: forge.pki.oids.sha256,
+          authenticatedAttributes: [
+            { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
+            { type: forge.pki.oids.messageDigest },
+          ],
+        });
+        p7.sign({ detached: true });
+        return Buffer.from(forge.asn1.toDer(p7.toAsn1()).getBytes(), 'binary');
+      }
+    );
+    const h21cRes = await auditBuffer(Buffer.from(sha1WithAttrsEmpty), 'H21c pkcs7.sha1 signedAttrs empty eContent');
+    assert(
+      h21cRes.signatures[0].hashMatches === false && h21cRes.signatures[0].isSha1 === true,
+      'H21c: /adbe.pkcs7.sha1 with signedAttrs and empty eContent fails closed and flags isSha1=true'
+    );
+
+    // H21d (H3): ESSCertIDv2 with unsupported hash OID AND missing certHash MUST flag hasMalformedEssCert=true
+    const { pdfBytes: badEssMissingHash } = await buildAndSignPdf(
+      { Type: 'Sig', SubFilter: 'ETSI.CAdES.detached' },
+      (signedBytes) => {
+        const sha3Oid = '2.16.840.1.101.3.4.2.8';
+        const malformedEss = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+          forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+            forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+              forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+                forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OID, false, forge.asn1.oidToDer(sha3Oid).getBytes()),
+              ]),
+            ]),
+          ]),
+        ]);
+        const scv2Attr = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+          forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OID, false, forge.asn1.oidToDer('1.2.840.113549.1.9.16.2.47').getBytes()),
+          forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SET, true, [malformedEss]),
+        ]);
+        const p7 = forge.pkcs7.createSignedData();
+        p7.content = forge.util.createBuffer(signedBytes.toString('binary'));
+        p7.addCertificate(c21);
+        p7.addSigner({
+          key: k21.privateKey,
+          certificate: c21,
+          digestAlgorithm: forge.pki.oids.sha256,
+          authenticatedAttributes: [
+            { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
+            { type: forge.pki.oids.messageDigest },
+          ],
+        });
+        p7.sign({ detached: true });
+        const si = p7.signers[0];
+        si.authenticatedAttributesAsn1.value.push(scv2Attr);
+        si.authenticatedAttributesAsn1.value.sort((a, b) =>
+          forge.asn1.toDer(a).getBytes() < forge.asn1.toDer(b).getBytes() ? -1 : 1
+        );
+        const md = forge.md.sha256.create();
+        md.update(forge.asn1.toDer(forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SET, true, si.authenticatedAttributesAsn1.value)).getBytes(), 'raw');
+        si.signature = k21.privateKey.sign(md);
+        const cmsAsn1 = p7.toAsn1();
+        const siAsn1 = cmsAsn1.value[1].value[0].value[cmsAsn1.value[1].value[0].value.length - 1].value[0];
+        siAsn1.value[3] = si.authenticatedAttributesAsn1;
+        siAsn1.value[5].value = si.signature;
+        return Buffer.from(forge.asn1.toDer(cmsAsn1).getBytes(), 'binary');
+      }
+    );
+    const h21dRes = await auditBuffer(Buffer.from(badEssMissingHash), 'H21d Malformed ESSCertIDv2 Missing Hash');
+    assert(
+      h21dRes.signatures[0].hasMalformedEssCert === true,
+      'H21d: ESSCertIDv2 with unsupported OID but missing certHash flags hasMalformedEssCert=true'
+    );
+
+    // H21e (M4): UTF-8 octets inside TeletexString (0x14) decoded cleanly without mojibake
+    {
+      const { keys: k21e, cert: c21e } = makeSelfOrIssuedCert({ commonName: 'PLACEHOLDER', org: 'PLACEHOLDER', serialHex: '26' });
+      const utf8T61Asn1 = forge.pki.certificateToAsn1(c21e);
+      const setUtf8T61 = (dnSeq) => {
+        for (const rdn of dnSeq.value) {
+          const atv = rdn.value[0];
+          const oid = forge.asn1.derToOid(atv.value[0].value);
+          if (oid === '2.5.4.3') {
+            atv.value[1] = forge.asn1.create(forge.asn1.Class.UNIVERSAL, 0x14, false, forge.util.encodeUtf8('PEÑA NÚÑEZ'));
+          } else if (oid === '2.5.4.10') {
+            atv.value[1] = forge.asn1.create(forge.asn1.Class.UNIVERSAL, 0x14, false, forge.util.encodeUtf8('ESPAÑA'));
+          }
+        }
+      };
+      setUtf8T61(utf8T61Asn1.value[0].value[3]);
+      setUtf8T61(utf8T61Asn1.value[0].value[5]);
+      const tbs21e = forge.asn1.toDer(utf8T61Asn1.value[0]).getBytes();
+      const md21e = forge.md.sha256.create();
+      md21e.update(tbs21e, 'raw');
+      utf8T61Asn1.value[2] = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.BITSTRING, false, '\x00' + k21e.privateKey.sign(md21e));
+      const { pdfBytes: utf8T61Pdf } = await buildAndSignPdf({ Type: 'Sig', SubFilter: 'ETSI.CAdES.detached' }, (signedBytes) => {
+        const p7 = forge.pkcs7.createSignedData();
+        p7.content = forge.util.createBuffer(signedBytes.toString('binary'));
+        p7.addCertificate(c21e);
+        p7.addSigner({
+          key: k21e.privateKey,
+          certificate: c21e,
+          digestAlgorithm: forge.pki.oids.sha256,
+          authenticatedAttributes: [
+            { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
+            { type: forge.pki.oids.messageDigest },
+          ],
+        });
+        p7.sign({ detached: true });
+        const asn1 = p7.toAsn1();
+        const sdSeq = asn1.value[1].value[0];
+        const certsNode = sdSeq.value.find((n) => n.tagClass === forge.asn1.Class.CONTEXT_SPECIFIC && n.type === 0);
+        certsNode.value[0] = utf8T61Asn1;
+        const siNode = sdSeq.value[sdSeq.value.length - 1].value[0];
+        siNode.value[1].value[0] = forge.asn1.fromDer(forge.util.createBuffer(forge.asn1.toDer(utf8T61Asn1.value[0].value[3]).getBytes()));
+        return Buffer.from(forge.asn1.toDer(asn1).getBytes(), 'binary');
+      });
+      const h21eRes = await auditBuffer(Buffer.from(utf8T61Pdf), 'H21e UTF-8 TeletexString 0x14');
+      assert(
+        h21eRes.signatures[0]?.cmsInfo?.subject?.CN === 'PEÑA NÚÑEZ' &&
+        h21eRes.signatures[0]?.cmsInfo?.subject?.O === 'ESPAÑA' &&
+        h21eRes.signatures[0].mathSignatureStatus === 'VALID',
+        'H21e: UTF-8 octets inside TeletexString (0x14) decode cleanly without mojibake'
+      );
+    }
+  }
 }
 
 async function runIndependentPyHankoAudit(ciSynthetic = false) {
