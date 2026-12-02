@@ -11,7 +11,7 @@ const faqs = [
   },
   {
     q: "¿Qué diferencia legal existe entre una firma dibujada online y la firma con certificado digital PAdES?",
-    a: "Muchos servicios 'gratuitos' de internet te permiten dibujar un garabato con el ratón o pegar una foto de tu firma en un PDF. Jurídicamente, eso es una simple 'firma electrónica básica' (Ley 6/2020), fácilmente falsificable y sin presunción legal de autoría, la cual es rechazada de inmediato por la Agencia Tributaria (Hacienda), Seguridad Social o juzgados. En contraste, nuestra herramienta estampa una 'Firma Electrónica Avanzada' bajo el estándar PAdES-B-B (ETSI EN 319 142-1) utilizando la clave criptográfica privada de tu certificado digital reconocido (FNMT, DNIe, Camerfirma). Esto confiere plena validez jurídica e invierte la carga de la prueba según el Artículo 326 de la Ley de Enjuiciamiento Civil."
+    a: "Muchos servicios 'gratuitos' de internet te permiten dibujar un garabato con el ratón o pegar una foto de tu firma en un PDF. Jurídicamente, eso es una simple 'firma electrónica básica' (Ley 6/2020), fácilmente falsificable y rechazada habitualmente en trámites administrativos. En contraste, nuestra herramienta estampa una 'Firma Electrónica Avanzada' bajo el estándar PAdES-B-B (ETSI EN 319 142-1) utilizando la clave criptográfica privada de tu certificado X.509 (.p12/.pfx de FNMT, ACCV, Camerfirma) e integrando huella SHA-256 verificable (Art. 25.1 eIDAS y Art. 326 LEC), sin añadir sello TSA ni requerir dispositivo físico QSCD."
   },
   {
     q: "¿Se almacenan mis archivos PDF o mis certificados en alguna base de datos externa?",
@@ -166,7 +166,7 @@ const faqs = [
         <div class="vault-tile p-5 rounded-xl flex flex-col justify-between">
           <div>
             <h4 class="font-bold text-slate-900 text-sm">¿Quieres personalizar el sello visual con tu empresa?</h4>
-            <p class="text-xs text-slate-600 mt-1">Genera un sello homologado con tu razón social, NIF y cargo administrativo.</p>
+            <p class="text-xs text-slate-600 mt-1">Genera un sello visual administrativo con tu razón social, NIF y cargo.</p>
           </div>
           <a href="/poner-sello-firma-digital-pdf/" class="mt-4 inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline">
             <span>Personalizar Sello de Empresa</span>

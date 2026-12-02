@@ -8,6 +8,7 @@ Saves raw CSV and JSON artifacts to baselines/2026-11-18/.
 import os
 import sys
 import re
+import csv
 import json
 import time
 import base64
@@ -58,19 +59,20 @@ def parse_bing_date(date_str: str) -> str:
 def load_cf_creds():
     email = os.environ.get("CLOUDFLARE_EMAIL", "")
     key = os.environ.get("CLOUDFLARE_API_KEY", "")
+    zone_id = os.environ.get("CLOUDFLARE_ZONE_ID", "")
     if os.path.exists(CF_CREDS_FILE):
         try:
             with open(CF_CREDS_FILE, "r", encoding="utf-8") as f:
                 d = json.load(f)
                 email = email or d.get("email", "")
                 key = key or d.get("api_key", "")
+                zone_id = zone_id or d.get("zone_id", "")
         except Exception:
             pass
-    return email, key
+    return email, key, zone_id
 
 BING_API_KEY = load_bing_key()
-CF_ZONE_ID = "9ae01356cb36f15cd5f0135f6acc4af1"
-CF_EMAIL, CF_KEY = load_cf_creds()
+CF_EMAIL, CF_KEY, CF_ZONE_ID = load_cf_creds()
 
 TARGET_PAGES = [
     "/comprobar-validez-certificado-digital/",
@@ -107,6 +109,8 @@ def get_google_token(scope: str):
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
         )
         sig, err = p.communicate(input=unsigned_jwt.encode("utf-8"))
+        if p.returncode != 0:
+            raise RuntimeError(f"OpenSSL JWT signing failed: {err.decode('utf-8', errors='replace')}")
 
     signed_jwt = unsigned_jwt + "." + b64url(sig)
     token_url = "https://oauth2.googleapis.com/token"
@@ -190,10 +194,10 @@ def query_cf(query, variables):
 
 def save_csv(baseline_dir, filename, header, rows):
     path = os.path.join(baseline_dir, filename)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(",".join(header) + "\n")
-        for r in rows:
-            f.write(",".join(str(item) for item in r) + "\n")
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(header)
+        writer.writerows(rows)
     return path
 
 def main():
@@ -266,7 +270,7 @@ def main():
     })
     gsc_top25_rows = []
     for r in gsc_top25_raw:
-        q = '"' + r["keys"][0].replace('"', '""') + '"'
+        q = r["keys"][0]
         gsc_top25_rows.append([q, r["impressions"], r["clicks"], f"{r['ctr']*100:.2f}", f"{r['position']:.1f}"])
     save_csv(baseline_dir, "gsc_top25_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], gsc_top25_rows)
 
@@ -281,7 +285,7 @@ def main():
     })
     fnmt_rows = []
     for r in fnmt_raw:
-        q = '"' + r["keys"][0].replace('"', '""') + '"'
+        q = r["keys"][0]
         fnmt_rows.append([q, r["impressions"], r["clicks"], f"{r['ctr']*100:.2f}", f"{r['position']:.1f}"])
     save_csv(baseline_dir, "gsc_fnmt_top10_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], fnmt_rows)
 
@@ -296,7 +300,7 @@ def main():
     })
     iphone_rows = []
     for r in iphone_raw:
-        q = '"' + r["keys"][0].replace('"', '""') + '"'
+        q = r["keys"][0]
         iphone_rows.append([q, r["impressions"], r["clicks"], f"{r['ctr']*100:.2f}", f"{r['position']:.1f}"])
     save_csv(baseline_dir, "gsc_iphone_top10_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], iphone_rows)
 
@@ -361,8 +365,7 @@ def main():
         clicks = s["clicks"]
         ctr = (clicks / impr * 100) if impr else 0.0
         pos = (s["pos_w"] / impr) if impr else 0.0
-        q_fmt = '"' + q.replace('"', '""') + '"'
-        bing_q_rows.append([q_fmt, impr, clicks, f"{ctr:.2f}", f"{pos:.1f}"])
+        bing_q_rows.append([q, impr, clicks, f"{ctr:.2f}", f"{pos:.1f}"])
     save_csv(baseline_dir, "bing_top25_queries.csv", ["query", "impressions", "clicks", "ctr_percent", "avg_position"], bing_q_rows)
 
     bing_daily_rows = sorted(
@@ -476,7 +479,11 @@ def main():
       }
     }
     """
-    cf_res = query_cf(cf_q, {"zoneTag": CF_ZONE_ID, "since": cf_since, "until": cf_until})
+    if not CF_ZONE_ID:
+        print("⚠️ Missing CLOUDFLARE_ZONE_ID / zone_id in CF_CREDS_FILE; skipping Cloudflare GraphQL fetch.")
+        cf_res = {}
+    else:
+        cf_res = query_cf(cf_q, {"zoneTag": CF_ZONE_ID, "since": cf_since, "until": cf_until})
     cf_daily_rows = []
     if cf_res:
         daily_list = sorted(cf_res.get("daily", []), key=lambda x: x["dimensions"]["date"])

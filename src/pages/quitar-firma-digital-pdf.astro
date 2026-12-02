@@ -269,10 +269,13 @@ const faqs = [
       </section>
     </div>
   </article>
-</ToolLayout>
 
 <script>
-  import { PDFDocument, PDFName, PDFDict, PDFArray, PDFRef, EncryptedPDFError } from 'pdf-lib';
+  import type {
+    PDFDocument as PdfLibDocument,
+    PDFDict as PdfLibDict,
+    PDFRef as PdfLibRef,
+  } from 'pdf-lib';
 
   const fileInput = document.getElementById('rm-pdf-input') as HTMLInputElement;
   const dropzone = document.getElementById('rm-pdf-dropzone') as HTMLElement;
@@ -284,6 +287,67 @@ const faqs = [
   const downloadBtn = document.getElementById('rm-download-btn') as HTMLAnchorElement;
 
   let currentBlobUrl: string | null = null;
+  let pdfLibPromise: Promise<typeof import('pdf-lib')> | null = null;
+  let pdfLibPrewarmTimeoutId: number | null = null;
+  let pdfLibPrewarmIdleId: number | null = null;
+
+  function cancelPdfLibPrewarm() {
+    if (pdfLibPrewarmTimeoutId !== null) {
+      window.clearTimeout(pdfLibPrewarmTimeoutId);
+      pdfLibPrewarmTimeoutId = null;
+    }
+    if (pdfLibPrewarmIdleId !== null && typeof (window as any).cancelIdleCallback === 'function') {
+      (window as any).cancelIdleCallback(pdfLibPrewarmIdleId);
+      pdfLibPrewarmIdleId = null;
+    }
+  }
+
+  function loadPdfLib() {
+    cancelPdfLibPrewarm();
+    if (!pdfLibPromise) {
+      pdfLibPromise = import('pdf-lib').catch((err) => {
+        pdfLibPromise = null;
+        throw err;
+      });
+    }
+    return pdfLibPromise;
+  }
+
+  function schedulePdfLibPrewarm() {
+    if (pdfLibPromise || pdfLibPrewarmTimeoutId !== null || pdfLibPrewarmIdleId !== null) return;
+    const warm = () => {
+      pdfLibPrewarmTimeoutId = null;
+      pdfLibPrewarmIdleId = null;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      loadPdfLib().catch(() => {});
+    };
+    const schedule = () => {
+      if (pdfLibPromise) return;
+      const ric = (window as any).requestIdleCallback as
+        | ((cb: () => void, opts?: { timeout: number }) => number)
+        | undefined;
+      if (typeof ric === 'function') {
+        pdfLibPrewarmIdleId = ric(warm, { timeout: 2500 });
+      } else {
+        pdfLibPrewarmTimeoutId = window.setTimeout(warm, 1500);
+      }
+    };
+    if (document.readyState === 'complete') {
+      schedule();
+    } else {
+      window.addEventListener('load', schedule, { once: true });
+    }
+  }
+
+  window.addEventListener('pagehide', () => {
+    cancelPdfLibPrewarm();
+    if (currentBlobUrl) {
+      URL.revokeObjectURL(currentBlobUrl);
+      currentBlobUrl = null;
+    }
+  });
+
+  schedulePdfLibPrewarm();
 
   function showStatus(msg: string, isError = false) {
     statusBox.classList.remove('hidden', 'bg-red-50', 'text-red-800', 'border-red-200', 'bg-blue-50', 'text-blue-800', 'border-blue-200');
@@ -296,30 +360,36 @@ const faqs = [
     statusBox.textContent = msg;
   }
 
-  function isSigValueDict(dict: PDFDict): boolean {
-    const vType = dict.lookup(PDFName.of('Type'));
-    const vTypeStr = vType instanceof PDFName ? vType.toString() : null;
-    if (vTypeStr === '/Sig' || vTypeStr === '/DocTimeStamp') return true;
-    const hasByteRange = Boolean(dict.lookup(PDFName.of('ByteRange')));
-    const hasContents = Boolean(dict.lookup(PDFName.of('Contents')));
-    return hasByteRange && hasContents;
-  }
-
   const MAX_STRIP_PDF_BYTES = 100 * 1024 * 1024;
 
   async function stripSignaturesFromPdf(file: File) {
     titleEl.textContent = `📄 ${file.name}`;
     subEl.textContent = `${(file.size / 1024).toFixed(1)} KB · Limpiando firmas criptográficas...`;
     resultBox.classList.add('hidden');
+    if (currentBlobUrl) {
+      URL.revokeObjectURL(currentBlobUrl);
+      currentBlobUrl = null;
+    }
     if (file.size > MAX_STRIP_PDF_BYTES) {
       showStatus('⚠️ El archivo PDF supera el límite máximo de 100 MB en memoria local.', true);
       return;
     }
-    showStatus('⏳ Inspeccionando estructura /AcroForm y eliminando diccionarios /Sig...', false);
+    showStatus('⏳ Cargando motor PDF en navegador e inspeccionando diccionarios /Sig...', false);
 
     try {
+      const { PDFDocument, PDFName, PDFDict, PDFArray, PDFRef, EncryptedPDFError } = await loadPdfLib();
+
+      function isSigValueDict(dict: PdfLibDict): boolean {
+        const vType = dict.lookup(PDFName.of('Type'));
+        const vTypeStr = vType instanceof PDFName ? vType.toString() : null;
+        if (vTypeStr === '/Sig' || vTypeStr === '/DocTimeStamp') return true;
+        const hasByteRange = Boolean(dict.lookup(PDFName.of('ByteRange')));
+        const hasContents = Boolean(dict.lookup(PDFName.of('Contents')));
+        return hasByteRange && hasContents;
+      }
+
       const buffer = await file.arrayBuffer();
-      let pdfDoc: PDFDocument;
+      let pdfDoc: PdfLibDocument;
       try {
         pdfDoc = await PDFDocument.load(buffer);
       } catch (loadErr: any) {
@@ -337,11 +407,11 @@ const faqs = [
         throw new Error('Este PDF está cifrado o protegido con contraseña. Desbloquéalo antes de eliminar firmas.');
       }
 
-      const refsToDelete = new Set<PDFRef>();
-      const candidateSubtreeRefs = new Set<PDFRef>();
-      const uniqueRemovedSigs = new Set<PDFDict>();
+      const refsToDelete = new Set<PdfLibRef>();
+      const candidateSubtreeRefs = new Set<PdfLibRef>();
+      const uniqueRemovedSigs = new Set<PdfLibDict>();
 
-      const collectIndirectRefs = (val: unknown, target: Set<PDFRef>, visited = new Set<unknown>(), depth = 0) => {
+      const collectIndirectRefs = (val: unknown, target: Set<PdfLibRef>, visited = new Set<unknown>(), depth = 0) => {
         if (!val || depth > 20 || visited.has(val)) return;
         visited.add(val);
         if (val instanceof PDFRef) {
@@ -365,7 +435,7 @@ const faqs = [
         }
       };
 
-      const getSigValueDict = (dict: PDFDict): PDFDict | null => {
+      const getSigValueDict = (dict: PdfLibDict): PdfLibDict | null => {
         const vVal = dict.lookup(PDFName.of('V'));
         if (vVal instanceof PDFDict && isSigValueDict(vVal)) {
           return vVal;
@@ -373,9 +443,9 @@ const faqs = [
         return null;
       };
 
-      const isSignatureDict = (dict: PDFDict): boolean => {
-        const visited = new Set<PDFDict>();
-        let cur: PDFDict | null = dict;
+      const isSignatureDict = (dict: PdfLibDict): boolean => {
+        const visited = new Set<PdfLibDict>();
+        let cur: PdfLibDict | null = dict;
         for (let depth = 0; depth < 16 && cur && !visited.has(cur); depth++) {
           visited.add(cur);
           const ft = cur.lookup(PDFName.of('FT'));
@@ -387,10 +457,10 @@ const faqs = [
         return false;
       };
 
-      const resolveCanonicalSigTarget = (dict: PDFDict): PDFDict => {
-        const visited = new Set<PDFDict>();
-        let cur: PDFDict | null = dict;
-        let highestSigAncestor: PDFDict | null = null;
+      const resolveCanonicalSigTarget = (dict: PdfLibDict): PdfLibDict => {
+        const visited = new Set<PdfLibDict>();
+        let cur: PdfLibDict | null = dict;
+        let highestSigAncestor: PdfLibDict | null = null;
         for (let depth = 0; depth < 16 && cur && !visited.has(cur); depth++) {
           visited.add(cur);
           const vDict = getSigValueDict(cur);
@@ -405,15 +475,15 @@ const faqs = [
         return highestSigAncestor || dict;
       };
 
-      const markSignatureTargetForDeletion = (dict: PDFDict, rawRef: unknown) => {
+      const markSignatureTargetForDeletion = (dict: PdfLibDict, rawRef: unknown) => {
         uniqueRemovedSigs.add(resolveCanonicalSigTarget(dict));
 
         if (rawRef instanceof PDFRef) refsToDelete.add(rawRef);
         const apEntry = dict.get(PDFName.of('AP'));
         if (apEntry) collectIndirectRefs(apEntry, candidateSubtreeRefs);
 
-        const visitedParents = new Set<PDFDict>();
-        let ancestor: PDFDict | null = dict;
+        const visitedParents = new Set<PdfLibDict>();
+        let ancestor: PdfLibDict | null = dict;
         for (let depth = 0; depth < 16 && ancestor && !visitedParents.has(ancestor); depth++) {
           visitedParents.add(ancestor);
           const vRaw = ancestor.get(PDFName.of('V'));
@@ -422,7 +492,7 @@ const faqs = [
           ancestor = pVal instanceof PDFDict ? pVal : null;
         }
 
-        const collectKids = (parent: PDFDict, depth = 0) => {
+        const collectKids = (parent: PdfLibDict, depth = 0) => {
           if (depth > 16) return;
           const kidsVal = parent.lookup(PDFName.of('Kids'));
           if (!(kidsVal instanceof PDFArray)) return;
@@ -514,7 +584,7 @@ const faqs = [
 
       // 5. Transitively trace live references from remaining non-deleted/non-candidate objects
       // so shared fonts or images stay intact while orphaned /AP /N stamps and /DSS /Certs are purged.
-      const stillReferenced = new Set<PDFRef>();
+      const stillReferenced = new Set<PdfLibRef>();
       const bfsQueue: unknown[] = [];
       const scannedContainers = new Set<unknown>();
       if (pdfDoc.context.trailerInfo.Info) bfsQueue.push(pdfDoc.context.trailerInfo.Info);
@@ -588,3 +658,4 @@ const faqs = [
     if (e.dataTransfer?.files?.[0]) stripSignaturesFromPdf(e.dataTransfer.files[0]);
   });
 </script>
+</ToolLayout>

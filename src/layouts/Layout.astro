@@ -206,6 +206,23 @@ const seo = buildPageSeoMeta({
           const reopenBtn = document.getElementById('open-cookie-settings-btn');
           if (!banner || !acceptBtn || !rejectBtn) return;
 
+          function expireGaCookies() {
+            try {
+              const names = document.cookie
+                .split(';')
+                .map((c) => c.trim().split('=')[0])
+                .filter((n) => n === '_ga' || n.startsWith('_ga_'));
+              const host = window.location.hostname;
+              const rootDomain = host.replace(/^www\./i, '');
+              const domainAttrs = host ? ['', `; domain=${host}`, `; domain=.${rootDomain}`] : [''];
+              for (const name of names) {
+                for (const dom of domainAttrs) {
+                  document.cookie = `${name}=; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${dom}; SameSite=Lax`;
+                }
+              }
+            } catch (_) {}
+          }
+
           const savedConsent = localStorage.getItem('cookie_consent');
           if (!savedConsent) {
             banner.classList.remove('hidden');
@@ -219,7 +236,14 @@ const seo = buildPageSeoMeta({
             localStorage.setItem('cookie_consent', 'granted');
             banner.classList.add('hidden');
             const win = window as any;
-            if (typeof win.__loadFirmarGA === 'function') {
+            if (localStorage.getItem('disable_analytics') !== '1') {
+              win['ga-disable-G-C7E9VCD0XB'] = false;
+            }
+            if (win.__firmarGaLoaded && typeof win.gtag === 'function' && !win['ga-disable-G-C7E9VCD0XB']) {
+              win.gtag('consent', 'update', {
+                analytics_storage: 'granted',
+              });
+            } else if (typeof win.__loadFirmarGA === 'function') {
               win.__loadFirmarGA();
             }
           });
@@ -234,6 +258,7 @@ const seo = buildPageSeoMeta({
                 analytics_storage: 'denied',
               });
             }
+            expireGaCookies();
           });
         } catch (_) {}
       })();

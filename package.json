@@ -7,7 +7,8 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/check-dist-hygiene.cjs && node scripts/generate-runtime-manifest.cjs",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && astro build && node scripts/check-dist-hygiene.cjs && node scripts/generate-runtime-manifest.cjs",
     "preview": "astro preview",
     "test": "npm run build && node scripts/test-security-runtime.cjs && node scripts/test-pkcs12-universal.cjs && node scripts/test-verifactu-qr.cjs && node scripts/test-pades-e2e.cjs && node scripts/test-validator-studio.cjs --ci-synthetic && node scripts/test-browser-dom-banner.cjs --ci-synthetic",
     "test:pyhanko-matrix": "node scripts/compare-validator-pyhanko.cjs",
@@ -16,7 +17,7 @@
   },
   "dependencies": {
     "node-forge": "^1.4.4",
-    "pako": "^1.0.11",
+    "pako": "^2.2.0",
     "pdf-lib": "^1.17.1"
   },
   "devDependencies": {

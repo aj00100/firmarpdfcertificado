@@ -84,8 +84,8 @@ const faqs = [
         </p>
         <ul class="list-disc pl-6 space-y-2 text-xs sm:text-sm">
           <li>Incluir en el mismo archivo PDF la certificación oficial con su sello, número de colegiado/TIJ y copia del documento original traducido.</li>
-          <li>Utilizar nuestra herramienta para <a href="/poner-sello-firma-digital-pdf/" class="text-blue-600 font-bold underline">estampar tu firma digital PAdES y sello de traductor jurado en el PDF</a> con estándar cualificado conforme al Reglamento eIDAS.</li>
-          <li>Permitir <a href="/blog/como-firmar-pdf-para-lexnet-abogados-procuradores/" class="text-blue-600 font-bold underline">presentar traducciones juradas y documentos apostillados en procedimientos judiciales de LexNET</a> o registros de extranjería sin objeciones procesales.</li>
+          <li>Utilizar nuestra herramienta para <a href="/poner-sello-firma-digital-pdf/" class="text-blue-600 font-bold underline">estampar tu firma digital PAdES-B-B y sello de traductor jurado en el PDF</a> conforme al marco eIDAS (verifica previamente si el organismo destinatario exige dispositivo físico QSCD o sello TSA PAdES-B-T).</li>
+          <li>Permitir <a href="/blog/como-firmar-pdf-para-lexnet-abogados-procuradores/" class="text-blue-600 font-bold underline">presentar traducciones juradas y documentos apostillados en procedimientos judiciales de LexNET</a> o registros de extranjería compatibles con PAdES-B-B.</li>
         </ul>
       </div>
 
@@ -95,12 +95,12 @@ const faqs = [
           Firmar Traducción Jurada Oficial en PDF (PAdES-B-B)
         </h2>
         <p class="text-xs sm:text-sm text-slate-600 mb-4">
-          Si eres traductor jurado y necesitas sellar digitalmente tu traducción con tu certificado FNMT o DNIe, genera la firma cualificada PAdES directamente en memoria local:
+          Si eres traductor jurado y necesitas sellar digitalmente tu traducción con tu certificado FNMT software (<code>.p12/.pfx</code>), genera la firma electrónica avanzada PAdES-B-B directamente en memoria local (sin sello TSA ni QSCD):
         </p>
 
         <SignerCtaCard
           title="Firmar Traducción Jurada o Documento Legal en PDF"
-          subtitle="Sello profesional homologado con NIF, fecha y huella criptográfica SHA-256 · 100% privado en memoria RAM."
+          subtitle="Sello administrativo con NIF, fecha local y huella criptográfica SHA-256 · 100% privado en memoria RAM."
           showStampCustomizer={true}
         />
       </div>

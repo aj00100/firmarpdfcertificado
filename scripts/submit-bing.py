@@ -11,7 +11,7 @@ import json
 import argparse
 import urllib.request
 import urllib.error
-from datetime import datetime
+from datetime import datetime, timezone
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.dirname(SCRIPT_DIR)
@@ -150,7 +150,7 @@ def submit_urls(force=False, dry_run=False, allow_bulk=False):
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             print(f"[OK] SubmitUrlbatch successful (HTTP {resp.status}) - {len(urls_to_submit)} URLs submitted.")
-            now_iso = datetime.utcnow().isoformat()
+            now_iso = datetime.now(timezone.utc).isoformat()
             for u in urls_to_submit:
                 cache[u] = now_iso
             save_cache(cache)
@@ -168,15 +168,21 @@ def main():
     parser.add_argument('--skip-sitemaps', action='store_true', help='Skip submitting sitemaps')
     args = parser.parse_args()
 
+    if not API_KEY and not args.dry_run:
+        print("[ERROR] Missing BING_API_KEY (env var or .bing_api_key_* file). Aborting.")
+        sys.exit(1)
+
     if args.quota:
         check_quota()
         return
 
-    check_quota()
+    if API_KEY:
+        check_quota()
     if not args.skip_sitemaps and not args.dry_run:
         submit_sitemaps()
     submit_urls(force=args.force, dry_run=args.dry_run, allow_bulk=args.allow_bulk)
-    check_quota()
+    if API_KEY and not args.dry_run:
+        check_quota()
 
 if __name__ == '__main__':
     main()

@@ -14,6 +14,25 @@
  *  - 100% Client-Side Web Worker execution in browser RAM (zero file uploads)
  */
 import forge from 'node-forge';
+import { validateSpanishTaxId } from './verifactu-qr';
+
+const ASN1_TAG_T61_STRING = 20;
+
+const toBufferSource = (u8: Uint8Array): BufferSource => u8 as BufferSource;
+
+const createForgeBuffer = (input: string | Uint8Array): forge.util.ByteStringBuffer =>
+  (forge.util.createBuffer as unknown as (data: string | Uint8Array) => forge.util.ByteStringBuffer)(input);
+
+const parseDer = (
+  bytes: forge.util.ByteStringBuffer,
+  options?: boolean | Record<string, unknown>
+): any =>
+  (
+    forge.asn1.fromDer as unknown as (
+      b: forge.util.ByteStringBuffer,
+      o?: boolean | Record<string, unknown>
+    ) => any
+  )(bytes, options);
 
 export interface UniversalPkcs12Options {
   allowMissingPrivateKey?: boolean;
@@ -188,7 +207,7 @@ export async function verifyPBMAC1(
   const derivedKey = await subtle.deriveBits(
     {
       name: 'PBKDF2',
-      salt,
+      salt: toBufferSource(salt),
       iterations,
       hash: pbkdf2Prf,
     },
@@ -210,7 +229,7 @@ export async function verifyPBMAC1(
 
   // Authenticate the original AuthenticatedSafe content bytes
   const calculatedMac = new Uint8Array(
-    await subtle.sign('HMAC', hmacKey, authSafeBytes)
+    await subtle.sign('HMAC', hmacKey, toBufferSource(authSafeBytes))
   );
 
   return constantWorkEqual(calculatedMac, expectedMac);
@@ -432,12 +451,12 @@ async function verifyStandardPkcs12Mac(
     const macKeyBytes = binaryStringToUint8Array(macKeyBuf.getBytes());
     const hmacKey = await subtle.importKey(
       'raw',
-      macKeyBytes,
+      toBufferSource(macKeyBytes),
       { name: 'HMAC', hash: spec.webCryptoHash },
       false,
       ['sign']
     );
-    calculatedMac = new Uint8Array(await subtle.sign('HMAC', hmacKey, authSafeBytes));
+    calculatedMac = new Uint8Array(await subtle.sign('HMAC', hmacKey, toBufferSource(authSafeBytes)));
   } else {
     const hmac = forge.hmac.create();
     hmac.start(spec.md(), macKeyBuf);
@@ -640,8 +659,12 @@ async function decryptPBES2WithWebCrypto(
   if (pbkdf2Params.value.length > 2) {
     for (let i = 2; i < pbkdf2Params.value.length; i++) {
       const param = pbkdf2Params.value[i];
-      if (param.type === forge.asn1.Type.SEQUENCE && param.value && param.value[0]) {
-        const prfOid = forge.asn1.derToOid(param.value[0].value);
+      if (param.type === forge.asn1.Type.SEQUENCE && Array.isArray(param.value)) {
+        const oidNode = param.value[0];
+        if (!oidNode || oidNode.type !== forge.asn1.Type.OID || typeof oidNode.value !== 'string') {
+          throw new Error('ASN1_PARSE_FAILED: Algoritmo PRF de PBKDF2 en PBES2 malformado.');
+        }
+        const prfOid = forge.asn1.derToOid(oidNode.value);
         if (prfOid === OID.hmacWithSHA256) prfHash = 'SHA-256';
         else if (prfOid === OID.hmacWithSHA384) prfHash = 'SHA-384';
         else if (prfOid === OID.hmacWithSHA512) prfHash = 'SHA-512';
@@ -699,7 +722,7 @@ async function decryptPBES2WithWebCrypto(
       24,
       md
     );
-    const cipher = forge.des.createDecryptionCipher(dk);
+    const cipher = (forge as any).des.createDecryptionCipher(dk);
     cipher.start(forge.util.createBuffer(uint8ArrayToBinaryString(iv)));
     cipher.update(forge.util.createBuffer(uint8ArrayToBinaryString(ciphertext)));
     if (!cipher.finish()) {
@@ -722,7 +745,7 @@ async function decryptPBES2WithWebCrypto(
   const aesKey = await subtle.deriveKey(
     {
       name: 'PBKDF2',
-      salt: salt,
+      salt: toBufferSource(salt),
       iterations: iterCount,
       hash: prfHash,
     },
@@ -734,9 +757,9 @@ async function decryptPBES2WithWebCrypto(
 
   try {
     const decryptedBuffer = await subtle.decrypt(
-      { name: 'AES-CBC', iv: iv },
+      { name: 'AES-CBC', iv: toBufferSource(iv) },
       aesKey,
-      ciphertext
+      toBufferSource(ciphertext)
     );
     return new Uint8Array(decryptedBuffer);
   } catch (err: any) {
@@ -896,7 +919,7 @@ async function unpackAuthenticatedSafe(
   usedWebCrypto: boolean;
 }> {
   const authSafeBytes = getOctetStringBytes(authSafeCI.value[1].value[0]);
-  const authSafeAsn1 = forge.asn1.fromDer(forge.util.createBuffer(authSafeBytes), { strict: false });
+  const authSafeAsn1 = parseDer(createForgeBuffer(authSafeBytes), { strict: false });
   if (!authSafeAsn1 || !Array.isArray(authSafeAsn1.value)) {
     throw new Error('CORRUPT_FILE: Estructura AuthenticatedSafe de PKCS#12 inválida.');
   }
@@ -904,14 +927,14 @@ async function unpackAuthenticatedSafe(
   const allSafeBags: any[] = [];
   let usedWebCrypto = false;
 
-  for (const ci of authSafeAsn1.value) {
+  for (const ci of authSafeAsn1.value as any[]) {
     if (!ci?.value?.[0] || typeof ci.value[0].value !== 'string') continue;
     const contentTypeOid = forge.asn1.derToOid(ci.value[0].value);
 
     if (contentTypeOid === OID.data) {
       const dataBytes = getOctetStringBytes(ci.value?.[1]?.value?.[0]);
       if (!dataBytes) continue;
-      const scAsn1 = forge.asn1.fromDer(forge.util.createBuffer(dataBytes), { strict: false });
+      const scAsn1 = parseDer(createForgeBuffer(dataBytes), { strict: false });
       if (Array.isArray(scAsn1.value)) {
         flattenSafeBags(scAsn1.value, allSafeBags);
       }
@@ -958,8 +981,8 @@ async function unpackAuthenticatedSafe(
 
       let scAsn1: any;
       try {
-        scAsn1 = forge.asn1.fromDer(
-          forge.util.createBuffer(uint8ArrayToBinaryString(decryptedBytes)),
+        scAsn1 = parseDer(
+          createForgeBuffer(uint8ArrayToBinaryString(decryptedBytes)),
           { strict: false }
         );
       } catch {
@@ -1010,7 +1033,7 @@ async function unpackAuthenticatedSafe(
       if (!certOctetNode) continue;
       const certBytes = getOctetStringBytes(certOctetNode);
       const certRawDer = binaryStringToUint8Array(certBytes);
-      const certAsn1 = forge.asn1.fromDer(forge.util.createBuffer(certBytes), { strict: false });
+      const certAsn1 = parseDer(createForgeBuffer(certBytes), { strict: false });
       try {
         const parsedCert = forge.pki.certificateFromAsn1(certAsn1);
         certRawDerMap.set(parsedCert, certRawDer);
@@ -1043,8 +1066,8 @@ async function unpackAuthenticatedSafe(
           ciphertext,
           password
         );
-        const pkAsn1 = forge.asn1.fromDer(
-          forge.util.createBuffer(uint8ArrayToBinaryString(decryptedKeyBytes)),
+        const pkAsn1 = parseDer(
+          createForgeBuffer(uint8ArrayToBinaryString(decryptedKeyBytes)),
           { strict: false }
         );
         tryCollectPrivateKey(pkAsn1);
@@ -1084,7 +1107,7 @@ export async function parseUniversalPkcs12(
   const u8 = p12Input instanceof Uint8Array ? p12Input : new Uint8Array(p12Input);
   let pfxAsn1: any;
   try {
-    pfxAsn1 = forge.asn1.fromDer(forge.util.createBuffer(u8), {
+    pfxAsn1 = parseDer(createForgeBuffer(u8), {
       strict: true,
       parseAllBytes: true,
       decodeBitStrings: false,
@@ -1243,26 +1266,26 @@ export function inspectPkcs12CipherProfile(p12Input: ArrayBuffer | Uint8Array): 
   }
 
   try {
-    asn1 = forge.asn1.fromDer(forge.util.createBuffer(u8), { strict: false, decodeBitStrings: false });
+    asn1 = parseDer(createForgeBuffer(u8), { strict: false, decodeBitStrings: false });
     collectOids(asn1);
 
     const authSafeBytes = getOctetStringBytes(asn1?.value?.[1]?.value?.[1]?.value?.[0]);
     if (authSafeBytes) {
       try {
-        const authSafeAsn1 = forge.asn1.fromDer(forge.util.createBuffer(authSafeBytes), {
+        const authSafeAsn1 = parseDer(createForgeBuffer(authSafeBytes), {
           strict: false,
           decodeBitStrings: false,
         });
         collectOids(authSafeAsn1);
         if (authSafeAsn1 && Array.isArray(authSafeAsn1.value)) {
-          for (const ci of authSafeAsn1.value) {
+          for (const ci of authSafeAsn1.value as any[]) {
             if (ci?.value?.[0]?.type === forge.asn1.Type.OID && typeof ci.value[0].value === 'string') {
               const contentTypeOid = forge.asn1.derToOid(ci.value[0].value);
               if (contentTypeOid === OID.data) {
                 const dataBytes = getOctetStringBytes(ci.value?.[1]?.value?.[0]);
                 if (!dataBytes) continue;
                 try {
-                  const scAsn1 = forge.asn1.fromDer(forge.util.createBuffer(dataBytes), {
+                  const scAsn1 = parseDer(createForgeBuffer(dataBytes), {
                     strict: false,
                     decodeBitStrings: false,
                   });
@@ -1351,13 +1374,17 @@ export function inspectPkcs12CipherProfile(p12Input: ArrayBuffer | Uint8Array): 
 
 /**
  * Decodes a node-forge X.509 Name attribute value to UTF-16 JS string.
- * Only ASN.1 UTF8String stays as raw UTF-8 octets in node-forge; BMPString
- * is already decoded from UCS-2BE into UTF-16 by forge.asn1.fromDer().
+ * ASN.1 UTF8String (12) and TeletexString/T61String (20) hold raw octets in
+ * node-forge; BMPString (30) is already decoded from UCS-2BE into UTF-16.
+ * Note: node-forge does not define Type.T61, so tag 20 is matched explicitly.
  */
 export function decodeForgeAttributeValue(attr: any): string {
   if (!attr || attr.value === undefined || attr.value === null) return '';
   const raw = String(attr.value);
-  if (attr.valueTagClass === forge.asn1.Type.UTF8) {
+  if (
+    attr.valueTagClass === forge.asn1.Type.UTF8 ||
+    attr.valueTagClass === ASN1_TAG_T61_STRING
+  ) {
     try {
       return forge.util.decodeUtf8(raw);
     } catch {
@@ -1370,6 +1397,8 @@ export function decodeForgeAttributeValue(attr: any): string {
 /**
  * Extracts a Spanish DNI, NIE, K/L/M NIF, or corporate CIF from certificate subject
  * attributes (2.5.4.97 organizationIdentifier, 2.5.4.5 serialNumber, and CN).
+ * Two-pass priority: prefers checksum-valid IDs on real certs while falling back
+ * to the first syntactic match for synthetic fixtures.
  */
 export function extractSpanishTaxIdFromSubject(
   cert: forge.pki.Certificate,
@@ -1388,9 +1417,13 @@ export function extractSpanishTaxIdFromSubject(
   ].join(' ');
 
   const cleanedId = rawId.replace(/\b(VATES-|IDCES-)/gi, '');
-  const nifMatch = cleanedId.match(
-    /\b([0-9]{8}[A-Z]|[XYZKLM][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])\b/i
-  );
-  if (nifMatch) return nifMatch[1].toUpperCase();
+  const taxRe = /\b([0-9]{8}[A-Z]|[XYZKLM][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])\b/gi;
+  let firstSyntactic = '';
+  for (const m of cleanedId.matchAll(taxRe)) {
+    const candidate = m[1].toUpperCase();
+    if (!firstSyntactic) firstSyntactic = candidate;
+    if (validateSpanishTaxId(candidate).valid) return candidate;
+  }
+  if (firstSyntactic) return firstSyntactic;
   return decodeForgeAttributeValue(serialAttr);
 }

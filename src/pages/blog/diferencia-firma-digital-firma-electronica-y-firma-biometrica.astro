@@ -15,14 +15,14 @@ const faqs = [
   },
   {
     q: "¿Qué tipo de firma tiene el mismo valor que la firma manuscrita en papel ante un juez?",
-    a: "Conforme al artículo 25.2 del Reglamento (UE) 910/2014 (eIDAS), únicamente la firma electrónica basada en un certificado digital cualificado (como el de la FNMT o el DNI electrónico) goza de equivalencia jurídica automática con la firma manuscrita e invierte la carga de la prueba en juicio."
+    a: "Conforme al artículo 25.2 del Reglamento (UE) 910/2014 (eIDAS), únicamente la firma electrónica cualificada —basada en un certificado cualificado y creada mediante un dispositivo cualificado de creación de firmas (QSCD), como el chip físico del DNIe— goza de equivalencia jurídica automática con la firma manuscrita. Por su parte, la firma electrónica avanzada PAdES-B-B con archivo software (.p12/.pfx) goza de plena admisibilidad jurídica y probatoria bajo el artículo 25.1 eIDAS y la Ley 6/2020."
   }
 ];
 ---
 
 <Layout
   title="Diferencia entre Firma Digital, Firma Electrónica y Firma Biométrica (eIDAS)"
-  description="Conoce las diferencias legales y técnicas entre firma electrónica simple, firma biométrica y firma digital con certificado cualificado en España según el Reglamento eIDAS y Ley 6/2020."
+  description="Conoce las diferencias legales y técnicas entre firma electrónica simple, biométrica, firma avanzada PAdES (.p12) y firma cualificada (QSCD) según eIDAS y Ley 6/2020."
   canonicalPath="/blog/diferencia-firma-digital-firma-electronica-y-firma-biometrica/"
 >
   <header class="py-10 bg-gradient-to-b from-indigo-50/70 to-white border-b border-slate-200">
@@ -84,7 +84,7 @@ const faqs = [
               <tr>
                 <td class="p-3.5 font-semibold text-slate-900">3. Firma Digital con Certificado (PAdES)</td>
                 <td class="p-3.5 text-slate-600">Cifrado asimétrico RSA + huella SHA-256 con certificado X.509 (FNMT, DNIe, ACCV).</td>
-                <td class="p-3.5 text-emerald-700 font-bold">✅ Máxima (Plena validez jurídica e integridad inalterable en toda la UE).</td>
+                <td class="p-3.5 text-emerald-700 font-bold">✅ Alta (Firma avanzada PAdES-B-B eIDAS Art. 25.1; con dispositivo QSCD es firma cualificada Art. 25.2).</td>
               </tr>
             </tbody>
           </table>
@@ -94,10 +94,10 @@ const faqs = [
       <!-- Deep Dive on Cryptographic Digital Signature -->
       <div class="space-y-4">
         <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
-          Por qué solo la Firma Digital con Certificado Cualificado garantiza la integridad del PDF
+          Por qué la Firma Digital Criptográfica con Certificado garantiza la integridad del PDF
         </h2>
         <p>
-          Cuando utilizas nuestra <a href="/firmar-pdf-sin-autofirma/" class="text-blue-700 hover:text-blue-900 font-semibold underline">herramienta online para firmar PDF con certificado digital cualificado (PAdES)</a>, no solo se estampa un sello visual con tu nombre y NIF: el motor criptográfico genera un resumen matemático único (hash SHA-256) de todo el contenido del documento y lo cifra con tu clave privada.
+          Cuando utilizas nuestra <a href="/firmar-pdf-sin-autofirma/" class="text-blue-700 hover:text-blue-900 font-semibold underline">herramienta online para firmar PDF con certificado digital (firma avanzada PAdES-B-B)</a>, no solo se estampa un sello visual con tu nombre y NIF: el motor criptográfico genera un resumen matemático único (hash SHA-256) de todo el contenido del documento y lo cifra con tu clave privada.
         </p>
         <p>
           Esto garantiza dos propiedades legales que ninguna imagen ni firma biométrica básica puede ofrecer sin terceros de confianza:
@@ -118,8 +118,8 @@ const faqs = [
         </p>
 
         <SignerCtaCard
-          title="Firmar Documento PDF con Certificado Digital Reconocido (PAdES-B-B)"
-          subtitle="Procesamiento 100% local en la memoria RAM de tu navegador · Plena eficacia jurídica en España."
+          title="Firmar Documento PDF con Certificado Digital (PAdES-B-B)"
+          subtitle="Procesamiento 100% local en navegador · Firma avanzada PAdES-B-B conforme a eIDAS (Art. 25.1) y Ley 6/2020 (sin sello TSA ni QSCD)."
         />
       </div>
 
@@ -143,7 +143,7 @@ const faqs = [
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     "headline": "Diferencia entre Firma Digital, Firma Electrónica y Firma Biométrica en España (Validez Legal eIDAS)",
-    "description": "Guía jurídica sobre qué diferencia una firma simple o biométrica de una firma digital cualificada PAdES con certificado FNMT según el Reglamento eIDAS.",
+    "description": "Guía jurídica sobre qué diferencia una firma simple o biométrica de una firma electrónica avanzada PAdES basada en certificado FNMT según el Reglamento eIDAS.",
     "datePublished": "2026-11-05",
     "dateModified": "2026-11-05",
     "author": {

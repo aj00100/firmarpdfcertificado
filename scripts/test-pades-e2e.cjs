@@ -30,7 +30,12 @@ const {
   degrees,
 } = require('../node_modules/pdf-lib');
 
-// Transpile pkcs12-universal.ts
+// Transpile verifactu-qr.ts + pkcs12-universal.ts
+const vfQrPath = path.join(__dirname, '../src/utils/verifactu-qr.ts');
+const vfQrJs = esbuild.transformSync(fs.readFileSync(vfQrPath, 'utf8'), { loader: 'ts', format: 'cjs' }).code;
+const vfQrMod = { exports: {} };
+new Function('module', 'exports', 'require', vfQrJs)(vfQrMod, vfQrMod.exports, require);
+
 const tsPath = path.join(__dirname, '../src/utils/pkcs12-universal.ts');
 const tsCode = fs.readFileSync(tsPath, 'utf8');
 const jsCode = esbuild.transformSync(tsCode, { loader: 'ts', format: 'cjs' }).code;
@@ -39,6 +44,7 @@ const m = { exports: {} };
 const fn = new Function('module', 'exports', 'require', 'globalThis', jsCode);
 fn(m, m.exports, (id) => {
   if (id === 'node-forge') return forge;
+  if (id === './verifactu-qr') return vfQrMod.exports;
   return require(id);
 }, globalThis);
 
@@ -492,7 +498,7 @@ async function runE2eTests() {
   }).outputFiles[0].text;
 
   // Helper to execute bundled signer.worker.ts in an isolated worker shim
-  async function invokeSignerWorker(pdfBuffer, p12Buffer, password, stampConfig = {}) {
+  async function invokeSignerWorker(pdfBuffer, p12Buffer, password, stampConfig = {}, allowUnverifiedMac = false) {
     return await new Promise((resolve, reject) => {
       const mockSelf = {
         onmessage: null,
@@ -508,7 +514,7 @@ async function runE2eTests() {
         return;
       }
       Promise.resolve(
-        mockSelf.onmessage({ data: { pdfBuffer, p12Buffer, password, stampConfig } })
+        mockSelf.onmessage({ data: { pdfBuffer, p12Buffer, password, stampConfig, allowUnverifiedMac } })
       ).catch(reject);
     });
   }
@@ -835,7 +841,7 @@ print("  pyHanko strict [PASS]: Co-signed PDF with missing AcroForm /Fields vali
       const obj = stampDoc.context.lookup(r);
       const raw = obj.getContents ? obj.getContents() : obj.contents;
       let txt = Buffer.from(raw).toString('latin1');
-      if (!txt.includes('Fecha:')) {
+      if (!txt.includes('Fecha local (sin TSA):')) {
         try { txt = zlib.inflateSync(Buffer.from(raw)).toString('latin1'); } catch {}
       }
       decodedStreams.push(txt);
@@ -843,7 +849,7 @@ print("  pyHanko strict [PASS]: Co-signed PDF with missing AcroForm /Fields vali
     const allStampText = decodedStreams
       .join('\n')
       .replace(/<([0-9A-Fa-f]+)>/g, (_, hex) => Buffer.from(hex, 'hex').toString('latin1'));
-    if (!allStampText.includes('Fecha: 15/07/2026, 14:00:00 CEST') || !allStampText.includes('Fecha: 01/12/2026, 13:00:00 CET')) {
+    if (!allStampText.includes('Fecha local (sin TSA): 15/07/2026, 14:00:00 CEST') || !allStampText.includes('Fecha local (sin TSA): 01/12/2026, 13:00:00 CET')) {
       throw new Error(`Expected Europe/Madrid timestamps (14:00:00 CEST and 13:00:00 CET) inside stamp streams, got:\n${allStampText}`);
     }
     console.log(' [PASS] Visual stamp formats Europe/Madrid CET (winter) & CEST (summer) accurately');
@@ -1122,14 +1128,35 @@ print("  pyHanko strict [PASS]: Co-signed PDF with missing AcroForm /Fields vali
     twoPageDoc.addPage([595, 842]).drawText('Page 2');
     const twoPageBytes = await twoPageDoc.save({ useObjectStreams: false });
 
+    // J0: -nomac PKCS#12 MUST fail closed by default with sign_err_unverified_mac
+    let unverifiedMacCode = '';
+    try {
+      await invokeSignerWorker(
+        twoPageBytes.buffer.slice(twoPageBytes.byteOffset, twoPageBytes.byteOffset + twoPageBytes.byteLength),
+        kP12Buf.buffer.slice(kP12Buf.byteOffset, kP12Buf.byteOffset + kP12Buf.byteLength),
+        'test1234',
+        { pageIndex: -1, position: 'bottom-right' }
+      );
+    } catch (e) {
+      unverifiedMacCode = String(e.message || e);
+    }
+    if (!unverifiedMacCode.startsWith('sign_err_unverified_mac:')) {
+      throw new Error(`Expected sign_err_unverified_mac on -nomac P12 by default, got: "${unverifiedMacCode}"`);
+    }
+
+    // J1: Explicit allowUnverifiedMac=true allows signing with integrity='unverified' + K/L/M NIF + pageIndex clamp
     const resNegIdx = await invokeSignerWorker(
       twoPageBytes.buffer.slice(twoPageBytes.byteOffset, twoPageBytes.byteOffset + twoPageBytes.byteLength),
       kP12Buf.buffer.slice(kP12Buf.byteOffset, kP12Buf.byteOffset + kP12Buf.byteLength),
       'test1234',
-      { pageIndex: -1, position: 'bottom-right' }
+      { pageIndex: -1, position: 'bottom-right' },
+      true
     );
     if (resNegIdx.metadata.nif !== 'K0867756N') {
       throw new Error(`Expected K/L/M NIF K0867756N in metadata, got "${resNegIdx.metadata.nif}"`);
+    }
+    if (resNegIdx.metadata.integrity !== 'unverified') {
+      throw new Error(`Expected metadata.integrity === "unverified", got "${resNegIdx.metadata.integrity}"`);
     }
     const auditNeg = await auditPdfBuffer({
       arrayBuffer: async () => resNegIdx.signedPdf,
@@ -1574,6 +1601,114 @@ print("  pyHanko Root-CA Trust [PASS]: qcStatements Leaf DER byte-identical & Ro
       throw new Error(`Expected sign_err_docmdp_locked on /DocMDP P=1 PDF, got "${blockedMsg}"`);
     }
     console.log(' [PASS] Regression O: /Perms /DocMDP /P 1 blocked co-signing with sign_err_docmdp_locked');
+  }
+
+  // Regression P: expectedSerialBytes fallback, literal & indirect PDF /ID preservation, stamp dimension clamping, & typographic punctuation
+  {
+    // P1: Exercise slicedIds === null fallback path (expectedSerialBytes must not throw ReferenceError)
+    const workerSrcP = fs.readFileSync(workerTsPath, 'utf8');
+    const fnCodeP = esbuild.transformSync(
+      `import forge from 'node-forge';\n` +
+        workerSrcP.slice(workerSrcP.indexOf('function encodePositiveDerIntegerBytes'), workerSrcP.length) +
+        `\nexport { buildPAdESDetachedCmsHex };`,
+      { loader: 'ts', format: 'cjs' }
+    ).code;
+    const modWP = { exports: {} };
+    new Function('module', 'exports', 'require', fnCodeP)(modWP, modWP.exports, (id) => {
+      if (id === 'node-forge') return forge;
+      if (id === 'pdf-lib') return require('../node_modules/pdf-lib');
+      if (id === '../utils/pkcs12-universal') return m.exports;
+      return require(id);
+    });
+    const fallbackIdentity = await extractIdentity(pbmac1Buf, 'test1234');
+    fallbackIdentity.signerCertDer = new Uint8Array([0x05, 0x00]); // Forces sliceTbsIssuerAndSerial() -> null
+    fallbackIdentity.signerCertForge.serialNumber = '9A123456';
+    const fallbackCmsHex = modWP.exports.buildPAdESDetachedCmsHex(fallbackIdentity, 'p1', 'p2', new Date());
+    const fallbackParsed = inspectCmsFull(Buffer.from(fallbackCmsHex, 'hex'));
+    if (fallbackParsed.signerInfos[0].sidSerialHex.toLowerCase() !== '009a123456') {
+      throw new Error(`Expected fallback serial 009a123456, got ${fallbackParsed.signerInfos[0].sidSerialHex}`);
+    }
+
+    // P2: Literal byte-string /ID (raw 0xFF byte) & indirect /ID N 0 R preserved in co-signing without UTF-8 mangling
+    const baseSignedStr = Buffer.from(pbmac1Signed.signedPdf).toString('latin1');
+    const trIdx = baseSignedStr.lastIndexOf('trailer');
+    const literalIdStr =
+      baseSignedStr.slice(0, trIdx) +
+      baseSignedStr.slice(trIdx).replace(
+        /trailer\s*<</,
+        'trailer\n<<\n/ID [(abc\xffdef) (xyz123)]'
+      );
+    const literalIdBytes = new Uint8Array(Buffer.from(literalIdStr, 'latin1'));
+    const resLitId = await invokeSignerWorker(
+      literalIdBytes.buffer.slice(literalIdBytes.byteOffset, literalIdBytes.byteOffset + literalIdBytes.byteLength),
+      highSerialP12Buf.buffer.slice(highSerialP12Buf.byteOffset, highSerialP12Buf.byteOffset + highSerialP12Buf.byteLength),
+      'test1234',
+      {
+        width: 20, // clamps to 100
+        height: 999, // clamps to 300
+        customReason: 'Acuerdo “final” — ‘sí’ – 200 €',
+      }
+    );
+    const cosignedLitTail = Buffer.from(resLitId.signedPdf).subarray(literalIdBytes.length);
+    const rawExpectedIdSeq = Buffer.from('(abc\xffdef)', 'latin1');
+    if (!cosignedLitTail.includes(rawExpectedIdSeq)) {
+      throw new Error('Literal byte-string /ID lost raw 0xFF byte (or was UTF-8 re-encoded) during co-signing');
+    }
+
+    // Indirect /ID N 0 R test
+    const lastXrefMatchP = [...baseSignedStr.matchAll(/startxref\s+(\d+)/g)].pop();
+    const prevOffP = parseInt(lastXrefMatchP[1], 10);
+    const idObjOffset = Buffer.byteLength(baseSignedStr, 'latin1');
+    const idObjBody = `9100 0 obj\n[(ind1) (ind2)]\nendobj\n`;
+    const newXrefOffP = idObjOffset + Buffer.byteLength(idObjBody, 'latin1');
+    const indirectTail =
+      `xref\n9100 1\n${String(idObjOffset).padStart(10, '0')} 00000 n \n` +
+      `trailer\n<<\n/Size 9101\n/Root 1 0 R\n/Prev ${prevOffP}\n/ID 9100 0 R\n>>\nstartxref\n${newXrefOffP}\n%%EOF\n`;
+    const indirectIdBytes = new Uint8Array(Buffer.from(baseSignedStr + idObjBody + indirectTail, 'latin1'));
+    const resIndId = await invokeSignerWorker(
+      indirectIdBytes.buffer.slice(indirectIdBytes.byteOffset, indirectIdBytes.byteOffset + indirectIdBytes.byteLength),
+      highSerialP12Buf.buffer.slice(highSerialP12Buf.byteOffset, highSerialP12Buf.byteOffset + highSerialP12Buf.byteLength),
+      'test1234'
+    );
+    const cosignedIndTail = Buffer.from(resIndId.signedPdf).subarray(indirectIdBytes.length).toString('latin1');
+    if (!cosignedIndTail.includes('/ID [ (ind1) (ind2) ]')) {
+      throw new Error(`Indirect /ID 9100 0 R was not resolved into co-signed trailer:\n${cosignedIndTail}`);
+    }
+
+    // Verify P3 (clamped 100x300 stamp) & P4 (typographic dash/quote transliteration) in signed PDF
+    const signedLitDoc = await PDFDocument.load(resLitId.signedPdf);
+    let foundClampedRect = false;
+    for (const [, obj] of signedLitDoc.context.enumerateIndirectObjects()) {
+      if (obj instanceof PDFDict && obj.get(PDFName.of('Subtype'))?.toString() === '/Widget') {
+        const rect = obj.lookup(PDFName.of('Rect'));
+        if (rect instanceof PDFArray && rect.size() === 4) {
+          const w = Math.round(rect.get(2).asNumber() - rect.get(0).asNumber());
+          const h = Math.round(rect.get(3).asNumber() - rect.get(1).asNumber());
+          if (w === 100 && h === 300) foundClampedRect = true;
+        }
+      }
+    }
+    if (!foundClampedRect) {
+      throw new Error('Custom stamp width=20, height=999 was not clamped to [100, 300]');
+    }
+
+    const zlibP = require('zlib');
+    let stampDecoded = '';
+    for (const [, obj] of signedLitDoc.context.enumerateIndirectObjects()) {
+      if (obj?.dict?.get?.(PDFName.of('Subtype'))?.toString() === '/Form') {
+        const raw = obj.getContents ? obj.getContents() : obj.contents;
+        let txt = Buffer.from(raw).toString('latin1');
+        if (!txt.includes('DOCUMENTO FIRMADO')) {
+          try { txt = zlibP.inflateSync(Buffer.from(raw)).toString('latin1'); } catch {}
+        }
+        stampDecoded += txt;
+      }
+    }
+    const readableStamp = stampDecoded.replace(/<([0-9A-Fa-f]+)>/g, (_, hex) => Buffer.from(hex, 'hex').toString('latin1'));
+    if (!readableStamp.includes(`Acuerdo "final" - 's`) || !readableStamp.includes('- 200 EUR')) {
+      throw new Error(`Typographic dashes/quotes were not transliterated in visual stamp:\n${readableStamp}`);
+    }
+    console.log(' [PASS] Regression P: expectedSerialBytes fallback, literal/indirect /ID preservation, stamp clamping (100x300), & typographic transliteration');
   }
 
   console.log('\n===============================================================');

@@ -25,7 +25,18 @@ new Function('module', 'exports', 'require', jsCode)(mod, mod.exports, (id) => {
   return require(id);
 });
 
-const { auditVerifactuQrUrl, extractVerifactuUrlsFromPdfBytes } = mod.exports;
+const pdfTsPath = path.join(__dirname, '../src/utils/verifactu-pdf.ts');
+const pdfTsCode = fs.readFileSync(pdfTsPath, 'utf8');
+const pdfJsCode = esbuild.transformSync(pdfTsCode, { loader: 'ts', format: 'cjs' }).code;
+
+const pdfMod = { exports: {} };
+new Function('module', 'exports', 'require', pdfJsCode)(pdfMod, pdfMod.exports, (id) => {
+  if (id === 'pako') return pako;
+  return require(id);
+});
+
+const { auditVerifactuQrUrl } = mod.exports;
+const { extractVerifactuUrlsFromPdfBytes } = pdfMod.exports;
 
 let passed = 0;
 let total = 0;
@@ -168,6 +179,62 @@ console.log('=== VeriFactu QR & PDF Stream Extraction Regression Tests ===');
   check(
     contUrls.length === 1 && contUrls[0] === expectedContUrl,
     'Extracted full VeriFactu URL across backslash CRLF line continuation inside FlateDecode stream'
+  );
+}
+
+// 9. Regression: Reject duplicate mandatory parameters & untrimmed query whitespace
+{
+  const dupNif = auditVerifactuQrUrl('https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&nif=87654321X&numserie=F1&fecha=01-12-2026&importe=10.00');
+  check(dupNif.overall === 'invalid' && dupNif.checks.some((c) => c.field === 'Parámetro nif' && c.status === 'error'), 'Rejected duplicate nif query parameter');
+
+  const dupAmt = auditVerifactuQrUrl('https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F1&fecha=01-12-2026&importe=10.00&importe=99.00');
+  check(dupAmt.overall === 'invalid' && dupAmt.checks.some((c) => c.field === 'Parámetro importe' && c.status === 'error'), 'Rejected duplicate importe query parameter');
+
+  const wsFecha = auditVerifactuQrUrl('https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F1&fecha=%2001-12-2026%20&importe=10.00');
+  check(wsFecha.overall === 'invalid' && wsFecha.checks.some((c) => c.field === 'Parámetro fecha' && c.status === 'error'), 'Rejected untrimmed whitespace around fecha parameter');
+
+  const wsNif = auditVerifactuQrUrl('https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=%2012345678Z&numserie=F1&fecha=01-12-2026&importe=10.00');
+  check(wsNif.overall === 'invalid' && wsNif.checks.some((c) => c.field === 'Parámetro nif' && c.status === 'error'), 'Rejected untrimmed leading whitespace in nif parameter');
+}
+
+// 10. Regression: Extract PDF hex-string /URI <...> (ASCII & UTF-16BE BOM)
+{
+  const hexTarget = 'https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=HEX-01&fecha=01-12-2026&importe=45.00';
+  const asciiHex = Buffer.from(hexTarget, 'latin1').toString('hex').toUpperCase();
+  const hexPdf = Buffer.from(`%PDF-1.4\n1 0 obj\n<< /S /URI /URI <${asciiHex}> >>\nendobj\n%%EOF\n`, 'latin1');
+  const hexUrls = extractVerifactuUrlsFromPdfBytes(new Uint8Array(hexPdf));
+  check(hexUrls.length === 1 && hexUrls[0] === hexTarget, 'Extracted ASCII hex-encoded /URI <...> VeriFactu link');
+
+  const utf16Target = 'https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=U16-02&fecha=01-12-2026&importe=88.50';
+  const utf16Bytes = [0xfe, 0xff];
+  for (let i = 0; i < utf16Target.length; i++) {
+    const code = utf16Target.charCodeAt(i);
+    utf16Bytes.push((code >> 8) & 0xff, code & 0xff);
+  }
+  const utf16Hex = Buffer.from(utf16Bytes).toString('hex');
+  const utf16Pdf = Buffer.from(`%PDF-1.4\n1 0 obj\n<< /S /URI /URI <${utf16Hex}> >>\nendobj\n%%EOF\n`, 'latin1');
+  const utf16Urls = extractVerifactuUrlsFromPdfBytes(new Uint8Array(utf16Pdf));
+  check(utf16Urls.length === 1 && utf16Urls[0] === utf16Target, 'Extracted UTF-16BE BOM hex-encoded /URI <FEFF...> VeriFactu link');
+}
+
+// 11. Regression: Reject hyphenated/internal-space nif & extract malformed AEAT/unofficial TIKE-CONT PDF URLs
+{
+  for (const badNif of ['12345678-Z', '12345678 Z', 'B-12345674']) {
+    const res = auditVerifactuQrUrl(`https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=${encodeURIComponent(badNif)}&numserie=F1&fecha=01-12-2026&importe=10.00`);
+    const nifCheck = res.checks.find((c) => c.field === 'Parámetro nif');
+    check(res.overall === 'invalid' && nifCheck?.status === 'error', `Rejected hyphenated/spaced nif "${badNif}"`);
+  }
+
+  const badEndpointUrl = 'https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarTYPO?nif=12345678Z&numserie=F1&fecha=01-12-2026&importe=10.00';
+  const spoofDomainUrl = 'https://evil-portal.example/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F2&fecha=01-12-2026&importe=10.00';
+  const malformedPdf = Buffer.from(
+    `%PDF-1.4\n1 0 obj\n<< /S /URI /URI (${badEndpointUrl}) >>\nendobj\n2 0 obj\n<< /S /URI /URI (${spoofDomainUrl}) >>\nendobj\n%%EOF\n`,
+    'latin1'
+  );
+  const extractedBad = extractVerifactuUrlsFromPdfBytes(new Uint8Array(malformedPdf));
+  check(
+    extractedBad.includes(badEndpointUrl) && extractedBad.includes(spoofDomainUrl),
+    'Captured malformed AEAT endpoint & unofficial TIKE-CONT URLs from PDF for audit'
   );
 }
 

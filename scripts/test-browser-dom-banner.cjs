@@ -873,6 +873,7 @@ async function main() {
       while (Date.now() < dl && resBox.classList.contains('hidden') && !statBox.className.includes('bg-red-50')) {
         await new Promise((r) => setTimeout(r, 20));
       }
+      ckDom.window.dispatchEvent(new ckDom.window.Event('pagehide'));
       return {
         disabledWhileRunning,
         disabledAfterDone: btnEl.disabled,
@@ -1099,6 +1100,7 @@ async function main() {
         ssBlobs.length === 1,
       'SigningStudio: Worker signing completion updates signer, July CEST timestamp, and download blob'
     );
+    ssDom.window.dispatchEvent(new ssDom.window.Event('pagehide'));
   })();
 
   // -----------------------------------------------------------------
@@ -1116,8 +1118,32 @@ async function main() {
     const vfScriptMatch = vfBody.match(/<script>([\s\S]*?)<\/script>/);
     assert(Boolean(vfScriptMatch), 'verificador-qr-verifactu.astro contains <script>');
     const vfHtml = vfBody.replace(/<script>[\s\S]*?<\/script>/, '');
-    const vfBundledJs = esbuild.buildSync({
+    const vfBuildRes = await esbuild.build({
       stdin: { contents: vfScriptMatch[1], resolveDir: path.dirname(vfPath), loader: 'ts' },
+      bundle: true,
+      write: false,
+      format: 'cjs',
+      platform: 'node',
+      plugins: [
+        {
+          name: 'worker-stub',
+          setup(build) {
+            build.onResolve({ filter: /\?worker$/ }, (args) => ({
+              path: args.path,
+              namespace: 'worker-stub',
+            }));
+            build.onLoad({ filter: /.*/, namespace: 'worker-stub' }, () => ({
+              contents: 'export default function MockWorkerCtor() { return new globalThis.__MockVerifactuPdfWorker(); }',
+              loader: 'js',
+            }));
+          },
+        },
+      ],
+    });
+    const vfBundledJs = vfBuildRes.outputFiles[0].text;
+    const vfWorkerPath = path.join(__dirname, '../src/workers/verifactu-pdf.worker.ts');
+    const vfWorkerJs = esbuild.buildSync({
+      entryPoints: [vfWorkerPath],
       bundle: true,
       write: false,
       format: 'cjs',
@@ -1128,6 +1154,33 @@ async function main() {
     const vfDom = new JSDOM(`<!DOCTYPE html><html><body>${vfHtml}</body></html>`, {
       url: 'https://firmarpdfcertificado.com/verificador-qr-verifactu/',
     });
+    class MockVerifactuPdfWorker {
+      constructor() {
+        this.onmessage = null;
+        this.onerror = null;
+      }
+      postMessage(payload) {
+        setTimeout(() => {
+          const mockSelf = {
+            onmessage: null,
+            postMessage: (msg) => this.onmessage?.({ data: msg }),
+          };
+          try {
+            const mockModule = { exports: {} };
+            const fnW = new Function('self', 'require', 'module', 'exports', 'globalThis', vfWorkerJs);
+            fnW(mockSelf, require, mockModule, mockModule.exports, globalThis);
+            Promise.resolve(mockSelf.onmessage({ data: payload })).catch((err) =>
+              this.onerror?.(err)
+            );
+          } catch (err) {
+            this.onerror?.(err);
+          }
+        }, 5);
+      }
+      terminate() {}
+    }
+    vfDom.window.__MockVerifactuPdfWorker = MockVerifactuPdfWorker;
+    vfDom.window.Worker = MockVerifactuPdfWorker;
     vfDom.window.createImageBitmap = async () => ({
       close() {
         bitmapClosedCount++;
@@ -1139,11 +1192,13 @@ async function main() {
       }
     };
 
-    new Function('window', 'document', 'TextDecoder', 'createImageBitmap', 'require', vfBundledJs)(
+    new Function('window', 'document', 'TextDecoder', 'createImageBitmap', 'Worker', 'globalThis', 'require', vfBundledJs)(
       vfDom.window,
       vfDom.window.document,
       TextDecoder,
       vfDom.window.createImageBitmap,
+      MockVerifactuPdfWorker,
+      vfDom.window,
       require
     );
 
@@ -1185,7 +1240,10 @@ async function main() {
       configurable: true,
     });
     vfFileInput.dispatchEvent(new vfDom.window.Event('change'));
-    await new Promise((r) => setTimeout(r, 40));
+    const vfDeadline = Date.now() + 3000;
+    while (Date.now() < vfDeadline && vfDom.window.document.getElementById('vf-url-input').value !== vfUrl) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
     assert(
       vfDom.window.document.getElementById('vf-url-input').value === vfUrl &&
         vfDom.window.document.getElementById('vf-banner-badge').textContent === 'VÁLIDO · AEAT',
@@ -1198,7 +1256,13 @@ async function main() {
       configurable: true,
     });
     vfFileInput.dispatchEvent(new vfDom.window.Event('change'));
-    await new Promise((r) => setTimeout(r, 40));
+    const imgDeadline = Date.now() + 3000;
+    while (
+      Date.now() < imgDeadline &&
+      !vfDom.window.document.getElementById('vf-status').textContent.includes('No se pudo leer la imagen')
+    ) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
     assert(
       bitmapClosedCount === 1 &&
         vfDom.window.document.getElementById('vf-status').textContent.includes('No se pudo leer la imagen'),

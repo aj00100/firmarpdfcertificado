@@ -234,7 +234,6 @@ const faqs = [
       "@id": "https://firmarpdfcertificado.com/blog/se-puede-firmar-pdf-con-midni-dnie-app-fnmt/"
     }
   })} />
-</Layout>
 
 <script>
   import { trackEvent } from '../../utils/telemetry';
@@ -293,14 +292,36 @@ const faqs = [
       const item = matrixCopy[key];
       if (item && outBox) {
         outBox.className = `p-5 bg-white border ${item.borderClass} rounded-xl space-y-2 text-xs sm:text-sm`;
-        outBox.innerHTML =
-          `<div class="flex flex-wrap items-center gap-2">` +
-          `<span class="px-2.5 py-0.5 ${item.badgeClass} font-extrabold rounded text-xs">${item.badge}</span>` +
-          `<strong class="text-slate-900">${item.title}</strong></div>` +
-          `<p class="text-slate-700 leading-relaxed">${item.body}</p>` +
-          `<p class="text-slate-800 font-semibold">${item.action}</p>`;
+        outBox.textContent = '';
+
+        const header = document.createElement('div');
+        header.className = 'flex flex-wrap items-center gap-2';
+
+        const badgeSpan = document.createElement('span');
+        badgeSpan.className = `px-2.5 py-0.5 ${item.badgeClass} font-extrabold rounded text-xs`;
+        badgeSpan.textContent = item.badge;
+
+        const titleStrong = document.createElement('strong');
+        titleStrong.className = 'text-slate-900';
+        titleStrong.textContent = item.title;
+
+        header.appendChild(badgeSpan);
+        header.appendChild(titleStrong);
+
+        const bodyP = document.createElement('p');
+        bodyP.className = 'text-slate-700 leading-relaxed';
+        bodyP.textContent = item.body;
+
+        const actionP = document.createElement('p');
+        actionP.className = 'text-slate-800 font-semibold';
+        actionP.textContent = item.action;
+
+        outBox.appendChild(header);
+        outBox.appendChild(bodyP);
+        outBox.appendChild(actionP);
       }
       trackEvent('midni_matrix_select', { issue: key });
     });
   });
 </script>
+</Layout>

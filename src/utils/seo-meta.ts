@@ -55,7 +55,7 @@ export function buildPageSeoMeta(input: PageSeoInput): PageSeoResult {
   const pathSegments = normalizedPath ? normalizedPath.split('/') : [];
   const pageCleanName = title.split('—')[0].trim();
 
-  const nonToolPaths = ['blog', 'ayuda', 'contacto', 'sobre-nosotros', 'terms', 'privacy', '404', '500'];
+  const nonToolPaths = ['blog', 'ayuda', 'contacto', 'sobre-nosotros', 'terms', 'privacy', 'r', '404', '500'];
   const isApp = isToolPage ?? (!noindex && (pathSegments.length === 0 || !nonToolPaths.includes(pathSegments[0])));
 
   const breadcrumbItems: { name: string; url: string }[] = [
@@ -69,8 +69,9 @@ export function buildPageSeoMeta(input: PageSeoInput): PageSeoResult {
         breadcrumbItems.push({ name: pageCleanName, url: canonicalUrl });
       }
     } else if (pathSegments[0] === 'ayuda') {
-      breadcrumbItems.push({ name: 'Centro de Ayuda', url: `${SITE_URL}/ayuda/error-saf-45/` });
-      if (pathSegments.length > 1) {
+      const helpIndexUrl = `${SITE_URL}/ayuda/error-saf-45/`;
+      breadcrumbItems.push({ name: 'Centro de Ayuda', url: helpIndexUrl });
+      if (pathSegments.length > 1 && canonicalUrl !== helpIndexUrl) {
         breadcrumbItems.push({ name: pageCleanName, url: canonicalUrl });
       }
     } else {
@@ -140,7 +141,7 @@ export function buildPageSeoMeta(input: PageSeoInput): PageSeoResult {
       codeRepository: REPO_URL,
       version: gitShortSha,
       programmingLanguage: ['TypeScript', 'Astro', 'JavaScript'],
-      runtimePlatform: 'Static Astro on Cloudflare Pages; Client-Side Web Browser (Web Crypto API / WebAssembly)',
+      runtimePlatform: 'Static Astro on Cloudflare Pages; Client-Side Web Browser (Web Crypto API / Web Worker)',
       author: { '@id': orgId },
     });
   }

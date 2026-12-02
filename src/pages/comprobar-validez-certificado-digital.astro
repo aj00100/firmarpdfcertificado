@@ -360,7 +360,6 @@ const faqs = [
       "acceptedAnswer": { "@type": "Answer", "text": f.a }
     }))
   })} />
-</ToolLayout>
 
 <script>
   import CertCheckerWorker from '../workers/cert-checker.worker.ts?worker';
@@ -395,17 +394,122 @@ const faqs = [
   const renewalLink = document.getElementById('cert-renewal-link') as HTMLAnchorElement;
 
   let selectedFile: File | null = null;
+  let activeCertWorker: Worker | null = null;
+  let prewarmedCertWorker: Worker | null = null;
+  let certPrewarmTimeoutId: number | null = null;
+  let certPrewarmIdleId: number | null = null;
+
+  function cancelCertWorkerPrewarm() {
+    if (certPrewarmTimeoutId !== null) {
+      window.clearTimeout(certPrewarmTimeoutId);
+      certPrewarmTimeoutId = null;
+    }
+    if (certPrewarmIdleId !== null && typeof (window as any).cancelIdleCallback === 'function') {
+      (window as any).cancelIdleCallback(certPrewarmIdleId);
+      certPrewarmIdleId = null;
+    }
+  }
+
+  function spawnIdleCertWorker() {
+    certPrewarmTimeoutId = null;
+    certPrewarmIdleId = null;
+    if (
+      typeof Worker === 'undefined' ||
+      prewarmedCertWorker ||
+      activeCertWorker ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false)
+    ) {
+      return;
+    }
+    try {
+      const idleWorker = new CertCheckerWorker();
+      idleWorker.onerror = () => {
+        if (prewarmedCertWorker === idleWorker) prewarmedCertWorker = null;
+        try {
+          idleWorker.terminate();
+        } catch {}
+      };
+      prewarmedCertWorker = idleWorker;
+    } catch {
+      prewarmedCertWorker = null;
+    }
+  }
+
+  function scheduleCertWorkerPrewarm() {
+    if (
+      typeof Worker === 'undefined' ||
+      prewarmedCertWorker ||
+      activeCertWorker ||
+      certPrewarmTimeoutId !== null ||
+      certPrewarmIdleId !== null
+    ) {
+      return;
+    }
+    const schedule = () => {
+      if (prewarmedCertWorker || activeCertWorker) return;
+      const ric = (window as any).requestIdleCallback as
+        | ((cb: () => void, opts?: { timeout: number }) => number)
+        | undefined;
+      if (typeof ric === 'function') {
+        certPrewarmIdleId = ric(spawnIdleCertWorker, { timeout: 2500 });
+      } else {
+        certPrewarmTimeoutId = window.setTimeout(spawnIdleCertWorker, 1500);
+      }
+    };
+    if (document.readyState === 'complete') {
+      schedule();
+    } else {
+      window.addEventListener('load', schedule, { once: true });
+    }
+  }
+
+  function acquireCertWorker(): Worker {
+    cancelCertWorkerPrewarm();
+    if (prewarmedCertWorker) {
+      const warm = prewarmedCertWorker;
+      prewarmedCertWorker = null;
+      return warm;
+    }
+    return new CertCheckerWorker();
+  }
+
+  window.addEventListener('pagehide', () => {
+    cancelCertWorkerPrewarm();
+    if (activeCertWorker) {
+      activeCertWorker.terminate();
+      activeCertWorker = null;
+    }
+    if (prewarmedCertWorker) {
+      prewarmedCertWorker.terminate();
+      prewarmedCertWorker = null;
+    }
+  });
+
+  scheduleCertWorkerPrewarm();
 
   async function inspectPkcs12InBackground(buf: ArrayBuffer, password: string): Promise<CertCheckSummary> {
     if (typeof Worker === 'undefined') {
-      const { inspectCertMetadata } = await import('../utils/cert-checker-core');
-      return inspectCertMetadata(buf, password);
+      try {
+        const { inspectCertMetadata } = await import('../utils/cert-checker-core');
+        return await inspectCertMetadata(buf, password);
+      } finally {
+        try {
+          new Uint8Array(buf).fill(0);
+        } catch {}
+      }
     }
 
     return new Promise<CertCheckSummary>((resolve, reject) => {
-      const worker = new CertCheckerWorker();
+      if (activeCertWorker) {
+        activeCertWorker.terminate();
+        activeCertWorker = null;
+      }
+      const worker = acquireCertWorker();
+      activeCertWorker = worker;
       worker.onmessage = (e: MessageEvent<{ ok: boolean; result?: CertCheckSummary; error?: string }>) => {
         worker.terminate();
+        if (activeCertWorker === worker) activeCertWorker = null;
+        scheduleCertWorkerPrewarm();
         if (e.data?.ok && e.data.result) {
           resolve(e.data.result);
         } else {
@@ -414,6 +518,7 @@ const faqs = [
       };
       worker.onerror = (err) => {
         worker.terminate();
+        if (activeCertWorker === worker) activeCertWorker = null;
         reject(new Error(err?.message || 'Error en el worker local al analizar el certificado.'));
       };
       worker.postMessage({ buffer: buf, password }, [buf]);
@@ -431,7 +536,18 @@ const faqs = [
     statusBox.textContent = text;
   }
 
+  const MAX_CERT_CHECK_BYTES = 10 * 1024 * 1024;
+
   function handleFile(file: File) {
+    resultBox?.classList.add('hidden');
+    if (file.size > MAX_CERT_CHECK_BYTES) {
+      selectedFile = null;
+      titleEl.textContent = 'Selecciona o arrastra tu certificado (.p12 / .pfx / .cer / .pem)';
+      subEl.textContent = 'Máximo 10 MB en memoria local';
+      dropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
+      showMsg('⚠️ El archivo supera el límite de 10 MB en memoria local.', true);
+      return;
+    }
     selectedFile = file;
     titleEl.textContent = `✅ ${file.name}`;
     subEl.textContent = `${(file.size / 1024).toFixed(1)} KB · Introduce tu contraseña y pulsa Comprobar`;
@@ -532,6 +648,7 @@ const faqs = [
           renewalCta.className = 'rounded-xl p-5 border bg-rose-50 border-rose-300 text-rose-950 flex flex-col sm:flex-row items-center justify-between gap-4';
           renewalTitle.textContent = '🔄 Certificado caducado: solicita uno nuevo sin pedir cita en oficina';
           renewalDesc.textContent = 'Cuando expira ya no puede renovarse con el propio certificado. Usa DNIe NFC gratis, Vídeo-Identificación (2,99 € + IVA) o Correos sin cita previa.';
+          renewalLink.href = '/blog/donde-acreditar-identidad-certificado-digital-sin-cita-y-como-revocar/';
           renewalLink.textContent = 'Ver Guía Solicitud Sin Cita →';
           renewalLink.className = 'px-5 py-2.5 bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold rounded-lg shadow-xs transition-colors shrink-0';
         }
@@ -560,6 +677,7 @@ const faqs = [
             renewalCta.className = 'rounded-xl p-5 border bg-amber-50 border-amber-300 text-amber-950 flex flex-col sm:flex-row items-center justify-between gap-4';
             renewalTitle.textContent = `⏳ Ventana de 60 días abierta (te quedan ${diffDays} días): renueva online hoy`;
             renewalDesc.textContent = 'La FNMT habilita la renovación online sin cita previa exclusivamente dentro de los 60 días previos al vencimiento (máximo 1 renovación online consecutiva).';
+            renewalLink.href = '/blog/como-renovar-certificado-digital-fnmt-por-internet-sin-cita-previa/';
             renewalLink.textContent = '🔄 Renovar Certificado FNMT Online →';
             renewalLink.className = 'px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors shrink-0';
           }
@@ -576,6 +694,11 @@ const faqs = [
     } finally {
       checkBtn.disabled = false;
       checkBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+      if (passInput) {
+        passInput.value = '';
+        passInput.type = 'password';
+      }
     }
   });
 </script>
+</ToolLayout>
