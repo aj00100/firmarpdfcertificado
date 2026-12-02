@@ -245,6 +245,7 @@ async function main() {
     await page.click('#sign-btn');
 
     await page.waitForSelector('#result-container:not(.hidden)', { timeout: 20000 });
+    const postSignPreBlobCount = allRequests.length;
     const downloadHref = await page.getAttribute('#download-btn', 'href');
     if (!downloadHref || !downloadHref.startsWith('blob:')) {
       violations.push(`Expected #download-btn href to start with blob:, got: ${downloadHref}`);
@@ -262,8 +263,15 @@ async function main() {
       }
     }
 
-    if (allRequests.length !== preOfflineCount) {
-      const extraReqs = allRequests.slice(preOfflineCount).map((r) => `${r.method} ${r.url}`);
+    if (postSignPreBlobCount !== preOfflineCount) {
+      const preBlobReqs = allRequests.slice(preOfflineCount, postSignPreBlobCount).map((r) => `${r.method} ${r.url}`);
+      violations.push(`Request(s) attempted during offline signing: ${preBlobReqs.join(', ')}`);
+    }
+    const postOfflineNetworkReqs = allRequests
+      .slice(preOfflineCount)
+      .filter((r) => !r.url.startsWith('blob:') && !r.url.startsWith('data:'));
+    if (postOfflineNetworkReqs.length > 0) {
+      const extraReqs = postOfflineNetworkReqs.map((r) => `${r.method} ${r.url}`);
       violations.push(`Network request(s) attempted after offline switch: ${extraReqs.join(', ')}`);
     }
     for (const rf of requestFailures) violations.push(`Failed request: ${rf}`);
@@ -282,7 +290,7 @@ async function main() {
     for (const ce of consoleErrors) violations.push(`Console error: ${ce}`);
     for (const pe of pageErrors) violations.push(`Page error: ${pe}`);
 
-    console.log(`  Total requests observed : ${allRequests.length} (post-offline: ${allRequests.length - preOfflineCount})`);
+    console.log(`  Total requests observed : ${allRequests.length} (post-offline network: ${postOfflineNetworkReqs.length})`);
     console.log(`  Signed PDF blob URL     : ${downloadHref ? 'present' : 'missing'}`);
     console.log(`  localStorage keys       : ${storageState.localStorageKeys.length}`);
     console.log(`  sessionStorage keys     : ${storageState.sessionStorageKeys.length}`);
@@ -293,7 +301,7 @@ async function main() {
       process.exit(1);
     }
 
-    console.log('\n✅ ZERO-EXFILTRATION & AIRPLANE-MODE SIGNING TEST PASSED (0 external requests, 0 post-offline requests, 0 POSTs, 0 storage writes)');
+    console.log('\n✅ ZERO-EXFILTRATION & AIRPLANE-MODE SIGNING TEST PASSED (0 external requests, 0 post-offline network requests, 0 POSTs, 0 storage writes)');
   } finally {
     if (browser) await browser.close();
     server.close();
