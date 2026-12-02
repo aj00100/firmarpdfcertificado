@@ -14,11 +14,17 @@ import urllib.request
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 
+_PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_MICRO_TOOLS_DIR = os.environ.get(
+    "MICRO_TOOLS_DIR", os.path.join(os.path.dirname(_PROJECT_DIR), "micro-tools")
+)
 DEFAULT_SITE_URL = "sc-domain:firmarpdfcertificado.com"
 FALLBACK_SITE_URL = "https://firmarpdfcertificado.com/"
-DEFAULT_CREDS_PATH = "/data/data/com.termux/files/home/micro-tools/.gsc_credentials.json"
-ALT_CREDS_PATH = "/sdcard/Download/gen-lang-client-0695474766-bd4b18ce3951.json"
-BING_KEY_FILE = "/data/data/com.termux/files/home/micro-tools/.bing_api_key"
+DEFAULT_CREDS_PATH = os.environ.get("GSC_CREDS_PATH", os.path.join(_MICRO_TOOLS_DIR, ".gsc_credentials.json"))
+ALT_CREDS_PATH = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", os.path.join(_PROJECT_DIR, ".gsc_credentials.json"))
+BING_KEY_FILE = os.path.join(_MICRO_TOOLS_DIR, ".bing_api_key_firmarpdfcertificado")
+if not os.path.exists(BING_KEY_FILE):
+    BING_KEY_FILE = os.path.join(_MICRO_TOOLS_DIR, ".bing_api_key")
 def load_bing_key():
     if os.environ.get("BING_API_KEY"):
         return os.environ.get("BING_API_KEY").strip()
@@ -203,7 +209,7 @@ def main():
         }
     }
 
-    out_file = "/data/data/com.termux/files/home/firmarpdfcertificado/baseline_28days_raw.json"
+    out_file = os.path.join(_PROJECT_DIR, "baseline_28days_raw.json")
     with open(out_file, "w", encoding="utf-8") as f:
         json.dump(baseline_data, f, indent=2, ensure_ascii=False)
     print(f"Baseline raw JSON written to: {out_file}")

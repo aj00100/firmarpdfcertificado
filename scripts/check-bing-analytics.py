@@ -29,9 +29,13 @@ from datetime import datetime, timezone
 
 BING_JSON_BASE = "https://ssl.bing.com/webmaster/api.svc/json"
 DEFAULT_SITE_URL = "https://firmarpdfcertificado.com"
-TARGET_BING_KEY_FILE = "/data/data/com.termux/files/home/micro-tools/.bing_api_key_firmarpdfcertificado"
-REPO_BING_KEY_FILE = os.path.join(os.path.dirname(__file__), "..", ".bing_api_key")
-LEGACY_BING_KEY_FILE = "/data/data/com.termux/files/home/micro-tools/.bing_api_key"
+_PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_MICRO_TOOLS_DIR = os.environ.get(
+    "MICRO_TOOLS_DIR", os.path.join(os.path.dirname(_PROJECT_DIR), "micro-tools")
+)
+TARGET_BING_KEY_FILE = os.path.join(_MICRO_TOOLS_DIR, ".bing_api_key_firmarpdfcertificado")
+REPO_BING_KEY_FILE = os.path.join(_PROJECT_DIR, ".bing_api_key")
+LEGACY_BING_KEY_FILE = os.path.join(_MICRO_TOOLS_DIR, ".bing_api_key")
 
 def load_bing_key():
     if os.environ.get("BING_API_KEY"):

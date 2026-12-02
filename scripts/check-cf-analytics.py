@@ -22,23 +22,31 @@ import urllib.request
 import urllib.error
 from datetime import datetime, timedelta, timezone
 
-DEFAULT_ZONE_ID = "9ae01356cb36f15cd5f0135f6acc4af1"  # firmarpdfcertificado.com
-CF_CREDS_FILE = "/data/data/com.termux/files/home/micro-tools/.cloudflare_credentials.json"
+PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MICRO_TOOLS_DIR = os.environ.get(
+    "MICRO_TOOLS_DIR", os.path.join(os.path.dirname(PROJECT_DIR), "micro-tools")
+)
+CF_CREDS_FILE = os.environ.get(
+    "CF_CREDS_FILE", os.path.join(MICRO_TOOLS_DIR, ".cloudflare_credentials.json")
+)
+
 
 def load_cf_creds():
     email = os.environ.get("CLOUDFLARE_EMAIL", "")
     key = os.environ.get("CLOUDFLARE_API_KEY", "")
+    zone_id = os.environ.get("CLOUDFLARE_ZONE_ID", "")
     if os.path.exists(CF_CREDS_FILE):
         try:
             with open(CF_CREDS_FILE, "r", encoding="utf-8") as f:
                 d = json.load(f)
                 email = email or d.get("email", "")
                 key = key or d.get("api_key", "")
+                zone_id = zone_id or d.get("zone_id", "")
         except Exception:
             pass
-    return email, key
+    return email, key, zone_id
 
-DEFAULT_EMAIL, DEFAULT_KEY = load_cf_creds()
+DEFAULT_EMAIL, DEFAULT_KEY, DEFAULT_ZONE_ID = load_cf_creds()
 USER_AGENT = "CFAnalytics/1.0"
 
 

@@ -151,6 +151,7 @@ const faqs = [
                   Extrae enlaces TIKE-CONT de PDFs o lee QR en Chrome/Edge/Android sin subir nada.
                 </span>
               </label>
+              <div id="vf-multi-qr" class="hidden mt-2 flex flex-wrap gap-1.5"></div>
             </div>
           </div>
 
@@ -319,6 +320,7 @@ const faqs = [
   const fileDrop = document.getElementById('vf-file-dropzone') as HTMLElement;
   const fileTitle = document.getElementById('vf-file-title') as HTMLElement;
   const fileSub = document.getElementById('vf-file-sub') as HTMLElement;
+  const multiQrEl = document.getElementById('vf-multi-qr') as HTMLElement | null;
   const statusEl = document.getElementById('vf-status') as HTMLElement;
   const resultEl = document.getElementById('vf-result') as HTMLElement;
 
@@ -378,7 +380,7 @@ const faqs = [
       bannerBadge.textContent = 'CON ERRORES';
     }
 
-    checksList.innerHTML = '';
+    checksList.textContent = '';
     for (const c of res.checks) {
       const row = document.createElement('div');
       const tone =
@@ -410,16 +412,66 @@ const faqs = [
     });
   });
 
+  const MAX_VF_FILE_BYTES = 50 * 1024 * 1024;
+
+  function renderMultiQrChoices(candidates: string[]) {
+    if (!multiQrEl) return;
+    multiQrEl.textContent = '';
+    if (candidates.length <= 1) {
+      multiQrEl.classList.add('hidden');
+      return;
+    }
+    multiQrEl.classList.remove('hidden');
+    candidates.forEach((candidateUrl, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className =
+        idx === 0
+          ? 'vf-qr-choice px-2.5 py-1 rounded-lg text-[11px] font-bold border border-blue-600 bg-blue-50 text-blue-800 cursor-pointer'
+          : 'vf-qr-choice px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-400 cursor-pointer';
+      let labelSuffix = '';
+      try {
+        const parsed = new URL(candidateUrl);
+        const serie = parsed.searchParams.get('numserie');
+        if (serie) labelSuffix = ` (${serie.slice(0, 18)})`;
+      } catch {
+        // Keep numeric label if non-URL raw QR payload
+      }
+      btn.textContent = `QR #${idx + 1}${labelSuffix}`;
+      btn.addEventListener('click', () => {
+        multiQrEl.querySelectorAll('.vf-qr-choice').forEach((b) => {
+          b.className =
+            'vf-qr-choice px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-400 cursor-pointer';
+        });
+        btn.className =
+          'vf-qr-choice px-2.5 py-1 rounded-lg text-[11px] font-bold border border-blue-600 bg-blue-50 text-blue-800 cursor-pointer';
+        urlInput.value = candidateUrl;
+        runAudit(candidateUrl);
+      });
+      multiQrEl.appendChild(btn);
+    });
+  }
+
   async function inspectFile(file: File) {
+    renderMultiQrChoices([]);
     fileTitle.textContent = `📄 ${file.name}`;
     fileSub.textContent = `${(file.size / 1024).toFixed(1)} KB · Analizando en memoria RAM...`;
+
+    if (file.size > MAX_VF_FILE_BYTES) {
+      setStatus('⚠️ El archivo supera el límite máximo de 50 MB permitido para inspección local.', true);
+      return;
+    }
 
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
       const buf = new Uint8Array(await file.arrayBuffer());
       const urls = extractVerifactuUrlsFromPdfBytes(buf);
       if (urls.length > 0) {
         urlInput.value = urls[0];
-        fileSub.textContent = `✅ URL AEAT encontrada en el PDF (${urls.length}).`;
+        fileSub.textContent =
+          urls.length > 1
+            ? `✅ ${urls.length} URLs AEAT encontradas en el PDF. Selecciona cualquiera abajo:`
+            : `✅ URL AEAT encontrada en el PDF (1).`;
+        renderMultiQrChoices(urls);
         runAudit(urls[0]);
       } else {
         setStatus(
@@ -442,12 +494,23 @@ const faqs = [
     try {
       const detector = new BarcodeDet({ formats: ['qr_code'] });
       const bitmap = await createImageBitmap(file);
-      const codes = await detector.detect(bitmap);
-      bitmap.close();
-      if (codes.length > 0 && codes[0].rawValue) {
-        urlInput.value = codes[0].rawValue;
-        fileSub.textContent = '✅ Código QR leído localmente en RAM.';
-        runAudit(codes[0].rawValue);
+      let codes: any[];
+      try {
+        codes = await detector.detect(bitmap);
+      } finally {
+        bitmap.close();
+      }
+      const rawUrls = Array.from(
+        new Set(codes.map((c) => String(c?.rawValue || '').trim()).filter(Boolean))
+      );
+      if (rawUrls.length > 0) {
+        urlInput.value = rawUrls[0];
+        fileSub.textContent =
+          rawUrls.length > 1
+            ? `✅ ${rawUrls.length} códigos QR leídos en RAM. Selecciona cualquiera abajo:`
+            : '✅ Código QR leído localmente en RAM.';
+        renderMultiQrChoices(rawUrls);
+        runAudit(rawUrls[0]);
       } else {
         setStatus('No se detectó ningún código QR legible en la imagen seleccionada.', true);
       }
@@ -503,10 +566,21 @@ const faqs = [
       const key = (btn as HTMLElement).dataset.vfProfile || 'autonomo';
       const p = profiles[key];
       if (p && profileOut) {
-        profileOut.innerHTML =
-          `<p><strong>Plazo VeriFactu (SIF RD 1007/2023):</strong> ${p.sif}</p>` +
-          `<p><strong>Factura Electrónica B2B:</strong> ${p.b2b}</p>` +
-          `<p class="text-xs text-slate-600"><strong>Régimen sancionador:</strong> ${p.fine}</p>`;
+        profileOut.textContent = '';
+        const rows: Array<[string, string, string]> = [
+          ['Plazo VeriFactu (SIF RD 1007/2023):', p.sif, ''],
+          ['Factura Electrónica B2B:', p.b2b, ''],
+          ['Régimen sancionador:', p.fine, 'text-xs text-slate-600'],
+        ];
+        for (const [label, body, cls] of rows) {
+          const para = document.createElement('p');
+          if (cls) para.className = cls;
+          const strong = document.createElement('strong');
+          strong.textContent = label;
+          para.appendChild(strong);
+          para.appendChild(document.createTextNode(` ${body}`));
+          profileOut.appendChild(para);
+        }
       }
     });
   });

@@ -133,159 +133,23 @@ const testCases = [
   },
 ];
 
-// PAdES signing helpers
-function buildPAdESDetachedCmsHex(identity, part1Bytes, part2Bytes, signDate) {
-  const p7 = forge.pkcs7.createSignedData();
-  p7.content = forge.util.createBuffer();
-  p7.content.putBytes(part1Bytes);
-  p7.content.putBytes(part2Bytes);
-
-  for (const cert of identity.certChainForge) {
-    p7.addCertificate(cert);
-  }
-
-  const certMd = forge.md.sha256.create();
-  const certAsn1 = forge.pki.certificateToAsn1(identity.signerCertForge);
-  certMd.update(forge.asn1.toDer(certAsn1).getBytes(), 'raw');
-  const certHashBytes = certMd.digest().getBytes();
-
-  // ETSI EN 319 142 / RFC 5035 Section 3:
-  // ESSCertIDv2 ::= SEQUENCE { hashAlgorithm DEFAULT {id-sha256}, certHash OCTET STRING }
-  // When SHA-256 is used, hashAlgorithm is omitted per RFC 5035.
-  const signingCertificateV2Asn1 = forge.asn1.create(
-    forge.asn1.Class.UNIVERSAL,
-    forge.asn1.Type.SEQUENCE,
-    true,
-    [
-      forge.asn1.create(
-        forge.asn1.Class.UNIVERSAL,
-        forge.asn1.Type.SEQUENCE,
-        true,
-        [
-          forge.asn1.create(
-            forge.asn1.Class.UNIVERSAL,
-            forge.asn1.Type.SEQUENCE,
-            true,
-            [
-              forge.asn1.create(
-                forge.asn1.Class.UNIVERSAL,
-                forge.asn1.Type.OCTETSTRING,
-                false,
-                certHashBytes
-              ),
-            ]
-          ),
-        ]
-      ),
-    ]
-  );
-
-  const scv2AttrAsn1 = forge.asn1.create(
-    forge.asn1.Class.UNIVERSAL,
-    forge.asn1.Type.SEQUENCE,
-    true,
-    [
-      forge.asn1.create(
-        forge.asn1.Class.UNIVERSAL,
-        forge.asn1.Type.OID,
-        false,
-        forge.asn1.oidToDer('1.2.840.113549.1.9.16.2.47').getBytes()
-      ),
-      forge.asn1.create(
-        forge.asn1.Class.UNIVERSAL,
-        forge.asn1.Type.SET,
-        true,
-        [signingCertificateV2Asn1]
-      ),
-    ]
-  );
-
-  p7.addSigner({
-    key: identity.privateKeyForge,
-    certificate: identity.signerCertForge,
-    digestAlgorithm: forge.pki.oids.sha256,
-    authenticatedAttributes: [
-      {
-        type: forge.pki.oids.contentType,
-        value: forge.pki.oids.data,
-      },
-      {
-        type: forge.pki.oids.messageDigest,
-      },
-      // Note: ETSI EN 319 142-1 Section 6.3 (PAdES-B-B) forbids id-signingTime inside CMS signedAttrs.
-      // Claimed signing time is placed in PDF Signature Dictionary /M entry.
-    ],
-  });
-
-  p7.sign({ detached: true });
-
-  const signer = p7.signers[0];
-  signer.authenticatedAttributesAsn1.value.push(scv2AttrAsn1);
-
-  signer.authenticatedAttributesAsn1.value.sort((a, b) => {
-    const derA = forge.asn1.toDer(a).getBytes();
-    const derB = forge.asn1.toDer(b).getBytes();
-    return derA < derB ? -1 : derA > derB ? 1 : 0;
-  });
-
-  const attrsSet = forge.asn1.create(
-    forge.asn1.Class.UNIVERSAL,
-    forge.asn1.Type.SET,
-    true,
-    signer.authenticatedAttributesAsn1.value
-  );
-  const attrsDerBytes = forge.asn1.toDer(attrsSet).getBytes();
-  const md = forge.md.sha256.create();
-  md.update(attrsDerBytes, 'raw');
-  signer.signature = identity.privateKeyForge.sign(md);
-
-  p7.signerInfos = [
-    forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
-      forge.asn1.create(
-        forge.asn1.Class.UNIVERSAL,
-        forge.asn1.Type.INTEGER,
-        false,
-        forge.asn1.integerToDer(signer.version).getBytes()
-      ),
-      forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
-        forge.pki.distinguishedNameToAsn1({ attributes: signer.issuer }),
-        forge.asn1.create(
-          forge.asn1.Class.UNIVERSAL,
-          forge.asn1.Type.INTEGER,
-          false,
-          forge.util.hexToBytes(signer.serialNumber)
-        ),
-      ]),
-      forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
-        forge.asn1.create(
-          forge.asn1.Class.UNIVERSAL,
-          forge.asn1.Type.OID,
-          false,
-          forge.asn1.oidToDer(signer.digestAlgorithm).getBytes()
-        ),
-        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.NULL, false, ''),
-      ]),
-      signer.authenticatedAttributesAsn1,
-      forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
-        forge.asn1.create(
-          forge.asn1.Class.UNIVERSAL,
-          forge.asn1.Type.OID,
-          false,
-          forge.asn1.oidToDer(signer.signatureAlgorithm).getBytes()
-        ),
-        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.NULL, false, ''),
-      ]),
-      forge.asn1.create(
-        forge.asn1.Class.UNIVERSAL,
-        forge.asn1.Type.OCTETSTRING,
-        false,
-        signer.signature
-      ),
-    ]),
-  ];
-
-  return forge.asn1.toDer(p7.toAsn1()).toHex().toUpperCase();
-}
+// PAdES signing helper imported directly from src/workers/signer.worker.ts
+const workerSrcRw = fs.readFileSync(path.join(__dirname, '../src/workers/signer.worker.ts'), 'utf8');
+const workerCmsCodeRw = esbuild.transformSync(
+  `import forge from 'node-forge';\n` +
+    workerSrcRw.slice(
+      workerSrcRw.indexOf('function encodePositiveDerIntegerBytes'),
+      workerSrcRw.length
+    ) +
+    `\nexport { buildPAdESDetachedCmsHex };`,
+  { loader: 'ts', format: 'cjs' }
+).code;
+const workerModRw = { exports: {} };
+new Function('module', 'exports', 'require', workerCmsCodeRw)(workerModRw, workerModRw.exports, (id) => {
+  if (id === 'node-forge') return forge;
+  return require(id);
+});
+const { buildPAdESDetachedCmsHex } = workerModRw.exports;
 
 const SIGNATURE_HEX_CAPACITY = 16384;
 async function signAndVerifyPdf(identity, testLabel) {
@@ -448,6 +312,8 @@ async function run() {
           privateKeyForge: res.privateKey,
           signerCertForge: res.certs[0],
           certChainForge: res.certs,
+          signerCertDer: res.certDers?.[0],
+          certDers: res.certDers,
           commonName: String(res.certs[0].subject.getField('CN')?.value || 'Signer'),
         };
         await signAndVerifyPdf(identity, tc.name);

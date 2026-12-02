@@ -118,8 +118,8 @@ export function buildPageSeoMeta(input: PageSeoInput): PageSeoResult {
         'Sitio estático compilado con Astro y servido desde Cloudflare Pages sin backend propio de procesamiento',
         'Procesamiento 100% local en navegador (Web Crypto API, pdf-lib y Web Worker)',
         'Rutas de herramientas aisladas sin Google Analytics ni telemetría (ToolLayout)',
-        'Cabecera HTTP Content-Security-Policy estricta sin scripts inline arbitrarios ni CDN externos',
-        'Build verificado en GitHub Actions con atestación SLSA Build Level 2 y manifiesto SHA-256 público',
+        'Cabecera HTTP Content-Security-Policy estricta (form-action none, object-src none, sin scripts inline arbitrarios ni CDN externos)',
+        'Build verificado en GitHub Actions con SBOM CycloneDX, prueba Chromium sin exfiltración, atestación SLSA Build Level 2 y manifiesto SHA-256 público',
       ],
       isAccessibleForFree: true,
       offers: {

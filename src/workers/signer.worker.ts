@@ -11,17 +11,25 @@ import {
   PDFRawStream,
   PDFStream,
   StandardFonts,
+  EncryptedPDFError,
   rgb,
 } from 'pdf-lib';
-import * as asn1js from 'asn1js';
 import forge from 'node-forge';
-import { parseUniversalPkcs12 } from '../utils/pkcs12-universal';
+import {
+  parseUniversalPkcs12,
+  decodeForgeAttributeValue,
+  extractSpanishTaxIdFromSubject,
+  getCertificateRawDer,
+} from '../utils/pkcs12-universal';
+
+type StampPosition = 'bottom-right' | 'bottom-left' | 'bottom-center' | 'top-right' | 'first-bottom-right';
 
 interface SignRequest {
   pdfBuffer: ArrayBuffer;
   p12Buffer: ArrayBuffer;
   password: string;
   stampConfig?: {
+    position?: StampPosition;
     pageIndex?: number;
     x?: number;
     y?: number;
@@ -32,11 +40,19 @@ interface SignRequest {
   };
 }
 
+class SignerError extends Error {
+  constructor(public readonly signerCode: string, message: string) {
+    super(message);
+    this.name = 'SignerError';
+  }
+}
+
 interface ExtractedIdentity {
   privateKeyForge: forge.pki.rsa.PrivateKey;
   signerCertForge: forge.pki.Certificate;
   certChainForge: forge.pki.Certificate[];
   signerCertDer: Uint8Array;
+  certDers?: Uint8Array[];
   commonName: string;
   nif: string;
   issuerName: string;
@@ -45,7 +61,114 @@ interface ExtractedIdentity {
 }
 
 const BYTE_RANGE_SENTINEL = 1000000000;
-const SIGNATURE_HEX_CAPACITY = 16384; // 8192 bytes reserved for CMS DER
+const SIGNATURE_HEX_CAPACITY = 32768; // 16384 bytes (16 KB) reserved for CMS DER
+
+const VALID_SIG_SUBFILTERS = new Set([
+  '/adbe.pkcs7.detached',
+  '/adbe.pkcs7.sha1',
+  '/ETSI.CAdES.detached',
+  '/ETSI.RFC3161',
+]);
+
+function isSignatureDict(dict: PDFDict, context: PDFDocument['context']): boolean {
+  const byteRangeVal = context.lookup(dict.get(PDFName.of('ByteRange')));
+  if (!(byteRangeVal instanceof PDFArray) || byteRangeVal.size() !== 4) return false;
+  for (let i = 0; i < 4; i++) {
+    if (!(context.lookup(byteRangeVal.get(i)) instanceof PDFNumber)) return false;
+  }
+  const contentsVal = context.lookup(dict.get(PDFName.of('Contents')));
+  if (!(contentsVal instanceof PDFHexString || contentsVal instanceof PDFString)) return false;
+
+  const typeVal = context.lookup(dict.get(PDFName.of('Type')));
+  const typeStr = typeVal instanceof PDFName ? typeVal.toString() : null;
+  const filterVal = context.lookup(dict.get(PDFName.of('Filter')));
+  const subFilterVal = context.lookup(dict.get(PDFName.of('SubFilter')));
+  const subFilterStr = subFilterVal instanceof PDFName ? subFilterVal.toString() : null;
+
+  if (typeStr === '/Sig') return true;
+  if (typeStr === '/DocTimeStamp' && subFilterStr === '/ETSI.RFC3161') return true;
+  if (typeStr === null && Boolean(filterVal) && Boolean(subFilterStr && VALID_SIG_SUBFILTERS.has(subFilterStr))) {
+    return true;
+  }
+  return false;
+}
+
+function hasExistingPdfSignatures(pdfDoc: PDFDocument): boolean {
+  const ctx = pdfDoc.context;
+  for (const [, obj] of ctx.enumerateIndirectObjects()) {
+    if (obj instanceof PDFDict && isSignatureDict(obj, ctx)) {
+      return true;
+    }
+  }
+  const acroEntry = pdfDoc.catalog.get(PDFName.of('AcroForm'));
+  const acroDict = ctx.lookup(acroEntry);
+  if (acroDict instanceof PDFDict) {
+    const visited = new Set<any>();
+    const scanField = (node: any, depth = 0): boolean => {
+      if (!node || depth > 16 || visited.has(node)) return false;
+      visited.add(node);
+      const resolved = ctx.lookup(node);
+      if (resolved instanceof PDFArray) {
+        for (let i = 0; i < resolved.size(); i++) {
+          if (scanField(resolved.get(i), depth + 1)) return true;
+        }
+      } else if (resolved instanceof PDFDict) {
+        if (isSignatureDict(resolved, ctx)) return true;
+        const v = ctx.lookup(resolved.get(PDFName.of('V')));
+        if (v instanceof PDFDict && isSignatureDict(v, ctx)) return true;
+        const kids = resolved.get(PDFName.of('Kids'));
+        if (kids && scanField(kids, depth + 1)) return true;
+      }
+      return false;
+    };
+    const fields = acroDict.get(PDFName.of('Fields'));
+    if (fields && scanField(fields)) return true;
+  }
+  return false;
+}
+
+function hasDocMdpLockInSigDict(sigObj: any, ctx: PDFDocument['context']): boolean {
+  const sigDict = ctx.lookup(sigObj);
+  if (!(sigDict instanceof PDFDict)) return false;
+  const refArr = ctx.lookup(sigDict.get(PDFName.of('Reference')));
+  if (!(refArr instanceof PDFArray)) return false;
+  for (let i = 0; i < refArr.size(); i++) {
+    const refDict = ctx.lookup(refArr.get(i));
+    if (!(refDict instanceof PDFDict)) continue;
+    const method = ctx.lookup(refDict.get(PDFName.of('TransformMethod')));
+    if (method instanceof PDFName && method.toString() === '/DocMDP') {
+      const params = ctx.lookup(refDict.get(PDFName.of('TransformParams')));
+      const pVal = params instanceof PDFDict ? ctx.lookup(params.get(PDFName.of('P'))) : null;
+      if (pVal instanceof PDFNumber && pVal.asNumber() === 1) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function assertCoSigningPermitted(pdfDoc: PDFDocument): void {
+  const ctx = pdfDoc.context;
+  const permsDict = ctx.lookup(pdfDoc.catalog.get(PDFName.of('Perms')));
+  if (permsDict instanceof PDFDict) {
+    const docMdp = permsDict.get(PDFName.of('DocMDP'));
+    if (docMdp && hasDocMdpLockInSigDict(docMdp, ctx)) {
+      throw new SignerError(
+        'sign_err_docmdp_locked',
+        'El documento PDF está certificado con bloqueo estricto (DocMDP /P 1: sin cambios permitidos) y no admite cofirmas.'
+      );
+    }
+  }
+  // Fallback: inspect existing /Sig dicts in indirect objects in case /DocMDP /P 1 sits directly on /Reference
+  for (const [, obj] of ctx.enumerateIndirectObjects()) {
+    if (obj instanceof PDFDict && isSignatureDict(obj, ctx) && hasDocMdpLockInSigDict(obj, ctx)) {
+      throw new SignerError(
+        'sign_err_docmdp_locked',
+        'El documento PDF está certificado con bloqueo estricto (DocMDP /P 1: sin cambios permitidos) y no admite cofirmas.'
+      );
+    }
+  }
+}
 
 self.onmessage = async (e: MessageEvent<SignRequest>) => {
   const { pdfBuffer, p12Buffer, password, stampConfig = {} } = e.data;
@@ -58,12 +181,14 @@ self.onmessage = async (e: MessageEvent<SignRequest>) => {
 
     const now = new Date();
     if (now < identity.notBefore) {
-      throw new Error(
+      throw new SignerError(
+        'sign_err_cert_not_yet_valid',
         `El certificado digital aún no es válido (su vigencia comienza el ${identity.notBefore.toLocaleDateString('es-ES')}).`
       );
     }
     if (now > identity.notAfter) {
-      throw new Error(
+      throw new SignerError(
+        'sign_err_cert_expired',
         `El certificado digital está caducado (expiró el ${identity.notAfter.toLocaleDateString('es-ES')}).`
       );
     }
@@ -71,11 +196,22 @@ self.onmessage = async (e: MessageEvent<SignRequest>) => {
     self.postMessage({ status: 'preparing', message: 'Generando sello administrativo y estructura PAdES-B-B...' });
 
     const originalUint8 = new Uint8Array(pdfBuffer);
-    const existingText = new TextDecoder('latin1').decode(originalUint8);
+    let pdfDoc: PDFDocument;
+    try {
+      pdfDoc = await PDFDocument.load(originalUint8);
+    } catch (loadErr: any) {
+      if (loadErr instanceof EncryptedPDFError || loadErr?.name === 'EncryptedPDFError' || /encrypted/i.test(String(loadErr?.message || ''))) {
+        throw new SignerError(
+          'sign_err_pdf_encrypted',
+          'Este PDF está protegido con contraseña o cifrado. Debe desbloquearlo antes de firmar para no corromper el documento.'
+        );
+      }
+      throw loadErr;
+    }
 
-    // E18: Detect password-protected / encrypted PDFs before signing
-    if (/\/Encrypt\s+(\d+\s+\d+\s+R|<<)/.test(existingText)) {
-      throw new Error(
+    if (pdfDoc.isEncrypted || pdfDoc.context.trailerInfo.Encrypt) {
+      throw new SignerError(
+        'sign_err_pdf_encrypted',
         'Este PDF está protegido con contraseña o cifrado. Debe desbloquearlo antes de firmar para no corromper el documento.'
       );
     }
@@ -90,10 +226,10 @@ self.onmessage = async (e: MessageEvent<SignRequest>) => {
     const signDate = new Date();
     const effectiveReason =
       stampConfig.customReason?.trim() ||
-      'Firma digital de documento';
+      'Firma digital conforme a eIDAS y Ley 6/2020';
 
-    // Detect if the PDF already contains an active cryptographic signature
-    const hasExistingSignatures = /\/ByteRange\s*\[\s*\d+\s+\d+\s+\d+\s+\d+\s*\]/.test(existingText);
+    // Context-aware detection of existing cryptographic signature dictionaries
+    const hasExistingSignatures = hasExistingPdfSignatures(pdfDoc);
 
     let preparedPdfBytes: Uint8Array;
 
@@ -104,9 +240,12 @@ self.onmessage = async (e: MessageEvent<SignRequest>) => {
         signDate,
         prelimHashHex,
         effectiveReason,
-        stampConfig
+        stampConfig,
+        pdfDoc
       );
     } else {
+      assertCoSigningPermitted(pdfDoc);
+      const existingText = new TextDecoder('latin1').decode(originalUint8);
       preparedPdfBytes = await prepareIncrementalCoSignedPdf(
         originalUint8,
         existingText,
@@ -114,7 +253,8 @@ self.onmessage = async (e: MessageEvent<SignRequest>) => {
         signDate,
         prelimHashHex,
         effectiveReason,
-        stampConfig
+        stampConfig,
+        pdfDoc
       );
     }
 
@@ -143,18 +283,26 @@ self.onmessage = async (e: MessageEvent<SignRequest>) => {
   } catch (err: any) {
     const rawMsg = err?.message || 'Error al procesar el certificado digital o firmar el PDF.';
     let errorCode = 'sign_err_unknown';
-    if (/contraseña|password/i.test(rawMsg)) {
-      errorCode = 'sign_err_wrong_pass';
-    } else if (/formato|cifrado|contenedor|pkcs/i.test(rawMsg)) {
-      errorCode = 'sign_err_p12_format';
-    } else if (/protegido|cifrado|desbloquear/i.test(rawMsg)) {
+    if (err instanceof SignerError || typeof err?.signerCode === 'string') {
+      errorCode = err.signerCode;
+    } else if (
+      err instanceof EncryptedPDFError ||
+      err?.name === 'EncryptedPDFError' ||
+      /PDF.*protegido|protegido con contraseña|desbloquearlo|is encrypted/i.test(rawMsg)
+    ) {
       errorCode = 'sign_err_pdf_encrypted';
+    } else if (/^CORRUPT_FILE:|^ASN1_PARSE_FAILED:|^UNSUPPORTED_|no es un contenedor PKCS#12/i.test(rawMsg)) {
+      errorCode = 'sign_err_p12_format';
+    } else if (/^INCOMPLETE_PKCS12_CREDENTIALS:|sin clave privada|no contiene clave privada|No se encontraron certificados/i.test(rawMsg)) {
+      errorCode = 'sign_err_no_private_key';
+    } else if (/^MAC_VERIFICATION_FAILED:|contraseña|password/i.test(rawMsg)) {
+      errorCode = 'sign_err_wrong_pass';
     } else if (/caducado|expiró/i.test(rawMsg)) {
       errorCode = 'sign_err_cert_expired';
     } else if (/vigencia|no es válido/i.test(rawMsg)) {
       errorCode = 'sign_err_cert_not_yet_valid';
-    } else if (/sin clave privada/i.test(rawMsg)) {
-      errorCode = 'sign_err_no_private_key';
+    } else if (/formato|cifrado|contenedor|pkcs/i.test(rawMsg)) {
+      errorCode = 'sign_err_p12_format';
     }
 
     self.postMessage({
@@ -162,12 +310,20 @@ self.onmessage = async (e: MessageEvent<SignRequest>) => {
       error: rawMsg,
       code: errorCode,
     });
+  } finally {
+    try {
+      if (p12Buffer && p12Buffer.byteLength > 0) {
+        new Uint8Array(p12Buffer).fill(0);
+      }
+    } catch {
+      // Buffer already detached/released
+    }
   }
 };
 
 /**
- * Computes safe visual stamp coordinates respecting non-zero MediaBox/CropBox origins
- * and landscape /Rotate flags (E15 & E17).
+ * Computes safe visual stamp coordinates and appearance /Matrix in unrotated default user space,
+ * respecting non-zero MediaBox/CropBox origins, landscape pages, and /Rotate flags (90/180/270).
  */
 function resolveStampCoordinates(
   targetPage: any,
@@ -178,18 +334,82 @@ function resolveStampCoordinates(
   const box = targetPage.getCropBox() || targetPage.getMediaBox();
   const originX = box.x || 0;
   const originY = box.y || 0;
-  const rotation = targetPage.getRotation().angle % 360;
+  const pageW = box.width;
+  const pageH = box.height;
+  const rawAngle = targetPage.getRotation().angle || 0;
+  const rotation = ((Math.round(rawAngle / 90) * 90) % 360 + 360) % 360;
 
-  // Effective visible dimensions
-  const effectiveWidth = rotation === 90 || rotation === 270 ? box.height : box.width;
+  // Effective visible dimensions on screen
+  const visW = rotation === 90 || rotation === 270 ? pageH : pageW;
+  const visH = rotation === 90 || rotation === 270 ? pageW : pageH;
 
-  const stampX =
-    stampConfig.x !== undefined
-      ? originX + stampConfig.x
-      : Math.max(originX + 30, originX + effectiveWidth - stampWidth - 30);
-  const stampY = stampConfig.y !== undefined ? originY + stampConfig.y : originY + 30;
+  let visX: number;
+  let visY: number;
+  const useSemanticPosition = Boolean(stampConfig.position) || (stampConfig.x === undefined && stampConfig.y === undefined);
 
-  return { stampX, stampY };
+  if (useSemanticPosition) {
+    const pos = stampConfig.position || 'bottom-right';
+    const marginX = Math.min(30, Math.max(4, Math.floor((visW - stampWidth) / 4)));
+    const marginY = Math.min(30, Math.max(4, Math.floor((visH - stampHeight) / 4)));
+
+    if (pos === 'bottom-left') {
+      visX = marginX;
+      visY = marginY;
+    } else if (pos === 'bottom-center') {
+      visX = (visW - stampWidth) / 2;
+      visY = marginY;
+    } else if (pos === 'top-right') {
+      visX = visW - stampWidth - marginX;
+      visY = visH - stampHeight - marginY;
+    } else {
+      visX = visW - stampWidth - marginX;
+      visY = marginY;
+    }
+  } else {
+    visX = stampConfig.x !== undefined ? stampConfig.x : Math.max(0, visW - stampWidth - 30);
+    visY = stampConfig.y !== undefined ? stampConfig.y : 30;
+  }
+
+  visX = Math.max(0, Math.min(visX, Math.max(0, visW - stampWidth)));
+  visY = Math.max(0, Math.min(visY, Math.max(0, visH - stampHeight)));
+
+  let stampX: number;
+  let stampY: number;
+  let rectWidth: number;
+  let rectHeight: number;
+  let transformationMatrix: [number, number, number, number, number, number];
+
+  if (rotation === 90) {
+    rectWidth = Math.min(stampHeight, pageW);
+    rectHeight = Math.min(stampWidth, pageH);
+    stampX = originX + pageW - visY - rectWidth;
+    stampY = originY + visX;
+    transformationMatrix = [0, 1, -1, 0, stampHeight, 0];
+  } else if (rotation === 180) {
+    rectWidth = Math.min(stampWidth, pageW);
+    rectHeight = Math.min(stampHeight, pageH);
+    stampX = originX + pageW - visX - rectWidth;
+    stampY = originY + pageH - visY - rectHeight;
+    transformationMatrix = [-1, 0, 0, -1, stampWidth, stampHeight];
+  } else if (rotation === 270) {
+    rectWidth = Math.min(stampHeight, pageW);
+    rectHeight = Math.min(stampWidth, pageH);
+    stampX = originX + visY;
+    stampY = originY + pageH - visX - rectHeight;
+    transformationMatrix = [0, -1, 1, 0, 0, stampWidth];
+  } else {
+    rectWidth = Math.min(stampWidth, pageW);
+    rectHeight = Math.min(stampHeight, pageH);
+    stampX = originX + visX;
+    stampY = originY + visY;
+    transformationMatrix = [1, 0, 0, 1, 0, 0];
+  }
+
+  // Strictly clamp inside unrotated page bounds so the stamp can never render off-page
+  stampX = Math.max(originX, Math.min(stampX, originX + Math.max(0, pageW - rectWidth)));
+  stampY = Math.max(originY, Math.min(stampY, originY + Math.max(0, pageH - rectHeight)));
+
+  return { stampX, stampY, rectWidth, rectHeight, transformationMatrix };
 }
 
 function formatPdfDateWithOffset(date: Date): string {
@@ -209,19 +429,29 @@ async function prepareInitialSignedPdf(
   signDate: Date,
   prelimHashHex: string,
   effectiveReason: string,
-  stampConfig: NonNullable<SignRequest['stampConfig']>
+  stampConfig: NonNullable<SignRequest['stampConfig']>,
+  loadedPdfDoc?: PDFDocument
 ): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(pdfBytes);
+  const pdfDoc = loadedPdfDoc || (await PDFDocument.load(pdfBytes));
   const pages = pdfDoc.getPages();
+  const effectivePageIdx = stampConfig.position === 'first-bottom-right' ? 0 : stampConfig.pageIndex;
   const targetPageIndex =
-    stampConfig.pageIndex !== undefined && stampConfig.pageIndex < pages.length
-      ? stampConfig.pageIndex
+    effectivePageIdx !== undefined &&
+    Number.isInteger(effectivePageIdx) &&
+    effectivePageIdx >= 0 &&
+    effectivePageIdx < pages.length
+      ? effectivePageIdx
       : pages.length - 1;
   const targetPage = pages[targetPageIndex];
 
   const stampWidth = stampConfig.width ?? 220;
   const stampHeight = stampConfig.height ?? 75;
-  const { stampX, stampY } = resolveStampCoordinates(targetPage, stampWidth, stampHeight, stampConfig);
+  const { stampX, stampY, rectWidth, rectHeight, transformationMatrix } = resolveStampCoordinates(
+    targetPage,
+    stampWidth,
+    stampHeight,
+    stampConfig
+  );
 
   const appearanceStreamRef = await createOfficialSpanishStamp(pdfDoc, {
     width: stampWidth,
@@ -233,6 +463,7 @@ async function prepareInitialSignedPdf(
     hashPreview: prelimHashHex,
     customRole: stampConfig.customRole?.trim(),
     customReason: effectiveReason,
+    transformationMatrix,
   });
 
   const existingAcroForm = pdfDoc.catalog.get(PDFName.of('AcroForm'));
@@ -268,9 +499,9 @@ async function prepareInitialSignedPdf(
       PDFNumber.of(BYTE_RANGE_SENTINEL),
     ],
     Contents: PDFHexString.of('0'.repeat(SIGNATURE_HEX_CAPACITY)),
-    Reason: PDFString.of(effectiveReason),
+    Reason: PDFHexString.fromText(effectiveReason),
     M: PDFString.of(formatPdfDateWithOffset(signDate)),
-    Name: PDFString.of(identity.commonName),
+    Name: PDFHexString.fromText(identity.commonName),
   });
   const sigDictRef = pdfDoc.context.register(sigDict);
 
@@ -278,7 +509,7 @@ async function prepareInitialSignedPdf(
     Type: 'Annot',
     Subtype: 'Widget',
     FT: 'Sig',
-    Rect: [stampX, stampY, stampX + stampWidth, stampY + stampHeight],
+    Rect: [stampX, stampY, stampX + rectWidth, stampY + rectHeight],
     V: sigDictRef,
     T: PDFString.of(`Signature_${Date.now()}`),
     F: 132,
@@ -300,32 +531,106 @@ async function prepareIncrementalCoSignedPdf(
   signDate: Date,
   prelimHashHex: string,
   effectiveReason: string,
-  stampConfig: NonNullable<SignRequest['stampConfig']>
+  stampConfig: NonNullable<SignRequest['stampConfig']>,
+  loadedPdfDoc?: PDFDocument
 ): Promise<Uint8Array> {
   const startXrefMatches = [...originalText.matchAll(/startxref\s+(\d+)/g)];
   if (startXrefMatches.length === 0) {
     throw new Error('No se encontró la tabla startxref en el PDF firmado original.');
   }
-  const prevXrefOffset = parseInt(startXrefMatches[startXrefMatches.length - 1][1], 10);
+  const lastStartXrefMatch = startXrefMatches[startXrefMatches.length - 1];
+  const prevXrefOffset = parseInt(lastStartXrefMatch[1], 10);
+  if (!Number.isFinite(prevXrefOffset) || prevXrefOffset < 0 || prevXrefOffset >= originalBytes.length) {
+    throw new Error('El desplazamiento startxref del PDF firmado original no es válido.');
+  }
 
-  const pdfDoc = await PDFDocument.load(originalBytes);
+  const prevSectionHead = originalText
+    .slice(prevXrefOffset, Math.min(originalText.length, prevXrefOffset + 2048))
+    .trimStart();
+  const prevHeaderBeforeStream = prevSectionHead.split(/\bstream\b/)[0] || prevSectionHead;
+  const prevIsClassicXref = /^xref(?:\s|$)/.test(prevSectionHead);
+  const prevIsXrefStream =
+    !prevIsClassicXref &&
+    /^\d+\s+\d+\s+obj\b/.test(prevSectionHead) &&
+    /\/Type\s*\/XRef\b/.test(prevHeaderBeforeStream);
+
+  if (!prevIsClassicXref && !prevIsXrefStream) {
+    throw new Error('No se pudo identificar una tabla xref ni un flujo /Type /XRef válido en el PDF original.');
+  }
+
+  const pdfDoc = loadedPdfDoc || (await PDFDocument.load(originalBytes));
   const pages = pdfDoc.getPages();
+  const effectivePageIdx = stampConfig.position === 'first-bottom-right' ? 0 : stampConfig.pageIndex;
   const targetPageIndex =
-    stampConfig.pageIndex !== undefined && stampConfig.pageIndex < pages.length
-      ? stampConfig.pageIndex
+    effectivePageIdx !== undefined &&
+    Number.isInteger(effectivePageIdx) &&
+    effectivePageIdx >= 0 &&
+    effectivePageIdx < pages.length
+      ? effectivePageIdx
       : pages.length - 1;
   const targetPage = pages[targetPageIndex];
   const targetPageRef = targetPage.ref;
 
   const stampWidth = stampConfig.width ?? 220;
   const stampHeight = stampConfig.height ?? 75;
-  const { stampX, stampY } = resolveStampCoordinates(targetPage, stampWidth, stampHeight, stampConfig);
+  const { stampX, stampY, rectWidth, rectHeight, transformationMatrix } = resolveStampCoordinates(
+    targetPage,
+    stampWidth,
+    stampHeight,
+    stampConfig
+  );
+
+  // Extract previous trailer /Size, /Info, and /ID before allocating new objects
+  let prevTrailerSize = 0;
+  let infoLine = '';
+  let idRawBytes: Uint8Array | null = null;
+  if (!prevIsXrefStream) {
+    const lastStartXrefIdx = lastStartXrefMatch.index ?? originalText.length;
+    const beforeStartXref = originalText.slice(0, lastStartXrefIdx);
+    const trailerHeaders = [...beforeStartXref.matchAll(/(?:^|[\r\n])\s*trailer\s*<</g)];
+    if (trailerHeaders.length > 0) {
+      const lastTrailerStart = trailerHeaders[trailerHeaders.length - 1].index!;
+      const lastTrailerSlice = beforeStartXref.slice(lastTrailerStart);
+      const sizeMatch = lastTrailerSlice.match(/\/Size\s+(\d+)/);
+      if (sizeMatch) {
+        prevTrailerSize = parseInt(sizeMatch[1], 10);
+      }
+      const infoMatch = lastTrailerSlice.match(/\/Info\s+(\d+\s+\d+\s+R)/);
+      if (infoMatch) {
+        infoLine = `/Info ${infoMatch[1]}\n`;
+      }
+      const idMatch = lastTrailerSlice.match(/\/ID\s*(\[\s*<[^>]+>\s*<[^>]+>\s*\])/);
+      if (idMatch) {
+        idRawBytes = new TextEncoder().encode(idMatch[1]);
+      }
+    }
+  } else {
+    const sizeMatch = prevHeaderBeforeStream.match(/\/Size\s+(\d+)/);
+    if (sizeMatch) {
+      prevTrailerSize = parseInt(sizeMatch[1], 10);
+    }
+    if (pdfDoc.context.trailerInfo.Info instanceof PDFRef) {
+      const ir = pdfDoc.context.trailerInfo.Info;
+      infoLine = `/Info ${ir.objectNumber} ${ir.generationNumber} R\n`;
+    }
+  }
+  if (!idRawBytes && pdfDoc.context.trailerInfo.ID) {
+    const idObj = pdfDoc.context.trailerInfo.ID;
+    const idBuf = new Uint8Array(idObj.sizeInBytes());
+    idObj.copyBytesInto(idBuf, 0);
+    idRawBytes = idBuf;
+  }
 
   let maxObjNum = pdfDoc.context.largestObjectNumber;
-  const objHeaderRegex = /(\d+)\s+\d+\s+obj\b/g;
+  const objHeaderRegex = /(?:^|[\r\n])\s*(\d+)\s+\d+\s+obj\b/g;
   for (const m of originalText.matchAll(objHeaderRegex)) {
     const num = parseInt(m[1], 10);
-    if (num > maxObjNum) maxObjNum = num;
+    if (Number.isSafeInteger(num) && num < 10_000_000 && num > maxObjNum) {
+      maxObjNum = num;
+    }
+  }
+  if (Number.isSafeInteger(prevTrailerSize) && prevTrailerSize > 0 && prevTrailerSize - 1 > maxObjNum) {
+    maxObjNum = prevTrailerSize - 1;
   }
 
   let nextObjNum = maxObjNum + 1;
@@ -342,6 +647,7 @@ async function prepareIncrementalCoSignedPdf(
     hashPreview: prelimHashHex,
     customRole: stampConfig.customRole?.trim(),
     customReason: effectiveReason,
+    transformationMatrix,
   });
 
   await scratchDoc.save();
@@ -419,16 +725,16 @@ async function prepareIncrementalCoSignedPdf(
       PDFNumber.of(BYTE_RANGE_SENTINEL),
     ],
     Contents: PDFHexString.of('0'.repeat(SIGNATURE_HEX_CAPACITY)),
-    Reason: PDFString.of(effectiveReason),
+    Reason: PDFHexString.fromText(effectiveReason),
     M: PDFString.of(formatPdfDateWithOffset(signDate)),
-    Name: PDFString.of(identity.commonName),
+    Name: PDFHexString.fromText(identity.commonName),
   });
 
   const widgetDict = pdfDoc.context.obj({
     Type: 'Annot',
     Subtype: 'Widget',
     FT: 'Sig',
-    Rect: [stampX, stampY, stampX + stampWidth, stampY + stampHeight],
+    Rect: [stampX, stampY, stampX + rectWidth, stampY + rectHeight],
     V: sigDictRef,
     T: PDFString.of(`Signature_${Date.now()}_${nextObjNum}`),
     F: 132,
@@ -444,8 +750,11 @@ async function prepareIncrementalCoSignedPdf(
     const annotsArray = pdfDoc.context.lookup(annotsEntry, PDFArray);
     annotsArray.push(widgetRef);
     incrementalObjects.push({ ref: annotsEntry, obj: annotsArray });
+  } else if (annotsEntry instanceof PDFArray) {
+    annotsEntry.push(widgetRef);
+    incrementalObjects.push({ ref: targetPageRef, obj: targetPage.node });
   } else {
-    targetPage.node.addAnnot(widgetRef);
+    targetPage.node.set(PDFName.of('Annots'), pdfDoc.context.obj([widgetRef]));
     incrementalObjects.push({ ref: targetPageRef, obj: targetPage.node });
   }
 
@@ -456,36 +765,46 @@ async function prepareIncrementalCoSignedPdf(
       break;
     }
   }
-  if (!rootRef) {
-    const rootMatch = originalText.match(/\/Root\s+(\d+)\s+(\d+)\s+R/);
-    if (rootMatch) {
-      rootRef = PDFRef.of(parseInt(rootMatch[1], 10), parseInt(rootMatch[2], 10));
-    }
+  if (!rootRef && pdfDoc.context.trailerInfo.Root instanceof PDFRef) {
+    rootRef = pdfDoc.context.trailerInfo.Root;
   }
   if (!rootRef) {
     throw new Error('No se pudo localizar la referencia /Root en el PDF original.');
   }
 
   const acroFormEntry = pdfDoc.catalog.get(PDFName.of('AcroForm'));
-  if (acroFormEntry instanceof PDFRef) {
-    const acroFormDict = pdfDoc.context.lookup(acroFormEntry, PDFDict);
-    acroFormDict.set(PDFName.of('SigFlags'), PDFNumber.of(3));
-    const fieldsEntry = acroFormDict.get(PDFName.of('Fields'));
+  const resolvedAcroForm =
+    acroFormEntry instanceof PDFRef ? pdfDoc.context.lookup(acroFormEntry) : acroFormEntry;
+  if (acroFormEntry instanceof PDFRef && resolvedAcroForm instanceof PDFDict) {
+    resolvedAcroForm.set(PDFName.of('SigFlags'), PDFNumber.of(3));
+    const fieldsEntry = resolvedAcroForm.get(PDFName.of('Fields'));
     if (fieldsEntry instanceof PDFRef) {
       const fieldsArr = pdfDoc.context.lookup(fieldsEntry, PDFArray);
       fieldsArr.push(widgetRef);
       incrementalObjects.push({ ref: fieldsEntry, obj: fieldsArr });
-      incrementalObjects.push({ ref: acroFormEntry, obj: acroFormDict });
+      incrementalObjects.push({ ref: acroFormEntry, obj: resolvedAcroForm });
+    } else if (fieldsEntry instanceof PDFArray) {
+      fieldsEntry.push(widgetRef);
+      incrementalObjects.push({ ref: acroFormEntry, obj: resolvedAcroForm });
     } else {
+      resolvedAcroForm.set(PDFName.of('Fields'), pdfDoc.context.obj([widgetRef]));
+      incrementalObjects.push({ ref: acroFormEntry, obj: resolvedAcroForm });
+    }
+  } else if (resolvedAcroForm instanceof PDFDict) {
+    resolvedAcroForm.set(PDFName.of('SigFlags'), PDFNumber.of(3));
+    const fieldsEntry = resolvedAcroForm.get(PDFName.of('Fields'));
+    if (fieldsEntry instanceof PDFRef) {
       const fieldsArr = pdfDoc.context.lookup(fieldsEntry, PDFArray);
       fieldsArr.push(widgetRef);
-      incrementalObjects.push({ ref: acroFormEntry, obj: acroFormDict });
+      incrementalObjects.push({ ref: fieldsEntry, obj: fieldsArr });
+      incrementalObjects.push({ ref: rootRef, obj: pdfDoc.catalog });
+    } else if (fieldsEntry instanceof PDFArray) {
+      fieldsEntry.push(widgetRef);
+      incrementalObjects.push({ ref: rootRef, obj: pdfDoc.catalog });
+    } else {
+      resolvedAcroForm.set(PDFName.of('Fields'), pdfDoc.context.obj([widgetRef]));
+      incrementalObjects.push({ ref: rootRef, obj: pdfDoc.catalog });
     }
-  } else if (acroFormEntry instanceof PDFDict) {
-    acroFormEntry.set(PDFName.of('SigFlags'), PDFNumber.of(3));
-    const fieldsArr = acroFormEntry.lookup(PDFName.of('Fields'), PDFArray);
-    fieldsArr.push(widgetRef);
-    incrementalObjects.push({ ref: rootRef, obj: pdfDoc.catalog });
   } else {
     const newAcroRef = allocRef();
     const newAcroDict = pdfDoc.context.obj({
@@ -497,7 +816,14 @@ async function prepareIncrementalCoSignedPdf(
     incrementalObjects.push({ ref: rootRef, obj: pdfDoc.catalog });
   }
 
-  incrementalObjects.sort((a, b) => a.ref.objectNumber - b.ref.objectNumber);
+  // Deduplicate by object number (keep latest) and sort ascending
+  const dedupMap = new Map<number, { ref: PDFRef; obj: any }>();
+  for (const item of incrementalObjects) {
+    dedupMap.set(item.ref.objectNumber, item);
+  }
+  const uniqueIncrementalObjects = Array.from(dedupMap.values()).sort(
+    (a, b) => a.ref.objectNumber - b.ref.objectNumber
+  );
 
   const encoder = new TextEncoder();
   const chunks: Uint8Array[] = [originalBytes];
@@ -518,7 +844,7 @@ async function prepareIncrementalCoSignedPdf(
 
   const xrefOffsets = new Map<number, number>();
 
-  for (const item of incrementalObjects) {
+  for (const item of uniqueIncrementalObjects) {
     xrefOffsets.set(item.ref.objectNumber, currentOffset);
     pushStr(`${item.ref.objectNumber} ${item.ref.generationNumber} obj\n`);
     const objSize = item.obj.sizeInBytes();
@@ -528,44 +854,109 @@ async function prepareIncrementalCoSignedPdf(
     pushStr('\nendobj\n');
   }
 
-  const newXrefOffset = currentOffset;
-  pushStr('xref\n');
-
-  let idx = 0;
-  while (idx < incrementalObjects.length) {
-    const startObjNum = incrementalObjects[idx].ref.objectNumber;
-    let endIdx = idx;
-    while (
-      endIdx + 1 < incrementalObjects.length &&
-      incrementalObjects[endIdx + 1].ref.objectNumber ===
-        incrementalObjects[endIdx].ref.objectNumber + 1
-    ) {
-      endIdx++;
+  const emitIdEntry = () => {
+    if (idRawBytes && idRawBytes.length > 0) {
+      pushStr('/ID ');
+      pushBytes(idRawBytes);
+      pushStr('\n');
     }
-    const count = endIdx - idx + 1;
-    pushStr(`${startObjNum} ${count}\n`);
-    for (let k = idx; k <= endIdx; k++) {
-      const objNum = incrementalObjects[k].ref.objectNumber;
-      const genNum = incrementalObjects[k].ref.generationNumber;
-      const offset = xrefOffsets.get(objNum)!;
-      const entry = `${String(offset).padStart(10, '0')} ${String(genNum).padStart(5, '0')} n \n`;
-      pushStr(entry);
+  };
+
+  if (prevIsXrefStream) {
+    // ISO 32000-1 §7.5.8: Incremental update on an XRef-stream PDF MUST emit a /Type /XRef stream
+    const xrefStreamRef = allocRef();
+    const newXrefOffset = currentOffset;
+    const entries = [
+      ...uniqueIncrementalObjects.map((item) => ({
+        objNum: item.ref.objectNumber,
+        genNum: item.ref.generationNumber,
+        offset: xrefOffsets.get(item.ref.objectNumber)!,
+      })),
+      {
+        objNum: xrefStreamRef.objectNumber,
+        genNum: xrefStreamRef.generationNumber,
+        offset: newXrefOffset,
+      },
+    ];
+
+    const indexArray: number[] = [];
+    let eIdx = 0;
+    while (eIdx < entries.length) {
+      const firstNum = entries[eIdx].objNum;
+      let endEIdx = eIdx;
+      while (
+        endEIdx + 1 < entries.length &&
+        entries[endEIdx + 1].objNum === entries[endEIdx].objNum + 1
+      ) {
+        endEIdx++;
+      }
+      indexArray.push(firstNum, endEIdx - eIdx + 1);
+      eIdx = endEIdx + 1;
     }
-    idx = endIdx + 1;
-  }
 
-  const infoMatch = originalText.match(/\/Info\s+(\d+\s+\d+\s+R)/);
-  const idMatch = originalText.match(/\/ID\s*(\[\s*<[^>]+>\s*<[^>]+>\s*\])/);
+    const offsetBytes = newXrefOffset > 0xffffffff ? 6 : 4;
+    const entryWidth = 1 + offsetBytes + 2;
+    const xrefBytes = new Uint8Array(entries.length * entryWidth);
+    for (let i = 0; i < entries.length; i++) {
+      const base = i * entryWidth;
+      const entry = entries[i];
+      xrefBytes[base] = 1; // Type 1: uncompressed indirect object
+      let offVal = entry.offset;
+      for (let b = offsetBytes - 1; b >= 0; b--) {
+        xrefBytes[base + 1 + b] = offVal % 256;
+        offVal = Math.floor(offVal / 256);
+      }
+      xrefBytes[base + 1 + offsetBytes] = (entry.genNum >> 8) & 0xff;
+      xrefBytes[base + 1 + offsetBytes + 1] = entry.genNum & 0xff;
+    }
 
-  let trailerStr = `trailer\n<<\n/Size ${nextObjNum}\n/Root ${rootRef.objectNumber} ${rootRef.generationNumber} R\n/Prev ${prevXrefOffset}\n`;
-  if (infoMatch) {
-    trailerStr += `/Info ${infoMatch[1]}\n`;
+    const xrefDictHeader =
+      `${xrefStreamRef.objectNumber} ${xrefStreamRef.generationNumber} obj\n` +
+      `<<\n` +
+      `/Type /XRef\n` +
+      `/Size ${nextObjNum}\n` +
+      `/W [1 ${offsetBytes} 2]\n` +
+      `/Index [${indexArray.join(' ')}]\n` +
+      `/Length ${xrefBytes.length}\n` +
+      `/Root ${rootRef.objectNumber} ${rootRef.generationNumber} R\n` +
+      `/Prev ${prevXrefOffset}\n` +
+      `${infoLine}`;
+    pushStr(xrefDictHeader);
+    emitIdEntry();
+    pushStr(`>>\nstream\n`);
+    pushBytes(xrefBytes);
+    pushStr(`\nendstream\nendobj\nstartxref\n${newXrefOffset}\n%%EOF\n`);
+  } else {
+    const newXrefOffset = currentOffset;
+    pushStr('xref\n');
+
+    let idx = 0;
+    while (idx < uniqueIncrementalObjects.length) {
+      const startObjNum = uniqueIncrementalObjects[idx].ref.objectNumber;
+      let endIdx = idx;
+      while (
+        endIdx + 1 < uniqueIncrementalObjects.length &&
+        uniqueIncrementalObjects[endIdx + 1].ref.objectNumber ===
+          uniqueIncrementalObjects[endIdx].ref.objectNumber + 1
+      ) {
+        endIdx++;
+      }
+      const count = endIdx - idx + 1;
+      pushStr(`${startObjNum} ${count}\n`);
+      for (let k = idx; k <= endIdx; k++) {
+        const objNum = uniqueIncrementalObjects[k].ref.objectNumber;
+        const genNum = uniqueIncrementalObjects[k].ref.generationNumber;
+        const offset = xrefOffsets.get(objNum)!;
+        const entry = `${String(offset).padStart(10, '0')} ${String(genNum).padStart(5, '0')} n \n`;
+        pushStr(entry);
+      }
+      idx = endIdx + 1;
+    }
+
+    pushStr(`trailer\n<<\n/Size ${nextObjNum}\n/Root ${rootRef.objectNumber} ${rootRef.generationNumber} R\n/Prev ${prevXrefOffset}\n${infoLine}`);
+    emitIdEntry();
+    pushStr(`>>\nstartxref\n${newXrefOffset}\n%%EOF\n`);
   }
-  if (idMatch) {
-    trailerStr += `/ID ${idMatch[1]}\n`;
-  }
-  trailerStr += `>>\nstartxref\n${newXrefOffset}\n%%EOF\n`;
-  pushStr(trailerStr);
 
   const finalBuffer = new Uint8Array(currentOffset);
   let writePos = 0;
@@ -581,12 +972,7 @@ async function extractPkcs12Identity(
   p12Buffer: ArrayBuffer,
   password: string
 ): Promise<ExtractedIdentity> {
-  const asn1 = asn1js.fromBER(p12Buffer);
-  if (asn1.offset === -1) {
-    throw new Error('El archivo seleccionado no es un contenedor PKCS#12 (.p12 / .pfx) válido.');
-  }
-
-  const { certs, privateKey: privateKeyForge } = await parseUniversalPkcs12(
+  const { certs, certDers, privateKey: privateKeyForge } = await parseUniversalPkcs12(
     p12Buffer,
     password
   );
@@ -620,44 +1006,53 @@ async function extractPkcs12Identity(
     }
   }
 
-  const certAsn1 = forge.pki.certificateToAsn1(signerCert);
-  const certDerStr = forge.asn1.toDer(certAsn1).getBytes();
-  const signerCertDer = new Uint8Array(certDerStr.length);
-  for (let i = 0; i < certDerStr.length; i++) {
-    signerCertDer[i] = certDerStr.charCodeAt(i);
+  const resolveRawDer = (cert: forge.pki.Certificate, fallbackIdx?: number): Uint8Array => {
+    const mapped = getCertificateRawDer(cert);
+    if (mapped) return mapped;
+    if (fallbackIdx !== undefined && certDers?.[fallbackIdx]) return certDers[fallbackIdx];
+    const certDerStr = forge.asn1.toDer(forge.pki.certificateToAsn1(cert)).getBytes();
+    const out = new Uint8Array(certDerStr.length);
+    for (let i = 0; i < certDerStr.length; i++) out[i] = certDerStr.charCodeAt(i);
+    return out;
+  };
+
+  const signerIdx = certs.indexOf(signerCert);
+  const signerCertDer = resolveRawDer(signerCert, signerIdx >= 0 ? signerIdx : 0);
+
+  const uniqueCertDers: Uint8Array[] = [];
+  const seenDerKeys = new Set<string>();
+  const toDerKey = (u8: Uint8Array): string => {
+    let key = '';
+    for (let i = 0; i < u8.length; i++) key += String.fromCharCode(u8[i]);
+    return key;
+  };
+  const pushCertDer = (der: Uint8Array) => {
+    const key = toDerKey(der);
+    if (!seenDerKeys.has(key)) {
+      seenDerKeys.add(key);
+      uniqueCertDers.push(der);
+    }
+  };
+  pushCertDer(signerCertDer);
+  for (let i = 0; i < certs.length; i++) {
+    pushCertDer(resolveRawDer(certs[i], i));
   }
 
   const cnAttr = signerCert.subject.getField('CN');
-  const commonName = cnAttr ? String(cnAttr.value) : 'Titular de Certificado Digital';
+  const commonName = cnAttr ? decodeForgeAttributeValue(cnAttr) : 'Titular de Certificado Digital';
 
-  // E14: Support both personal serialNumber (2.5.4.5) and corporate organizationIdentifier (2.5.4.97)
-  const orgIdAttr = signerCert.subject.getField({ type: '2.5.4.97' });
-  const serialAttr =
-    signerCert.subject.getField({ type: '2.5.4.5' }) ||
-    signerCert.subject.getField('serialNumber');
-
-  const rawId = [
-    orgIdAttr ? String(orgIdAttr.value) : '',
-    serialAttr ? String(serialAttr.value) : '',
-    commonName,
-  ].join(' ');
-
-  const cleanedId = rawId.replace(/\b(VATES-|IDCES-)/gi, '');
-  // Matches DNI (8 digits + letter), NIE (X/Y/Z + 7 digits + letter), or Spanish CIF (Letter + 7 digits + control char)
-  const nifMatch = cleanedId.match(
-    /\b([0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])\b/i
-  );
-
-  const nif = nifMatch ? nifMatch[1].toUpperCase() : (serialAttr ? String(serialAttr.value) : 'Verificado en Certificado');
+  const extractedTaxId = extractSpanishTaxIdFromSubject(signerCert, commonName);
+  const nif = extractedTaxId || 'Verificado en Certificado';
 
   const issuerCn = signerCert.issuer.getField('CN') || signerCert.issuer.getField('O');
-  const issuerName = issuerCn ? String(issuerCn.value) : 'FNMT-RCM / Autoridad de Certificación';
+  const issuerName = issuerCn ? decodeForgeAttributeValue(issuerCn) : 'FNMT-RCM / Autoridad de Certificación';
 
   return {
     privateKeyForge,
     signerCertForge: signerCert,
     certChainForge: certs,
     signerCertDer,
+    certDers: uniqueCertDers,
     commonName,
     nif,
     issuerName,
@@ -678,6 +1073,7 @@ async function createOfficialSpanishStamp(
     hashPreview: string;
     customRole?: string;
     customReason?: string;
+    transformationMatrix?: [number, number, number, number, number, number];
   }
 ) {
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -704,12 +1100,14 @@ async function createOfficialSpanishStamp(
   });
 
   const dateStr = opts.date.toLocaleString('es-ES', {
+    timeZone: 'Europe/Madrid',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+    timeZoneName: 'short',
   });
 
   const cleanText = (str: string, maxLen: number) =>
@@ -743,7 +1141,7 @@ async function createOfficialSpanishStamp(
     color: rgb(0.2, 0.2, 0.2),
   });
 
-  tempPage.drawText(`Fecha: ${dateStr} CET`, {
+  tempPage.drawText(`Fecha: ${cleanText(dateStr, 40)}`, {
     x: 10,
     y: opts.height - 47,
     size: 6,
@@ -760,7 +1158,7 @@ async function createOfficialSpanishStamp(
   });
 
   const bottomLine =
-    opts.customReason || 'Firma digital de documento';
+    opts.customReason || 'Firma digital conforme a eIDAS y Ley 6/2020';
 
   tempPage.drawText(cleanText(bottomLine, 56), {
     x: 10,
@@ -770,7 +1168,7 @@ async function createOfficialSpanishStamp(
     color: rgb(0.3, 0.3, 0.3),
   });
 
-  const embeddedPage = await pdfDoc.embedPage(tempPage);
+  const embeddedPage = await pdfDoc.embedPage(tempPage, undefined, opts.transformationMatrix);
   pdfDoc.removePage(pdfDoc.getPageCount() - 1);
   return embeddedPage.ref;
 }
@@ -783,26 +1181,36 @@ function signPdfBufferInPlace(
 ): Uint8Array {
   const decoder = new TextDecoder('latin1');
   const encoder = new TextEncoder();
-  const pdfStr = decoder.decode(pdfBytes);
 
   const byteRangePattern = '/ByteRange [ 0 1000000000 1000000000 1000000000 ]';
   const altByteRangePattern = '/ByteRange [0 1000000000 1000000000 1000000000]';
-  let brIndex = pdfStr.lastIndexOf(byteRangePattern);
-  let activePattern = byteRangePattern;
-
-  if (brIndex === -1) {
-    brIndex = pdfStr.lastIndexOf(altByteRangePattern);
-    activePattern = altByteRangePattern;
-  }
-  if (brIndex === -1) {
-    throw new Error('No se pudo localizar el marcador /ByteRange en el binario PDF.');
-  }
-
   const zerosTarget = `<${'0'.repeat(hexCapacity)}>`;
-  const contentsStart = pdfStr.indexOf(zerosTarget, brIndex);
-  if (contentsStart === -1) {
-    throw new Error('No se pudo localizar el contenedor /Contents en el binario PDF.');
+
+  const locateMarkers = (windowStart: number): { brIndex: number; contentsStart: number; activePattern: string } | null => {
+    const sliceStr = decoder.decode(windowStart === 0 ? pdfBytes : pdfBytes.subarray(windowStart));
+    let localBr = sliceStr.lastIndexOf(byteRangePattern);
+    let activePattern = byteRangePattern;
+    if (localBr === -1) {
+      localBr = sliceStr.lastIndexOf(altByteRangePattern);
+      activePattern = altByteRangePattern;
+    }
+    if (localBr === -1) return null;
+    const localContents = sliceStr.indexOf(zerosTarget, localBr);
+    if (localContents === -1) return null;
+    return {
+      brIndex: windowStart + localBr,
+      contentsStart: windowStart + localContents,
+      activePattern,
+    };
+  };
+
+  const tailWindowStart = Math.max(0, pdfBytes.length - Math.max(hexCapacity + 65536, 262144));
+  const markers = locateMarkers(tailWindowStart) || (tailWindowStart > 0 ? locateMarkers(0) : null);
+  if (!markers) {
+    throw new Error('No se pudo localizar el marcador /ByteRange o /Contents en el binario PDF.');
   }
+
+  const { brIndex, contentsStart, activePattern } = markers;
   const contentsEnd = contentsStart + zerosTarget.length;
 
   const offset1 = contentsStart;
@@ -818,10 +1226,12 @@ function signPdfBufferInPlace(
   const brBytes = encoder.encode(paddedByteRangeStr);
   pdfBytes.set(brBytes, brIndex);
 
-  const part1Bytes = forge.util.createBuffer(pdfBytes.subarray(0, offset1)).getBytes();
-  const part2Bytes = forge.util.createBuffer(pdfBytes.subarray(offset2)).getBytes();
-
-  const cmsDerHex = buildPAdESDetachedCmsHex(identity, part1Bytes, part2Bytes, signDate);
+  const cmsDerHex = buildPAdESDetachedCmsHex(
+    identity,
+    pdfBytes.subarray(0, offset1),
+    pdfBytes.subarray(offset2),
+    signDate
+  );
 
   if (cmsDerHex.length > hexCapacity) {
     throw new Error(
@@ -836,173 +1246,327 @@ function signPdfBufferInPlace(
   return pdfBytes;
 }
 
-function buildPAdESDetachedCmsHex(
-  identity: ExtractedIdentity,
-  part1Bytes: string,
-  part2Bytes: string,
-  signDate: Date
-): string {
-  const p7 = forge.pkcs7.createSignedData();
-  p7.content = forge.util.createBuffer();
-  p7.content.putBytes(part1Bytes);
-  p7.content.putBytes(part2Bytes);
+/**
+ * Normalizes a hexadecimal certificate serialNumber into positive ASN.1 DER INTEGER value bytes:
+ * pads odd hex length, converts to raw bytes, and prepends 0x00 if the MSB is set (>= 0x80).
+ */
+function encodePositiveDerIntegerBytes(hexSerial: string): string {
+  let cleanHex = (hexSerial || '').replace(/[^0-9a-fA-F]/g, '');
+  if (!cleanHex) {
+    return '\x00';
+  }
+  if (cleanHex.length % 2 === 1) {
+    cleanHex = '0' + cleanHex;
+  }
+  let rawBytes = forge.util.hexToBytes(cleanHex);
+  if (rawBytes.length === 0) {
+    return '\x00';
+  }
+  while (rawBytes.length > 1 && rawBytes.charCodeAt(0) === 0x00) {
+    rawBytes = rawBytes.slice(1);
+  }
+  if ((rawBytes.charCodeAt(0) & 0x80) !== 0) {
+    return '\x00' + rawBytes;
+  }
+  return rawBytes;
+}
 
-  for (const cert of identity.certChainForge) {
-    p7.addCertificate(cert);
+function derBinToU8(bin: string): Uint8Array {
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i) & 0xff;
+  }
+  return out;
+}
+
+function derEncodeLen(len: number): Uint8Array {
+  if (len < 128) return Uint8Array.from([len]);
+  if (len <= 0xff) return Uint8Array.from([0x81, len]);
+  if (len <= 0xffff) return Uint8Array.from([0x82, (len >> 8) & 0xff, len & 0xff]);
+  if (len <= 0xffffff) {
+    return Uint8Array.from([0x83, (len >> 16) & 0xff, (len >> 8) & 0xff, len & 0xff]);
+  }
+  return Uint8Array.from([
+    0x84,
+    (len >>> 24) & 0xff,
+    (len >> 16) & 0xff,
+    (len >> 8) & 0xff,
+    len & 0xff,
+  ]);
+}
+
+function derConcat(...parts: Uint8Array[]): Uint8Array {
+  let total = 0;
+  for (const p of parts) total += p.length;
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const p of parts) {
+    out.set(p, pos);
+    pos += p.length;
+  }
+  return out;
+}
+
+function derWrap(tag: number, content: Uint8Array): Uint8Array {
+  const lenBytes = derEncodeLen(content.length);
+  const out = new Uint8Array(1 + lenBytes.length + content.length);
+  out[0] = tag;
+  out.set(lenBytes, 1);
+  out.set(content, 1 + lenBytes.length);
+  return out;
+}
+
+function compareDerOctets(a: Uint8Array, b: Uint8Array): number {
+  const minLen = Math.min(a.length, b.length);
+  for (let i = 0; i < minLen; i++) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return a.length - b.length;
+}
+
+function updateMdChunked(md: forge.md.MessageDigest, input: string | Uint8Array): void {
+  if (typeof input === 'string') {
+    md.update(input, 'raw');
+    return;
+  }
+  const CHUNK = 16384;
+  for (let i = 0; i < input.length; i += CHUNK) {
+    const end = Math.min(i + CHUNK, input.length);
+    let chunk = '';
+    for (let j = i; j < end; j++) {
+      chunk += String.fromCharCode(input[j]);
+    }
+    md.update(chunk, 'raw');
+  }
+}
+
+function readDerElementAt(
+  buf: Uint8Array,
+  offset: number
+): { tag: number; start: number; end: number } | null {
+  if (offset < 0 || offset >= buf.length) return null;
+  let pos = offset;
+  const tag = buf[pos++];
+  if ((tag & 0x1f) === 0x1f) {
+    while (pos < buf.length && (buf[pos++] & 0x80) !== 0) {
+      // Advance multi-byte identifier tag
+    }
+  }
+  if (pos >= buf.length) return null;
+  const firstLen = buf[pos++];
+  if ((firstLen & 0x80) !== 0) {
+    const octets = firstLen & 0x7f;
+    if (octets === 0 || pos + octets > buf.length) return null;
+    let len = 0;
+    for (let i = 0; i < octets; i++) {
+      len = len * 256 + buf[pos++];
+    }
+    const end = pos + len;
+    if (end > buf.length) return null;
+    return { tag, start: pos, end };
+  }
+  const end = pos + firstLen;
+  if (end > buf.length) return null;
+  return { tag, start: pos, end };
+}
+
+function stripLeadingZeroBytes(bytes: Uint8Array): Uint8Array {
+  let i = 0;
+  while (i < bytes.length - 1 && bytes[i] === 0x00) i++;
+  return i === 0 ? bytes : bytes.subarray(i);
+}
+
+function sliceTbsIssuerAndSerial(
+  certDer: Uint8Array,
+  expectedSerialBytes: Uint8Array
+): { issuerTlv: Uint8Array; serialTlv: Uint8Array } | null {
+  const outer = readDerElementAt(certDer, 0);
+  if (!outer || outer.tag !== 0x30) return null;
+  const tbs = readDerElementAt(certDer, outer.start);
+  if (!tbs || tbs.tag !== 0x30) return null;
+  const c0 = readDerElementAt(certDer, tbs.start);
+  if (!c0) return null;
+
+  const serialOffset = c0.tag === 0xa0 ? c0.end : tbs.start;
+  const serialElem = readDerElementAt(certDer, serialOffset);
+  if (!serialElem || serialElem.tag !== 0x02) return null;
+
+  const sigAlgElem = readDerElementAt(certDer, serialElem.end);
+  if (!sigAlgElem) return null;
+
+  const issuerOffset = sigAlgElem.end;
+  const issuerElem = readDerElementAt(certDer, issuerOffset);
+  if (!issuerElem || issuerElem.tag !== 0x30) return null;
+
+  const issuerTlv = certDer.subarray(issuerOffset, issuerElem.end);
+  const rawSerialVal = certDer.subarray(serialElem.start, serialElem.end);
+  const strippedRaw = stripLeadingZeroBytes(rawSerialVal);
+  const strippedExpected = stripLeadingZeroBytes(expectedSerialBytes);
+
+  let serialTlv: Uint8Array;
+  const serialMatchesExpected =
+    rawSerialVal.length > 0 &&
+    (rawSerialVal[0] & 0x80) === 0 &&
+    compareDerOctets(strippedRaw, strippedExpected) === 0;
+
+  if (serialMatchesExpected) {
+    serialTlv = certDer.subarray(serialOffset, serialElem.end);
+  } else {
+    serialTlv = derWrap(0x02, expectedSerialBytes);
   }
 
+  return { issuerTlv, serialTlv };
+}
+
+function u8ToUpperHex(bytes: Uint8Array): string {
+  const hexChars: string[] = new Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    hexChars[i] = bytes[i].toString(16).padStart(2, '0').toUpperCase();
+  }
+  return hexChars.join('');
+}
+
+function buildPAdESDetachedCmsHex(
+  identity: ExtractedIdentity,
+  part1Bytes: string | Uint8Array,
+  part2Bytes: string | Uint8Array,
+  _signDate?: Date
+): string {
+  // 1. Resolve raw DER bytes for signer cert and chain without re-serializing original certs when preserved
+  const signerCertDer =
+    identity.signerCertDer && identity.signerCertDer.length > 0
+      ? identity.signerCertDer
+      : derBinToU8(forge.asn1.toDer(forge.pki.certificateToAsn1(identity.signerCertForge)).getBytes());
+
+  const candidateCertDers: Uint8Array[] = [signerCertDer];
+  if (identity.certDers && identity.certDers.length > 0) {
+    candidateCertDers.push(...identity.certDers);
+  } else if (Array.isArray(identity.certChainForge)) {
+    for (const c of identity.certChainForge) {
+      if (!c || c === identity.signerCertForge) continue;
+      candidateCertDers.push(
+        derBinToU8(forge.asn1.toDer(forge.pki.certificateToAsn1(c)).getBytes())
+      );
+    }
+  }
+
+  const seenCertKeys = new Set<string>();
+  const uniqueCertDers: Uint8Array[] = [];
+  for (const certDer of candidateCertDers) {
+    if (!certDer || certDer.length === 0) continue;
+    let key = '';
+    for (let i = 0; i < certDer.length; i++) key += String.fromCharCode(certDer[i]);
+    if (seenCertKeys.has(key)) continue;
+    seenCertKeys.add(key);
+    uniqueCertDers.push(certDer);
+  }
+
+  // 2. Compute messageDigest (chunked over ByteRange slices) & ESSCertIDv2 hash (over exact raw DER cert)
+  const contentMd = forge.md.sha256.create();
+  updateMdChunked(contentMd, part1Bytes);
+  updateMdChunked(contentMd, part2Bytes);
+  const contentDigestBytes = derBinToU8(contentMd.digest().getBytes());
+
   const certMd = forge.md.sha256.create();
-  const certAsn1 = forge.pki.certificateToAsn1(identity.signerCertForge);
-  certMd.update(forge.asn1.toDer(certAsn1).getBytes(), 'raw');
-  const certHashBytes = certMd.digest().getBytes();
+  updateMdChunked(certMd, signerCertDer);
+  const certDigestBytes = derBinToU8(certMd.digest().getBytes());
 
-  // ETSI EN 319 142 / RFC 5035 Section 3:
-  // ESSCertIDv2 ::= SEQUENCE { hashAlgorithm DEFAULT {id-sha256}, certHash OCTET STRING }
-  // When SHA-256 is used, hashAlgorithm is omitted per RFC 5035.
-  const signingCertificateV2Asn1 = forge.asn1.create(
-    forge.asn1.Class.UNIVERSAL,
-    forge.asn1.Type.SEQUENCE,
-    true,
-    [
-      forge.asn1.create(
-        forge.asn1.Class.UNIVERSAL,
-        forge.asn1.Type.SEQUENCE,
-        true,
-        [
-          forge.asn1.create(
-            forge.asn1.Class.UNIVERSAL,
-            forge.asn1.Type.SEQUENCE,
-            true,
-            [
-              forge.asn1.create(
-                forge.asn1.Class.UNIVERSAL,
-                forge.asn1.Type.OCTETSTRING,
-                false,
-                certHashBytes
-              ),
-            ]
-          ),
-        ]
-      ),
-    ]
+  // 3. Build DER-encoded CMS OIDs and AlgorithmIdentifiers
+  const oidData = derWrap(0x06, derBinToU8(forge.asn1.oidToDer(forge.pki.oids.data).getBytes()));
+  const oidSignedData = derWrap(
+    0x06,
+    derBinToU8(forge.asn1.oidToDer(forge.pki.oids.signedData).getBytes())
+  );
+  const oidSha256 = derWrap(
+    0x06,
+    derBinToU8(forge.asn1.oidToDer(forge.pki.oids.sha256).getBytes())
+  );
+  const oidContentType = derWrap(
+    0x06,
+    derBinToU8(forge.asn1.oidToDer(forge.pki.oids.contentType).getBytes())
+  );
+  const oidMessageDigest = derWrap(
+    0x06,
+    derBinToU8(forge.asn1.oidToDer(forge.pki.oids.messageDigest).getBytes())
+  );
+  const oidSigningCertV2 = derWrap(
+    0x06,
+    derBinToU8(forge.asn1.oidToDer('1.2.840.113549.1.9.16.2.47').getBytes())
+  );
+  const oidRsaEnc = derWrap(
+    0x06,
+    derBinToU8(forge.asn1.oidToDer(forge.pki.oids.rsaEncryption).getBytes())
+  );
+  const derNull = Uint8Array.from([0x05, 0x00]);
+  const sha256AlgId = derWrap(0x30, derConcat(oidSha256, derNull));
+  const rsaAlgId = derWrap(0x30, derConcat(oidRsaEnc, derNull));
+
+  // 4. Construct PAdES-B-B signedAttrs (contentType, messageDigest, signingCertificateV2; no id-signingTime)
+  const attrContentType = derWrap(0x30, derConcat(oidContentType, derWrap(0x31, oidData)));
+  const attrMessageDigest = derWrap(
+    0x30,
+    derConcat(oidMessageDigest, derWrap(0x31, derWrap(0x04, contentDigestBytes)))
+  );
+  const essCertIdV2 = derWrap(0x30, derWrap(0x04, certDigestBytes));
+  const signingCertificateV2 = derWrap(0x30, derWrap(0x30, essCertIdV2));
+  const attrSigningCertV2 = derWrap(
+    0x30,
+    derConcat(oidSigningCertV2, derWrap(0x31, signingCertificateV2))
   );
 
-  const scv2AttrAsn1 = forge.asn1.create(
-    forge.asn1.Class.UNIVERSAL,
-    forge.asn1.Type.SEQUENCE,
-    true,
-    [
-      forge.asn1.create(
-        forge.asn1.Class.UNIVERSAL,
-        forge.asn1.Type.OID,
-        false,
-        forge.asn1.oidToDer('1.2.840.113549.1.9.16.2.47').getBytes()
-      ),
-      forge.asn1.create(
-        forge.asn1.Class.UNIVERSAL,
-        forge.asn1.Type.SET,
-        true,
-        [signingCertificateV2Asn1]
-      ),
-    ]
+  const sortedAttrs = [attrContentType, attrMessageDigest, attrSigningCertV2].sort(
+    compareDerOctets
+  );
+  const attrsContent = derConcat(...sortedAttrs);
+
+  // 5. Sign DER SET OF Attribute (0x31) ONCE with signer's RSA private key
+  const attrsSetForSigning = derWrap(0x31, attrsContent);
+  const sigMd = forge.md.sha256.create();
+  updateMdChunked(sigMd, attrsSetForSigning);
+  const signatureBytes = derBinToU8(identity.privateKeyForge.sign(sigMd));
+
+  // 6. Slice exact TBSCertificate.issuer & TBSCertificate.serialNumber bytes per RFC 5652 §10.2.4
+  const expectedSerialBytes = derBinToU8(
+    encodePositiveDerIntegerBytes(identity.signerCertForge.serialNumber)
+  );
+  const slicedIds = sliceTbsIssuerAndSerial(signerCertDer, expectedSerialBytes);
+  const issuerTlv =
+    slicedIds?.issuerTlv ||
+    derBinToU8(
+      forge.asn1
+        .toDer(forge.pki.distinguishedNameToAsn1({ attributes: identity.signerCertForge.issuer.attributes }))
+        .getBytes()
+    );
+  const serialTlv = slicedIds?.serialTlv || derWrap(0x02, expectedSerialBytes);
+
+  // 7. Assemble SignerInfo, SignedData (embedding verbatim raw cert DERs), and ContentInfo
+  const versionOne = derWrap(0x02, Uint8Array.from([1]));
+  const issuerAndSerial = derWrap(0x30, derConcat(issuerTlv, serialTlv));
+  const signedAttrsImplicit = derWrap(0xa0, attrsContent);
+  const signerInfo = derWrap(
+    0x30,
+    derConcat(
+      versionOne,
+      issuerAndSerial,
+      sha256AlgId,
+      signedAttrsImplicit,
+      rsaAlgId,
+      derWrap(0x04, signatureBytes)
+    )
   );
 
-  p7.addSigner({
-    key: identity.privateKeyForge,
-    certificate: identity.signerCertForge,
-    digestAlgorithm: forge.pki.oids.sha256,
-    authenticatedAttributes: [
-      {
-        type: forge.pki.oids.contentType,
-        value: forge.pki.oids.data,
-      },
-      {
-        type: forge.pki.oids.messageDigest,
-      },
-      // Note: ETSI EN 319 142-1 Section 6.3 (PAdES-B-B) forbids id-signingTime inside CMS signedAttrs.
-      // Claimed signing time is placed in PDF Signature Dictionary /M entry.
-    ],
-  });
-
-  // Calculate base message digest and initialize structure
-  p7.sign({ detached: true });
-
-  // Inject SigningCertificateV2 into authenticatedAttributesAsn1
-  const signer = (p7 as any).signers[0];
-  signer.authenticatedAttributesAsn1.value.push(scv2AttrAsn1);
-
-  // Sort attributes SET by DER octets per X.690 / RFC 5652 Section 5.3 rules
-  signer.authenticatedAttributesAsn1.value.sort((a: any, b: any) => {
-    const derA = forge.asn1.toDer(a).getBytes();
-    const derB = forge.asn1.toDer(b).getBytes();
-    return derA < derB ? -1 : derA > derB ? 1 : 0;
-  });
-
-  // Re-sign the complete attributes SET with the signer's RSA private key
-  const attrsSet = forge.asn1.create(
-    forge.asn1.Class.UNIVERSAL,
-    forge.asn1.Type.SET,
-    true,
-    signer.authenticatedAttributesAsn1.value
+  const certsField = derWrap(0xa0, derConcat(...uniqueCertDers));
+  const signedData = derWrap(
+    0x30,
+    derConcat(
+      versionOne,
+      derWrap(0x31, sha256AlgId),
+      derWrap(0x30, oidData),
+      certsField,
+      derWrap(0x31, signerInfo)
+    )
   );
-  const attrsDerBytes = forge.asn1.toDer(attrsSet).getBytes();
-  const md = forge.md.sha256.create();
-  md.update(attrsDerBytes, 'raw');
-  signer.signature = identity.privateKeyForge.sign(md);
+  const contentInfo = derWrap(0x30, derConcat(oidSignedData, derWrap(0xa0, signedData)));
 
-  // Rebuild signerInfos with updated authenticatedAttributes and signature
-  (p7 as any).signerInfos = [
-    forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
-      // version
-      forge.asn1.create(
-        forge.asn1.Class.UNIVERSAL,
-        forge.asn1.Type.INTEGER,
-        false,
-        forge.asn1.integerToDer(signer.version).getBytes()
-      ),
-      // issuerAndSerialNumber
-      forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
-        forge.pki.distinguishedNameToAsn1({ attributes: signer.issuer }),
-        forge.asn1.create(
-          forge.asn1.Class.UNIVERSAL,
-          forge.asn1.Type.INTEGER,
-          false,
-          forge.util.hexToBytes(signer.serialNumber)
-        ),
-      ]),
-      // digestAlgorithm
-      forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
-        forge.asn1.create(
-          forge.asn1.Class.UNIVERSAL,
-          forge.asn1.Type.OID,
-          false,
-          forge.asn1.oidToDer(signer.digestAlgorithm).getBytes()
-        ),
-        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.NULL, false, ''),
-      ]),
-      // authenticatedAttributes [0] IMPLICIT
-      signer.authenticatedAttributesAsn1,
-      // digestEncryptionAlgorithm
-      forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
-        forge.asn1.create(
-          forge.asn1.Class.UNIVERSAL,
-          forge.asn1.Type.OID,
-          false,
-          forge.asn1.oidToDer(signer.signatureAlgorithm).getBytes()
-        ),
-        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.NULL, false, ''),
-      ]),
-      // signature
-      forge.asn1.create(
-        forge.asn1.Class.UNIVERSAL,
-        forge.asn1.Type.OCTETSTRING,
-        false,
-        signer.signature
-      ),
-    ]),
-  ];
-
-  const cmsAsn1 = p7.toAsn1();
-  const cmsDer = forge.asn1.toDer(cmsAsn1);
-  return cmsDer.toHex().toUpperCase();
+  return u8ToUpperHex(contentInfo);
 }

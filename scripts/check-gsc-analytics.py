@@ -38,10 +38,14 @@ COMPLEX_QUERY_ES_RE = re.compile(
     re.IGNORECASE,
 )
 
+_PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_MICRO_TOOLS_DIR = os.environ.get(
+    "MICRO_TOOLS_DIR", os.path.join(os.path.dirname(_PROJECT_DIR), "micro-tools")
+)
 DEFAULT_SITE_URL = "sc-domain:firmarpdfcertificado.com"
 FALLBACK_SITE_URL = "https://firmarpdfcertificado.com/"
-DEFAULT_CREDS_PATH = "/data/data/com.termux/files/home/micro-tools/.gsc_credentials.json"
-ALT_CREDS_PATH = "/sdcard/Download/gen-lang-client-0695474766-bd4b18ce3951.json"
+DEFAULT_CREDS_PATH = os.environ.get("GSC_CREDS_PATH", os.path.join(_MICRO_TOOLS_DIR, ".gsc_credentials.json"))
+ALT_CREDS_PATH = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", os.path.join(_PROJECT_DIR, ".gsc_credentials.json"))
 
 
 def b64url(data: bytes) -> str:
@@ -553,14 +557,14 @@ def main():
         sys.exit(0)
 
     if args.export_lab is not None:
-        lib_dir = "/data/data/com.termux/files/home/micro-tools/scripts/lib"
+        lib_dir = os.path.join(_MICRO_TOOLS_DIR, "scripts", "lib")
         if lib_dir not in sys.path:
             sys.path.insert(0, lib_dir)
         from gsc_lab_export import export_gsc_lab
 
         if args.export_lab == "AUTO":
             today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-            out_dir = os.path.join("/data/data/com.termux/files/home/firmarpdfcertificado/baselines", today_str, "lab_export")
+            out_dir = os.path.join(_PROJECT_DIR, "baselines", today_str, "lab_export")
         else:
             out_dir = args.export_lab
         export_gsc_lab(query_search_analytics, token, site_url, out_dir)

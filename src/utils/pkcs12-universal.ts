@@ -15,11 +15,22 @@
  */
 import forge from 'node-forge';
 
+export interface UniversalPkcs12Options {
+  allowMissingPrivateKey?: boolean;
+}
+
 export interface UniversalPkcs12Result {
   certs: forge.pki.Certificate[];
-  privateKey: forge.pki.rsa.PrivateKey;
+  certDers: Uint8Array[];
+  privateKey: forge.pki.rsa.PrivateKey | null;
   engine: 'forge-legacy' | 'webcrypto-pbes2';
   integrity: 'verified' | 'unverified';
+}
+
+const certRawDerMap = new WeakMap<forge.pki.Certificate, Uint8Array>();
+
+export function getCertificateRawDer(cert: forge.pki.Certificate): Uint8Array | null {
+  return certRawDerMap.get(cert) || null;
 }
 
 export interface PBMAC1Parameters {
@@ -46,12 +57,18 @@ const OID = {
   keyBag: '1.2.840.113549.1.12.10.1.1',
   pkcs8ShroudedKeyBag: '1.2.840.113549.1.12.10.1.2',
   certBag: '1.2.840.113549.1.12.10.1.3',
+  safeContentsBag: '1.2.840.113549.1.12.10.1.6',
   x509Certificate: '1.2.840.113549.1.9.22.1',
   hmacWithSHA1: '1.2.840.113549.2.7',
   hmacWithSHA224: '1.2.840.113549.2.8',
   hmacWithSHA256: '1.2.840.113549.2.9',
   hmacWithSHA384: '1.2.840.113549.2.10',
   hmacWithSHA512: '1.2.840.113549.2.11',
+  sha1: '1.3.14.3.2.26',
+  sha256: '2.16.840.1.101.3.4.2.1',
+  sha384: '2.16.840.1.101.3.4.2.2',
+  sha512: '2.16.840.1.101.3.4.2.3',
+  md5: '1.2.840.113549.2.5',
 };
 
 function getOctetStringBytes(node: any): string {
@@ -82,7 +99,18 @@ function uint8ArrayToBinaryString(arr: Uint8Array): string {
 }
 
 function asn1IntToNumber(node: any): number {
-  if (!node || !node.value) return 0;
+  if (
+    !node ||
+    node.tagClass !== forge.asn1.Class.UNIVERSAL ||
+    node.type !== forge.asn1.Type.INTEGER ||
+    typeof node.value !== 'string' ||
+    node.value.length === 0
+  ) {
+    return 0;
+  }
+  if ((node.value.charCodeAt(0) & 0x80) !== 0) {
+    return -1;
+  }
   return parseInt(forge.util.bytesToHex(node.value), 16);
 }
 
@@ -126,12 +154,12 @@ export async function verifyPBMAC1(
     expectedMac,
   } = params;
 
-  if (!Number.isSafeInteger(iterations) || iterations < 1) {
+  if (iterations < 1 || Number.isNaN(iterations)) {
     throw new Error('INVALID_PBKDF2_ITERATIONS: Iteraciones PBKDF2 inválidas.');
   }
 
   // Safety ceiling calibrated for mobile / web workers
-  if (iterations > 1_000_000) {
+  if (!Number.isSafeInteger(iterations) || iterations > 1_000_000) {
     throw new Error('PBKDF2_RESOURCE_LIMIT: Las iteraciones exceden el límite de seguridad (1.000.000).');
   }
 
@@ -189,8 +217,12 @@ export async function verifyPBMAC1(
 }
 
 function parsePBMAC1Parameters(macDigestInfo: any): PBMAC1Parameters {
-  const algId = macDigestInfo.value[0];
-  const expectedMac = binaryStringToUint8Array(getOctetStringBytes(macDigestInfo.value[1]));
+  const algId = macDigestInfo?.value?.[0];
+  const expectedMacNode = macDigestInfo?.value?.[1];
+  if (!algId || !Array.isArray(algId.value) || !isValidOctetStringNode(expectedMacNode)) {
+    throw new Error('ASN1_PARSE_FAILED: Estructura DigestInfo de PBMAC1 malformada.');
+  }
+  const expectedMac = binaryStringToUint8Array(getOctetStringBytes(expectedMacNode));
 
   const pbmac1ParamsSeq = algId.value[1];
   if (!pbmac1ParamsSeq || !Array.isArray(pbmac1ParamsSeq.value) || pbmac1ParamsSeq.value.length < 2) {
@@ -199,6 +231,24 @@ function parsePBMAC1Parameters(macDigestInfo: any): PBMAC1Parameters {
 
   const kdfSeq = pbmac1ParamsSeq.value[0];
   const macSchemeSeq = pbmac1ParamsSeq.value[1];
+  if (
+    !kdfSeq ||
+    !Array.isArray(kdfSeq.value) ||
+    kdfSeq.value.length < 2 ||
+    kdfSeq.value[0]?.type !== forge.asn1.Type.OID ||
+    typeof kdfSeq.value[0]?.value !== 'string'
+  ) {
+    throw new Error('ASN1_PARSE_FAILED: Identificador KDF de PBMAC1 malformado.');
+  }
+  if (
+    !macSchemeSeq ||
+    !Array.isArray(macSchemeSeq.value) ||
+    macSchemeSeq.value.length < 1 ||
+    macSchemeSeq.value[0]?.type !== forge.asn1.Type.OID ||
+    typeof macSchemeSeq.value[0]?.value !== 'string'
+  ) {
+    throw new Error('ASN1_PARSE_FAILED: Esquema MAC de PBMAC1 malformado.');
+  }
 
   const kdfOid = forge.asn1.derToOid(kdfSeq.value[0].value);
   if (kdfOid !== OID.pkcs5PBKDF2) {
@@ -247,6 +297,14 @@ function parsePBMAC1Parameters(macDigestInfo: any): PBMAC1Parameters {
   let pbkdf2Prf: 'SHA-256' | 'SHA-384' | 'SHA-512';
   if (pbkdf2Params.value.length > 3 && pbkdf2Params.value[3]) {
     const prfSeq = pbkdf2Params.value[3];
+    if (
+      !Array.isArray(prfSeq.value) ||
+      !prfSeq.value[0] ||
+      prfSeq.value[0].type !== forge.asn1.Type.OID ||
+      typeof prfSeq.value[0].value !== 'string'
+    ) {
+      throw new Error('ASN1_PARSE_FAILED: Algoritmo PRF de PBKDF2 en PBMAC1 malformado.');
+    }
     const prfOid = forge.asn1.derToOid(prfSeq.value[0].value);
     if (prfOid === OID.hmacWithSHA256) pbkdf2Prf = 'SHA-256';
     else if (prfOid === OID.hmacWithSHA384) pbkdf2Prf = 'SHA-384';
@@ -283,23 +341,298 @@ function parsePBMAC1Parameters(macDigestInfo: any): PBMAC1Parameters {
   };
 }
 
+const MAX_PBKDF2_ITERATIONS = 1_000_000;
+const MAX_SYNC_JS_PBE_ITERATIONS = 200_000;
+
+/**
+ * Standard PKCS#12 (RFC 7292) Outer MAC Verification with WebCrypto / constant-work compare.
+ * Fails closed on unsupported MAC algorithms, invalid iteration counts, or MAC mismatches.
+ */
+async function verifyStandardPkcs12Mac(
+  macDataNode: any,
+  authSafeBytes: Uint8Array,
+  password: string
+): Promise<boolean> {
+  if (!macDataNode || !Array.isArray(macDataNode.value) || macDataNode.value.length < 2) {
+    throw new Error('MAC_VERIFICATION_FAILED: Estructura MacData de PKCS#12 incompleta o inválida.');
+  }
+
+  const macDigestInfo = macDataNode.value[0];
+  const algId = macDigestInfo?.value?.[0];
+  const oidNode = algId?.value?.[0];
+  const expectedMacNode = macDigestInfo?.value?.[1];
+  const macSaltNode = macDataNode.value[1];
+
+  if (
+    !oidNode ||
+    typeof oidNode.value !== 'string' ||
+    !expectedMacNode ||
+    expectedMacNode.tagClass !== forge.asn1.Class.UNIVERSAL ||
+    expectedMacNode.type !== forge.asn1.Type.OCTETSTRING ||
+    !macSaltNode ||
+    macSaltNode.tagClass !== forge.asn1.Class.UNIVERSAL ||
+    macSaltNode.type !== forge.asn1.Type.OCTETSTRING
+  ) {
+    throw new Error('MAC_VERIFICATION_FAILED: Campos MacData malformados en el archivo PKCS#12.');
+  }
+
+  const macAlgOid = forge.asn1.derToOid(oidNode.value);
+  const expectedMac = binaryStringToUint8Array(getOctetStringBytes(expectedMacNode));
+  const macSaltStr = getOctetStringBytes(macSaltNode);
+
+  let iterations = 1;
+  if (macDataNode.value.length > 2 && macDataNode.value[2]) {
+    const iterNode = macDataNode.value[2];
+    if (
+      iterNode.tagClass !== forge.asn1.Class.UNIVERSAL ||
+      iterNode.type !== forge.asn1.Type.INTEGER
+    ) {
+      throw new Error('MAC_VERIFICATION_FAILED: Parámetro de iteraciones MAC inválido.');
+    }
+    iterations = asn1IntToNumber(iterNode);
+  }
+
+  if (iterations < 1 || Number.isNaN(iterations)) {
+    throw new Error('MAC_VERIFICATION_FAILED: Conteo de iteraciones MAC inválido (< 1).');
+  }
+  if (!Number.isSafeInteger(iterations) || iterations > MAX_SYNC_JS_PBE_ITERATIONS) {
+    throw new Error(
+      `PBKDF2_RESOURCE_LIMIT: Las iteraciones MAC exceden el límite de seguridad (${MAX_SYNC_JS_PBE_ITERATIONS.toLocaleString('es-ES')}).`
+    );
+  }
+
+  const macSpecMap: Record<
+    string,
+    { keyBytes: number; webCryptoHash: 'SHA-1' | 'SHA-256' | 'SHA-384' | 'SHA-512' | null; md: () => forge.md.MessageDigest }
+  > = {
+    [OID.sha1]: { keyBytes: 20, webCryptoHash: 'SHA-1', md: forge.md.sha1.create },
+    [OID.sha256]: { keyBytes: 32, webCryptoHash: 'SHA-256', md: forge.md.sha256.create },
+    [OID.sha384]: { keyBytes: 48, webCryptoHash: 'SHA-384', md: forge.md.sha384.create },
+    [OID.sha512]: { keyBytes: 64, webCryptoHash: 'SHA-512', md: forge.md.sha512.create },
+    [OID.md5]: { keyBytes: 16, webCryptoHash: null, md: forge.md.md5.create },
+  };
+
+  const spec = macSpecMap[macAlgOid];
+  if (!spec) {
+    throw new Error(`MAC_VERIFICATION_FAILED: Algoritmo MAC PKCS#12 no soportado (${macAlgOid}).`);
+  }
+
+  const macKeyBuf = (forge.pkcs12 as any).generateKey(
+    password,
+    forge.util.createBuffer(macSaltStr),
+    3,
+    iterations,
+    spec.keyBytes,
+    spec.md()
+  );
+
+  let calculatedMac: Uint8Array;
+  if (spec.webCryptoHash) {
+    const subtle = getSubtleCrypto();
+    const macKeyBytes = binaryStringToUint8Array(macKeyBuf.getBytes());
+    const hmacKey = await subtle.importKey(
+      'raw',
+      macKeyBytes,
+      { name: 'HMAC', hash: spec.webCryptoHash },
+      false,
+      ['sign']
+    );
+    calculatedMac = new Uint8Array(await subtle.sign('HMAC', hmacKey, authSafeBytes));
+  } else {
+    const hmac = forge.hmac.create();
+    hmac.start(spec.md(), macKeyBuf);
+    hmac.update(uint8ArrayToBinaryString(authSafeBytes));
+    calculatedMac = binaryStringToUint8Array(hmac.getMac().getBytes());
+  }
+
+  return constantWorkEqual(calculatedMac, expectedMac);
+}
+
+function extractSafePbkdf2IterationCount(algSeq: any): number {
+  if (!algSeq || !Array.isArray(algSeq.value) || algSeq.value.length < 2) {
+    throw new Error('ASN1_PARSE_FAILED: Parámetros PBES2 incompletos.');
+  }
+  const kdfSeq = algSeq.value[0];
+  const kdfOid = kdfSeq?.value?.[0]?.value ? forge.asn1.derToOid(kdfSeq.value[0].value) : '';
+  if (kdfOid !== OID.pkcs5PBKDF2) {
+    throw new Error(`UNSUPPORTED_KDF: Algoritmo KDF no soportado: ${kdfOid}`);
+  }
+  const pbkdf2Params = kdfSeq.value[1];
+  if (!pbkdf2Params || !Array.isArray(pbkdf2Params.value) || pbkdf2Params.value.length < 2) {
+    throw new Error('ASN1_PARSE_FAILED: Parámetros PBKDF2 ausentes en PBES2.');
+  }
+  const iterNode = pbkdf2Params.value[1];
+  if (
+    !iterNode ||
+    iterNode.tagClass !== forge.asn1.Class.UNIVERSAL ||
+    iterNode.type !== forge.asn1.Type.INTEGER
+  ) {
+    throw new Error('ASN1_PARSE_FAILED: Parámetro iterationCount inválido en PBES2 PBKDF2.');
+  }
+  const iterCount = asn1IntToNumber(iterNode);
+  if (iterCount < 1 || Number.isNaN(iterCount)) {
+    throw new Error('INVALID_PBKDF2_ITERATIONS: Iteraciones PBKDF2 inválidas en PBES2.');
+  }
+  const encOidNode = algSeq.value[1]?.value?.[0];
+  const isSyncLegacy3Des =
+    encOidNode?.type === forge.asn1.Type.OID &&
+    typeof encOidNode.value === 'string' &&
+    forge.asn1.derToOid(encOidNode.value) === OID.desEDE3CBC;
+  const maxIter = isSyncLegacy3Des ? MAX_SYNC_JS_PBE_ITERATIONS : MAX_PBKDF2_ITERATIONS;
+  if (!Number.isSafeInteger(iterCount) || iterCount > maxIter) {
+    throw new Error(
+      `PBKDF2_RESOURCE_LIMIT: Las iteraciones PBES2 exceden el límite de seguridad (${maxIter.toLocaleString('es-ES')}).`
+    );
+  }
+  return iterCount;
+}
+
+function extractSafeLegacyPbeIterationCount(paramsSeq: any): number {
+  if (!paramsSeq || paramsSeq.type !== forge.asn1.Type.SEQUENCE || !Array.isArray(paramsSeq.value) || paramsSeq.value.length < 2) {
+    throw new Error('ASN1_PARSE_FAILED: Parámetros PBE heredados (pkcs-12PbeParams) incompletos.');
+  }
+  const iterNode = paramsSeq.value[1];
+  if (
+    !iterNode ||
+    iterNode.tagClass !== forge.asn1.Class.UNIVERSAL ||
+    iterNode.type !== forge.asn1.Type.INTEGER
+  ) {
+    throw new Error('ASN1_PARSE_FAILED: Parámetro iterations inválido en PBE heredado.');
+  }
+  const iterCount = asn1IntToNumber(iterNode);
+  if (iterCount < 1 || Number.isNaN(iterCount)) {
+    throw new Error('INVALID_PBKDF2_ITERATIONS: Iteraciones PBE heredadas inválidas (< 1).');
+  }
+  if (!Number.isSafeInteger(iterCount) || iterCount > MAX_SYNC_JS_PBE_ITERATIONS) {
+    throw new Error(
+      `PBKDF2_RESOURCE_LIMIT: Las iteraciones PBE heredadas exceden el límite de seguridad (${MAX_SYNC_JS_PBE_ITERATIONS.toLocaleString('es-ES')}).`
+    );
+  }
+  return iterCount;
+}
+
+function enforceAlgNodeIterationCeiling(algNode: any): void {
+  if (!algNode?.value?.[0] || algNode.value[0].type !== forge.asn1.Type.OID || typeof algNode.value[0].value !== 'string') {
+    return;
+  }
+  const algOid = forge.asn1.derToOid(algNode.value[0].value);
+  if (algOid === OID.pkcs5PBES2) {
+    extractSafePbkdf2IterationCount(algNode.value[1]);
+  } else {
+    extractSafeLegacyPbeIterationCount(algNode.value[1]);
+  }
+}
+
+function enforceSafeBagIterationCeiling(bags: any[], depth = 0): void {
+  if (!Array.isArray(bags) || depth > 16) return;
+  for (const bag of bags) {
+    if (!bag?.value?.[0] || typeof bag.value[0].value !== 'string') continue;
+    const bagOid = forge.asn1.derToOid(bag.value[0].value);
+    if (bagOid === OID.pkcs8ShroudedKeyBag) {
+      const epki = bag.value?.[1]?.value?.[0];
+      enforceAlgNodeIterationCeiling(epki?.value?.[0]);
+    } else if (bagOid === OID.safeContentsBag) {
+      const nestedBags = bag.value?.[1]?.value?.[0]?.value;
+      enforceSafeBagIterationCeiling(nestedBags, depth + 1);
+    }
+  }
+}
+
+/**
+ * Pre-scans unencrypted AuthenticatedSafe and SafeBag PBES2/PBKDF2 and legacy pkcs-12PbeParams
+ * parameter blocks before invoking node-forge so oversized iteration counts fail immediately without CPU hangs.
+ */
+function enforceAuthSafeIterationCeiling(authSafeCI: any): void {
+  const authSafeBytes = getOctetStringBytes(authSafeCI?.value?.[1]?.value?.[0]);
+  if (!authSafeBytes) return;
+  let authSafeAsn1: any;
+  try {
+    authSafeAsn1 = forge.asn1.fromDer(forge.util.createBuffer(authSafeBytes));
+  } catch {
+    return;
+  }
+  if (!authSafeAsn1 || !Array.isArray(authSafeAsn1.value)) return;
+
+  for (const ci of authSafeAsn1.value) {
+    if (!ci?.value?.[0] || typeof ci.value[0].value !== 'string') continue;
+    const contentTypeOid = forge.asn1.derToOid(ci.value[0].value);
+    if (contentTypeOid === OID.encryptedData) {
+      const encInfo = ci.value?.[1]?.value?.[0]?.value?.[1];
+      enforceAlgNodeIterationCeiling(encInfo?.value?.[1]);
+    } else if (contentTypeOid === OID.data) {
+      const dataBytes = getOctetStringBytes(ci.value?.[1]?.value?.[0]);
+      if (!dataBytes) continue;
+      let scAsn1: any;
+      try {
+        scAsn1 = forge.asn1.fromDer(forge.util.createBuffer(dataBytes));
+      } catch {
+        continue;
+      }
+      if (scAsn1 && Array.isArray(scAsn1.value)) {
+        enforceSafeBagIterationCeiling(scAsn1.value);
+      }
+    }
+  }
+}
+
+function isValidOctetStringNode(node: any, depth = 0): boolean {
+  if (
+    !node ||
+    depth > 16 ||
+    node.tagClass !== forge.asn1.Class.UNIVERSAL ||
+    node.type !== forge.asn1.Type.OCTETSTRING
+  ) {
+    return false;
+  }
+  if (typeof node.value === 'string') return true;
+  if (Array.isArray(node.value)) {
+    return node.value.every((child: any) => isValidOctetStringNode(child, depth + 1));
+  }
+  return false;
+}
+
 async function decryptPBES2WithWebCrypto(
   algSeq: any,
   ciphertext: Uint8Array,
   password: string
 ): Promise<Uint8Array> {
+  if (
+    !algSeq ||
+    algSeq.type !== forge.asn1.Type.SEQUENCE ||
+    !Array.isArray(algSeq.value) ||
+    algSeq.value.length < 2
+  ) {
+    throw new Error('ASN1_PARSE_FAILED: Parámetros PBES2 inválidos o incompletos.');
+  }
+
+  const iterCount = extractSafePbkdf2IterationCount(algSeq);
   const kdfSeq = algSeq.value[0];
   const encSchemeSeq = algSeq.value[1];
 
-  const kdfOid = forge.asn1.derToOid(kdfSeq.value[0].value);
-  if (kdfOid !== OID.pkcs5PBKDF2) {
-    throw new Error(`UNSUPPORTED_KDF: Algoritmo KDF no soportado: ${kdfOid}`);
+  if (
+    !kdfSeq ||
+    kdfSeq.type !== forge.asn1.Type.SEQUENCE ||
+    !Array.isArray(kdfSeq.value) ||
+    kdfSeq.value.length < 2
+  ) {
+    throw new Error('ASN1_PARSE_FAILED: Secuencia KDF PBES2 inválida.');
   }
 
   const pbkdf2Params = kdfSeq.value[1];
-  const salt = binaryStringToUint8Array(getOctetStringBytes(pbkdf2Params.value[0]));
-  const iterBytes = pbkdf2Params.value[1].value;
-  const iterCount = forge.util.createBuffer(iterBytes).getInt(iterBytes.length * 8);
+  if (
+    !pbkdf2Params ||
+    pbkdf2Params.type !== forge.asn1.Type.SEQUENCE ||
+    !Array.isArray(pbkdf2Params.value) ||
+    pbkdf2Params.value.length < 2
+  ) {
+    throw new Error('ASN1_PARSE_FAILED: Parámetros PBKDF2 inválidos en PBES2.');
+  }
+
+  const saltNode = pbkdf2Params.value[0];
+  if (!isValidOctetStringNode(saltNode)) {
+    throw new Error('ASN1_PARSE_FAILED: El salt PBKDF2 debe ser un OCTET STRING explícito.');
+  }
+  const salt = binaryStringToUint8Array(getOctetStringBytes(saltNode));
 
   let prfHash = 'SHA-1';
   let keyLengthBits = 256;
@@ -313,18 +646,41 @@ async function decryptPBES2WithWebCrypto(
         else if (prfOid === OID.hmacWithSHA384) prfHash = 'SHA-384';
         else if (prfOid === OID.hmacWithSHA512) prfHash = 'SHA-512';
         else if (prfOid === OID.hmacWithSHA1) prfHash = 'SHA-1';
+        else {
+          throw new Error(`UNSUPPORTED_PRF: PRF de PBKDF2 no soportado (${prfOid}).`);
+        }
       }
     }
   }
 
-  const encOid = forge.asn1.derToOid(encSchemeSeq.value[0].value);
-  const iv = binaryStringToUint8Array(getOctetStringBytes(encSchemeSeq.value[1]));
+  if (
+    !encSchemeSeq ||
+    encSchemeSeq.type !== forge.asn1.Type.SEQUENCE ||
+    !Array.isArray(encSchemeSeq.value) ||
+    encSchemeSeq.value.length < 2 ||
+    encSchemeSeq.value[0]?.type !== forge.asn1.Type.OID ||
+    typeof encSchemeSeq.value[0]?.value !== 'string'
+  ) {
+    throw new Error('ASN1_PARSE_FAILED: Esquema de cifrado PBES2 inválido o incompleto.');
+  }
 
-  if (encOid === OID.aes256CBC) keyLengthBits = 256;
-  else if (encOid === OID.aes192CBC) keyLengthBits = 192;
-  else if (encOid === OID.aes128CBC) keyLengthBits = 128;
-  else if (encOid === OID.desEDE3CBC) {
-    // 3DES inside PBES2 fallback to forge with explicit PRF mapping
+  const encOid = forge.asn1.derToOid(encSchemeSeq.value[0].value);
+  const ivNode = encSchemeSeq.value[1];
+  if (!isValidOctetStringNode(ivNode)) {
+    throw new Error('ASN1_PARSE_FAILED: Vector de inicialización (IV) PBES2 inválido.');
+  }
+  const iv = binaryStringToUint8Array(getOctetStringBytes(ivNode));
+
+  if (encOid === OID.aes256CBC || encOid === OID.aes192CBC || encOid === OID.aes128CBC) {
+    if (iv.length !== 16) {
+      throw new Error(`ASN1_PARSE_FAILED: Longitud de IV inválida para AES-CBC (${iv.length} bytes; se requieren 16).`);
+    }
+    keyLengthBits = encOid === OID.aes256CBC ? 256 : encOid === OID.aes192CBC ? 192 : 128;
+  } else if (encOid === OID.desEDE3CBC) {
+    if (iv.length !== 8) {
+      throw new Error(`ASN1_PARSE_FAILED: Longitud de IV inválida para 3DES-CBC (${iv.length} bytes; se requieren 8).`);
+    }
+    // 3DES inside PBES2 fallback to forge with explicit PRF mapping and UTF-8 + binary-string inputs
     const mdMap: Record<string, () => forge.md.MessageDigest> = {
       'SHA-1': forge.md.sha1.create,
       'SHA-256': forge.md.sha256.create,
@@ -337,8 +693,8 @@ async function decryptPBES2WithWebCrypto(
     }
     const md = mdFactory();
     const dk = forge.pkcs5.pbkdf2(
-      password,
-      forge.util.createBuffer(uint8ArrayToBinaryString(salt)),
+      forge.util.encodeUtf8(password),
+      uint8ArrayToBinaryString(salt),
       iterCount,
       24,
       md
@@ -403,121 +759,317 @@ function matchesCertificate(cert: forge.pki.Certificate, privateKey: forge.pki.r
 }
 
 /**
+ * Pairs all extracted keys against all extracted certificates, preferring currently valid
+ * non-CA certificates before falling back to expired/future matching pairs.
+ */
+function selectBestKeyAndCertChain(
+  certs: forge.pki.Certificate[],
+  privateKeys: forge.pki.rsa.PrivateKey[],
+  allowMissingPrivateKey = false
+): { certs: forge.pki.Certificate[]; certDers: Uint8Array[]; privateKey: forge.pki.rsa.PrivateKey | null } {
+  const resolveCertDers = (orderedCerts: forge.pki.Certificate[]): Uint8Array[] =>
+    orderedCerts.map(
+      (cert) =>
+        certRawDerMap.get(cert) ||
+        binaryStringToUint8Array(forge.asn1.toDer(forge.pki.certificateToAsn1(cert)).getBytes())
+    );
+
+  if (certs.length === 0 || (!allowMissingPrivateKey && privateKeys.length === 0)) {
+    throw new Error(
+      allowMissingPrivateKey
+        ? 'INCOMPLETE_PKCS12_CREDENTIALS: El archivo debe contener al menos un certificado X.509.'
+        : 'INCOMPLETE_PKCS12_CREDENTIALS: El archivo debe contener al menos un certificado X.509 y una clave privada.'
+    );
+  }
+
+  const now = new Date();
+  if (privateKeys.length === 0 && allowMissingPrivateKey) {
+    const scoredCerts = certs.map((cert) => {
+      const isValidNow = now >= cert.validity.notBefore && now <= cert.validity.notAfter;
+      const bc = cert.getExtension('basicConstraints') as any;
+      const isEndEntity = !bc || !bc.cA;
+      return {
+        cert,
+        score: (isValidNow ? 4 : 0) + (isEndEntity ? 2 : 0),
+        notAfterMs: cert.validity.notAfter ? cert.validity.notAfter.getTime() : 0,
+      };
+    });
+    scoredCerts.sort((a, b) => (b.score !== a.score ? b.score - a.score : b.notAfterMs - a.notAfterMs));
+    const ordered = scoredCerts.map((s) => s.cert);
+    return { certs: ordered, certDers: resolveCertDers(ordered), privateKey: null };
+  }
+
+  const candidates: Array<{
+    privateKey: forge.pki.rsa.PrivateKey;
+    cert: forge.pki.Certificate;
+    score: number;
+    notAfterMs: number;
+  }> = [];
+
+  for (const privateKey of privateKeys) {
+    for (const cert of certs) {
+      if (!matchesCertificate(cert, privateKey)) continue;
+      const isValidNow = now >= cert.validity.notBefore && now <= cert.validity.notAfter;
+      const bc = cert.getExtension('basicConstraints') as any;
+      const isEndEntity = !bc || !bc.cA;
+      const score = (isValidNow ? 4 : 0) + (isEndEntity ? 2 : 0);
+      candidates.push({
+        privateKey,
+        cert,
+        score,
+        notAfterMs: cert.validity.notAfter ? cert.validity.notAfter.getTime() : 0,
+      });
+    }
+  }
+
+  if (candidates.length === 0) {
+    throw new Error('CERTIFICATE_KEY_MISMATCH: La clave privada extraída no coincide con ningún certificado en el archivo .p12.');
+  }
+
+  candidates.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return b.notAfterMs - a.notAfterMs;
+  });
+
+  const best = candidates[0];
+  const orderedCerts = [best.cert, ...certs.filter((c) => c !== best.cert)];
+  return { certs: orderedCerts, certDers: resolveCertDers(orderedCerts), privateKey: best.privateKey };
+}
+
+function flattenSafeBags(bags: any[], out: any[], depth = 0): void {
+  if (!Array.isArray(bags) || depth > 16) return;
+  for (const bag of bags) {
+    if (!bag?.value?.[0] || typeof bag.value[0].value !== 'string') continue;
+    const bagOid = forge.asn1.derToOid(bag.value[0].value);
+    if (bagOid === OID.safeContentsBag) {
+      const nested = bag.value?.[1]?.value?.[0]?.value;
+      flattenSafeBags(nested, out, depth + 1);
+    } else {
+      out.push(bag);
+    }
+  }
+}
+
+function parseRsaPrivateKeyFromPkcs8Asn1(pkAsn1: any): forge.pki.rsa.PrivateKey {
+  const algOidNode = pkAsn1?.value?.[1]?.value?.[0];
+  if (algOidNode?.type === forge.asn1.Type.OID && typeof algOidNode.value === 'string') {
+    const keyAlgOid = forge.asn1.derToOid(algOidNode.value);
+    if (keyAlgOid !== '1.2.840.113549.1.1.1') {
+      const algLabel =
+        keyAlgOid === '1.2.840.10045.2.1'
+          ? 'ECDSA'
+          : keyAlgOid === '1.3.101.112'
+            ? 'Ed25519'
+            : keyAlgOid === '1.2.840.10040.4.1'
+              ? 'DSA'
+              : keyAlgOid;
+      throw new Error(
+        `UNSUPPORTED_KEY_ALGORITHM: Certificado con clave ${algLabel} (${keyAlgOid}) no soportado. La firma local requiere certificado RSA.`
+      );
+    }
+  }
+  try {
+    return forge.pki.privateKeyFromAsn1(pkAsn1) as forge.pki.rsa.PrivateKey;
+  } catch (err: any) {
+    const msg = String(err?.message || '');
+    if (/RSAPrivateKey|ECPrivateKey|OID is not RSA/i.test(msg)) {
+      throw new Error(
+        'UNSUPPORTED_KEY_ALGORITHM: La clave privada del certificado no utiliza algoritmo RSA compatible con la firma PAdES local.'
+      );
+    }
+    throw new Error(`CORRUPT_FILE: No se pudo leer la clave privada del certificado (${msg}).`);
+  }
+}
+
+/**
  * Unpacks and decrypts SafeBags from the AuthenticatedSafe structure
  */
 async function unpackAuthenticatedSafe(
   authSafeCI: any,
-  password: string
-): Promise<{ certs: forge.pki.Certificate[]; privateKey: forge.pki.rsa.PrivateKey }> {
+  password: string,
+  macVerified = true,
+  allowMissingPrivateKey = false
+): Promise<{
+  certs: forge.pki.Certificate[];
+  certDers: Uint8Array[];
+  privateKey: forge.pki.rsa.PrivateKey | null;
+  usedWebCrypto: boolean;
+}> {
   const authSafeBytes = getOctetStringBytes(authSafeCI.value[1].value[0]);
-  const authSafeAsn1 = forge.asn1.fromDer(forge.util.createBuffer(authSafeBytes));
+  const authSafeAsn1 = forge.asn1.fromDer(forge.util.createBuffer(authSafeBytes), { strict: false });
+  if (!authSafeAsn1 || !Array.isArray(authSafeAsn1.value)) {
+    throw new Error('CORRUPT_FILE: Estructura AuthenticatedSafe de PKCS#12 inválida.');
+  }
 
   const allSafeBags: any[] = [];
+  let usedWebCrypto = false;
 
   for (const ci of authSafeAsn1.value) {
+    if (!ci?.value?.[0] || typeof ci.value[0].value !== 'string') continue;
     const contentTypeOid = forge.asn1.derToOid(ci.value[0].value);
 
     if (contentTypeOid === OID.data) {
-      const dataBytes = getOctetStringBytes(ci.value[1].value[0]);
-      const scAsn1 = forge.asn1.fromDer(forge.util.createBuffer(dataBytes));
+      const dataBytes = getOctetStringBytes(ci.value?.[1]?.value?.[0]);
+      if (!dataBytes) continue;
+      const scAsn1 = forge.asn1.fromDer(forge.util.createBuffer(dataBytes), { strict: false });
       if (Array.isArray(scAsn1.value)) {
-        allSafeBags.push(...scAsn1.value);
+        flattenSafeBags(scAsn1.value, allSafeBags);
       }
     } else if (contentTypeOid === OID.encryptedData) {
-      const encData = ci.value[1].value[0];
-      const encInfo = encData.value[1];
-      const encAlgOid = forge.asn1.derToOid(encInfo.value[1].value[0].value);
+      const encData = ci.value?.[1]?.value?.[0];
+      const encInfo = encData?.value?.[1];
+      const encAlgNode = encInfo?.value?.[1];
+      if (!encAlgNode?.value?.[0]?.value || !encInfo?.value?.[2]) {
+        throw new Error('CORRUPT_FILE: Estructura EncryptedData de PKCS#12 inválida.');
+      }
+      const encAlgOid = forge.asn1.derToOid(encAlgNode.value[0].value);
       const ciphertextStr = getOctetStringBytes(encInfo.value[2]);
       const ciphertext = binaryStringToUint8Array(ciphertextStr);
 
       let decryptedBytes: Uint8Array;
       if (encAlgOid === OID.pkcs5PBES2) {
+        usedWebCrypto = true;
         decryptedBytes = await decryptPBES2WithWebCrypto(
-          encInfo.value[1].value[1],
+          encAlgNode.value[1],
           ciphertext,
           password
         );
       } else {
-        const cipher = (forge.pki as any).pbe.getCipher(
-          encAlgOid,
-          encInfo.value[1].value[1],
-          password
-        );
+        extractSafeLegacyPbeIterationCount(encAlgNode.value[1]);
+        let cipher: any;
+        try {
+          cipher = (forge.pki as any).pbe.getCipher(
+            encAlgOid,
+            encAlgNode.value[1],
+            password
+          );
+        } catch {
+          cipher = null;
+        }
+        if (!cipher) {
+          throw new Error(`UNSUPPORTED_PBE_ALGORITHM: Algoritmo PBE no soportado en SafeContents (${encAlgOid}).`);
+        }
         cipher.update(forge.util.createBuffer(uint8ArrayToBinaryString(ciphertext)));
         if (!cipher.finish()) {
-          throw new Error('Error al desencriptar SafeContents PKCS#12.');
+          throw new Error('Contraseña del certificado incorrecta o error al desencriptar SafeContents PKCS#12.');
         }
         decryptedBytes = binaryStringToUint8Array(cipher.output.getBytes());
       }
 
-      const scAsn1 = forge.asn1.fromDer(
-        forge.util.createBuffer(uint8ArrayToBinaryString(decryptedBytes))
-      );
+      let scAsn1: any;
+      try {
+        scAsn1 = forge.asn1.fromDer(
+          forge.util.createBuffer(uint8ArrayToBinaryString(decryptedBytes)),
+          { strict: false }
+        );
+      } catch {
+        throw new Error(
+          macVerified
+            ? 'CORRUPT_FILE: Contenido SafeContents PKCS#12 dañado tras desencriptar.'
+            : 'Contraseña del certificado incorrecta o SafeContents PKCS#12 dañado.'
+        );
+      }
       if (Array.isArray(scAsn1.value)) {
-        allSafeBags.push(...scAsn1.value);
+        flattenSafeBags(scAsn1.value, allSafeBags);
       }
     }
   }
 
-  let privateKey: forge.pki.rsa.PrivateKey | null = null;
+  const privateKeys: forge.pki.rsa.PrivateKey[] = [];
   const certs: forge.pki.Certificate[] = [];
+  let sawUnsupportedCertAlgorithm = false;
+  let firstUnsupportedKeyError: Error | null = null;
+
+  const tryCollectPrivateKey = (pkAsn1: any) => {
+    try {
+      privateKeys.push(parseRsaPrivateKeyFromPkcs8Asn1(pkAsn1));
+    } catch (keyErr: any) {
+      if (String(keyErr?.message || '').startsWith('UNSUPPORTED_KEY_ALGORITHM:')) {
+        if (!firstUnsupportedKeyError) firstUnsupportedKeyError = keyErr;
+        return;
+      }
+      throw keyErr;
+    }
+  };
 
   for (const bag of allSafeBags) {
-    if (!bag.value || !bag.value[0]) continue;
+    if (!bag?.value?.[0] || typeof bag.value[0].value !== 'string') continue;
     const bagOid = forge.asn1.derToOid(bag.value[0].value);
 
     if (bagOid === OID.certBag) {
-      const certSeq = bag.value[1].value[0];
-      const certBytes = getOctetStringBytes(certSeq.value[1].value[0]);
-      const certAsn1 = forge.asn1.fromDer(forge.util.createBuffer(certBytes));
-      certs.push(forge.pki.certificateFromAsn1(certAsn1));
+      const certSeq = bag.value?.[1]?.value?.[0];
+      if (
+        !certSeq?.value?.[0] ||
+        certSeq.value[0].type !== forge.asn1.Type.OID ||
+        typeof certSeq.value[0].value !== 'string' ||
+        forge.asn1.derToOid(certSeq.value[0].value) !== OID.x509Certificate
+      ) {
+        continue;
+      }
+      const certOctetNode = certSeq.value?.[1]?.value?.[0];
+      if (!certOctetNode) continue;
+      const certBytes = getOctetStringBytes(certOctetNode);
+      const certRawDer = binaryStringToUint8Array(certBytes);
+      const certAsn1 = forge.asn1.fromDer(forge.util.createBuffer(certBytes), { strict: false });
+      try {
+        const parsedCert = forge.pki.certificateFromAsn1(certAsn1);
+        certRawDerMap.set(parsedCert, certRawDer);
+        certs.push(parsedCert);
+      } catch (certErr: any) {
+        if (/OID is not RSA|Cannot read public key/i.test(String(certErr?.message || ''))) {
+          sawUnsupportedCertAlgorithm = true;
+          continue;
+        }
+        throw certErr;
+      }
     } else if (bagOid === OID.keyBag) {
-      const pkAsn1 = bag.value[1].value[0];
-      privateKey = forge.pki.privateKeyFromAsn1(pkAsn1) as forge.pki.rsa.PrivateKey;
+      const pkAsn1 = bag.value?.[1]?.value?.[0];
+      if (pkAsn1) {
+        tryCollectPrivateKey(pkAsn1);
+      }
     } else if (bagOid === OID.pkcs8ShroudedKeyBag) {
-      const epki = bag.value[1].value[0];
+      const epki = bag.value?.[1]?.value?.[0];
+      if (!epki?.value?.[0]?.value?.[0]?.value || !epki?.value?.[1]) {
+        throw new Error('CORRUPT_FILE: Estructura pkcs8ShroudedKeyBag de PKCS#12 inválida.');
+      }
       const algOid = forge.asn1.derToOid(epki.value[0].value[0].value);
       const ciphertextStr = getOctetStringBytes(epki.value[1]);
       const ciphertext = binaryStringToUint8Array(ciphertextStr);
 
-      let decryptedKeyBytes: Uint8Array;
       if (algOid === OID.pkcs5PBES2) {
-        decryptedKeyBytes = await decryptPBES2WithWebCrypto(
+        usedWebCrypto = true;
+        const decryptedKeyBytes = await decryptPBES2WithWebCrypto(
           epki.value[0].value[1],
           ciphertext,
           password
         );
+        const pkAsn1 = forge.asn1.fromDer(
+          forge.util.createBuffer(uint8ArrayToBinaryString(decryptedKeyBytes)),
+          { strict: false }
+        );
+        tryCollectPrivateKey(pkAsn1);
       } else {
+        extractSafeLegacyPbeIterationCount(epki.value[0].value[1]);
         const pkAsn1 = forge.pki.decryptPrivateKeyInfo(epki, password);
-        if (pkAsn1) {
-          privateKey = forge.pki.privateKeyFromAsn1(pkAsn1) as forge.pki.rsa.PrivateKey;
-          continue;
+        if (!pkAsn1) {
+          throw new Error('Contraseña del certificado incorrecta.');
         }
-        throw new Error('Contraseña del certificado incorrecta.');
+        tryCollectPrivateKey(pkAsn1);
       }
-
-      const pkAsn1 = forge.asn1.fromDer(
-        forge.util.createBuffer(uint8ArrayToBinaryString(decryptedKeyBytes))
-      );
-      privateKey = forge.pki.privateKeyFromAsn1(pkAsn1) as forge.pki.rsa.PrivateKey;
     }
   }
 
-  // Bug A fix: Require BOTH privateKey and at least one certificate
-  if (!privateKey || certs.length === 0) {
-    throw new Error('INCOMPLETE_PKCS12_CREDENTIALS: El archivo debe contener al menos un certificado X.509 y una clave privada.');
+  if (privateKeys.length === 0 && firstUnsupportedKeyError && !allowMissingPrivateKey) {
+    throw firstUnsupportedKeyError;
+  }
+  if ((certs.length === 0 || (!allowMissingPrivateKey && privateKeys.length === 0)) && sawUnsupportedCertAlgorithm) {
+    throw new Error(
+      'UNSUPPORTED_KEY_ALGORITHM: Certificado con clave ECDSA o algoritmo no RSA no soportado. La firma local requiere certificado RSA.'
+    );
   }
 
-  // Validate private key corresponds to certificate
-  const matchingCert = certs.find((c) => matchesCertificate(c, privateKey!));
-  if (!matchingCert) {
-    throw new Error('CERTIFICATE_KEY_MISMATCH: La clave privada extraída no coincide con ningún certificado en el archivo .p12.');
-  }
-
-  // Place matching signer certificate first
-  certs.sort((a, b) => (matchesCertificate(a, privateKey!) ? -1 : matchesCertificate(b, privateKey!) ? 1 : 0));
-
-  return { certs, privateKey };
+  const selected = selectBestKeyAndCertChain(certs, privateKeys, allowMissingPrivateKey);
+  return { ...selected, usedWebCrypto };
 }
 
 /**
@@ -525,8 +1077,10 @@ async function unpackAuthenticatedSafe(
  */
 export async function parseUniversalPkcs12(
   p12Input: ArrayBuffer | Uint8Array,
-  password: string
+  password: string,
+  options: UniversalPkcs12Options = {}
 ): Promise<UniversalPkcs12Result> {
+  const allowMissingPrivateKey = Boolean(options.allowMissingPrivateKey);
   const u8 = p12Input instanceof Uint8Array ? p12Input : new Uint8Array(p12Input);
   let pfxAsn1: any;
   try {
@@ -544,8 +1098,23 @@ export async function parseUniversalPkcs12(
     throw new Error('CORRUPT_FILE: El archivo seleccionado no es un contenedor PKCS#12 válido.');
   }
 
+  if (asn1IntToNumber(pfxAsn1.value[0]) !== 3) {
+    throw new Error('CORRUPT_FILE: Versión PKCS#12 inválida (contraseña o archivo corrupto).');
+  }
+
   const authSafeCI = pfxAsn1.value[1];
-  if (!authSafeCI || !authSafeCI.value || !authSafeCI.value[1]) {
+  const authSafeOid =
+    authSafeCI?.value?.[0]?.type === forge.asn1.Type.OID && typeof authSafeCI.value[0].value === 'string'
+      ? forge.asn1.derToOid(authSafeCI.value[0].value)
+      : '';
+  if (
+    !authSafeCI ||
+    !Array.isArray(authSafeCI.value) ||
+    authSafeOid !== OID.data ||
+    !authSafeCI.value[1] ||
+    !Array.isArray(authSafeCI.value[1].value) ||
+    !authSafeCI.value[1].value[0]
+  ) {
     throw new Error('CORRUPT_FILE: Estructura AuthenticatedSafe de PKCS#12 inválida.');
   }
 
@@ -555,9 +1124,13 @@ export async function parseUniversalPkcs12(
 
   if (hasMacData) {
     const macData = pfxAsn1.value[2];
-    const macDigestInfo = macData.value[0];
-    const algId = macDigestInfo.value[0];
-    macAlgOid = forge.asn1.derToOid(algId.value[0].value);
+    const macDigestInfo = macData?.value?.[0];
+    const algId = macDigestInfo?.value?.[0];
+    const oidNode = algId?.value?.[0];
+    if (!oidNode || typeof oidNode.value !== 'string') {
+      throw new Error('MAC_VERIFICATION_FAILED: Estructura MacData de PKCS#12 inválida.');
+    }
+    macAlgOid = forge.asn1.derToOid(oidNode.value);
     isPBMAC1 = macAlgOid === OID.pbmac1;
   }
 
@@ -575,107 +1148,69 @@ export async function parseUniversalPkcs12(
       throw new Error('MAC_VERIFICATION_FAILED: Contraseña del certificado incorrecta o verificación de integridad (PBMAC1) fallida.');
     }
 
+    enforceAuthSafeIterationCeiling(authSafeCI);
+
     // Integrity successfully verified; decrypt contents
-    const { certs, privateKey } = await unpackAuthenticatedSafe(authSafeCI, password);
+    const { certs, certDers, privateKey } = await unpackAuthenticatedSafe(
+      authSafeCI,
+      password,
+      true,
+      allowMissingPrivateKey
+    );
     return {
       certs,
+      certDers,
       privateKey,
       engine: 'webcrypto-pbes2',
       integrity: 'verified',
     };
   }
 
-  // === BRANCH 2: Standard PKCS#12 MAC Pathway (via node-forge) ===
+  // === BRANCH 2: Standard PKCS#12 MAC Pathway (Fail-Closed Outer MAC Verification) ===
   if (hasMacData) {
-    try {
-      const p12 = forge.pkcs12.pkcs12FromAsn1(pfxAsn1, false, password);
+    const macData = pfxAsn1.value[2];
+    const authSafeRaw = getOctetStringBytes(authSafeCI.value[1].value[0]);
+    const authSafeBytes = binaryStringToUint8Array(authSafeRaw);
 
-      const keyBags =
-        p12.getBags({ bagType: forge.pki.oids.pkcs8ShroudedKeyBag })[
-          forge.pki.oids.pkcs8ShroudedKeyBag
-        ] || [];
-      const plainKeyBags =
-        p12.getBags({ bagType: forge.pki.oids.keyBag })[forge.pki.oids.keyBag] || [];
-
-      let privateKey: forge.pki.rsa.PrivateKey | null = null;
-      for (const bag of [...keyBags, ...plainKeyBags]) {
-        if (bag.key) {
-          privateKey = bag.key as forge.pki.rsa.PrivateKey;
-          break;
-        }
-      }
-
-      const certBags =
-        p12.getBags({ bagType: forge.pki.oids.certBag })[forge.pki.oids.certBag] || [];
-      const certs: forge.pki.Certificate[] = certBags
-        .map((b) => b.cert)
-        .filter((c): c is forge.pki.Certificate => Boolean(c));
-
-      // Bug A fix: Enforce complete credentials
-      if (!privateKey || certs.length === 0) {
-        throw new Error('INCOMPLETE_PKCS12_CREDENTIALS: El archivo debe contener al menos un certificado X.509 y una clave privada.');
-      }
-
-      // Validate matching key and certificate
-      const matchingCert = certs.find((c) => matchesCertificate(c, privateKey!));
-      if (!matchingCert) {
-        throw new Error('CERTIFICATE_KEY_MISMATCH: La clave privada extraída no coincide con ningún certificado en el archivo .p12.');
-      }
-      certs.sort((a, b) => (matchesCertificate(a, privateKey!) ? -1 : matchesCertificate(b, privateKey!) ? 1 : 0));
-
-      return { certs, privateKey, engine: 'forge-legacy', integrity: 'verified' };
-    } catch (forgeErr: any) {
-      const msg = String(forgeErr?.message || '');
-
-      // CRITICAL SECURITY FIX: Never silently bypass a failed standard MAC
-      if (/mac could not be verified/i.test(msg) || /invalid password/i.test(msg)) {
-        throw new Error('MAC_VERIFICATION_FAILED: Contraseña del certificado incorrecta o contenedor alterado.');
-      }
-
-      // If MAC was verified but SafeBag cipher is unsupported by forge, fallback to WebCrypto
-      const { certs, privateKey } = await unpackAuthenticatedSafe(authSafeCI, password);
-      return { certs, privateKey, engine: 'webcrypto-pbes2', integrity: 'verified' };
+    // Always verify the outer PKCS#12 MAC before unpacking or trusting integrity
+    const macValid = await verifyStandardPkcs12Mac(macData, authSafeBytes, password);
+    if (!macValid) {
+      throw new Error('MAC_VERIFICATION_FAILED: Contraseña del certificado incorrecta o contenedor alterado.');
     }
+
+    enforceAuthSafeIterationCeiling(authSafeCI);
+
+    const { certs, certDers, privateKey, usedWebCrypto } = await unpackAuthenticatedSafe(
+      authSafeCI,
+      password,
+      true,
+      allowMissingPrivateKey
+    );
+    return {
+      certs,
+      certDers,
+      privateKey,
+      engine: usedWebCrypto ? 'webcrypto-pbes2' : 'forge-legacy',
+      integrity: 'verified',
+    };
   }
 
   // === BRANCH 3: Absent MAC (Unverified Compatibility Mode) ===
-  try {
-    const p12 = forge.pkcs12.pkcs12FromAsn1(pfxAsn1, false, password);
-    const keyBags =
-      p12.getBags({ bagType: forge.pki.oids.pkcs8ShroudedKeyBag })[
-        forge.pki.oids.pkcs8ShroudedKeyBag
-      ] || [];
-    const plainKeyBags =
-      p12.getBags({ bagType: forge.pki.oids.keyBag })[forge.pki.oids.keyBag] || [];
+  enforceAuthSafeIterationCeiling(authSafeCI);
 
-    let privateKey: forge.pki.rsa.PrivateKey | null = null;
-    for (const bag of [...keyBags, ...plainKeyBags]) {
-      if (bag.key) {
-        privateKey = bag.key as forge.pki.rsa.PrivateKey;
-        break;
-      }
-    }
-
-    const certBags =
-      p12.getBags({ bagType: forge.pki.oids.certBag })[forge.pki.oids.certBag] || [];
-    const certs: forge.pki.Certificate[] = certBags
-      .map((b) => b.cert)
-      .filter((c): c is forge.pki.Certificate => Boolean(c));
-
-    if (privateKey && certs.length > 0) {
-      const matchingCert = certs.find((c) => matchesCertificate(c, privateKey!));
-      if (!matchingCert) {
-        throw new Error('CERTIFICATE_KEY_MISMATCH: La clave privada extraída no coincide con ningún certificado.');
-      }
-      certs.sort((a, b) => (matchesCertificate(a, privateKey!) ? -1 : matchesCertificate(b, privateKey!) ? 1 : 0));
-      return { certs, privateKey, engine: 'forge-legacy', integrity: 'unverified' };
-    }
-  } catch {
-    // Fall back to WebCrypto unpacker for unverified containers
-  }
-
-  const { certs, privateKey } = await unpackAuthenticatedSafe(authSafeCI, password);
-  return { certs, privateKey, engine: 'webcrypto-pbes2', integrity: 'unverified' };
+  const { certs, certDers, privateKey, usedWebCrypto } = await unpackAuthenticatedSafe(
+    authSafeCI,
+    password,
+    false,
+    allowMissingPrivateKey
+  );
+  return {
+    certs,
+    certDers,
+    privateKey,
+    engine: usedWebCrypto ? 'webcrypto-pbes2' : 'forge-legacy',
+    integrity: 'unverified',
+  };
 }
 
 export interface Pkcs12CipherProfile {
@@ -691,6 +1226,7 @@ export interface Pkcs12CipherProfile {
 export function inspectPkcs12CipherProfile(p12Input: ArrayBuffer | Uint8Array): Pkcs12CipherProfile {
   const u8 = p12Input instanceof Uint8Array ? p12Input : new Uint8Array(p12Input);
   const foundOids = new Set<string>();
+  let asn1: any = null;
 
   function collectOids(node: any, depth = 0): void {
     if (!node || depth > 24) return;
@@ -707,26 +1243,93 @@ export function inspectPkcs12CipherProfile(p12Input: ArrayBuffer | Uint8Array): 
   }
 
   try {
-    const asn1 = forge.asn1.fromDer(forge.util.createBuffer(u8), { strict: false, decodeBitStrings: false });
+    asn1 = forge.asn1.fromDer(forge.util.createBuffer(u8), { strict: false, decodeBitStrings: false });
     collectOids(asn1);
+
+    const authSafeBytes = getOctetStringBytes(asn1?.value?.[1]?.value?.[1]?.value?.[0]);
+    if (authSafeBytes) {
+      try {
+        const authSafeAsn1 = forge.asn1.fromDer(forge.util.createBuffer(authSafeBytes), {
+          strict: false,
+          decodeBitStrings: false,
+        });
+        collectOids(authSafeAsn1);
+        if (authSafeAsn1 && Array.isArray(authSafeAsn1.value)) {
+          for (const ci of authSafeAsn1.value) {
+            if (ci?.value?.[0]?.type === forge.asn1.Type.OID && typeof ci.value[0].value === 'string') {
+              const contentTypeOid = forge.asn1.derToOid(ci.value[0].value);
+              if (contentTypeOid === OID.data) {
+                const dataBytes = getOctetStringBytes(ci.value?.[1]?.value?.[0]);
+                if (!dataBytes) continue;
+                try {
+                  const scAsn1 = forge.asn1.fromDer(forge.util.createBuffer(dataBytes), {
+                    strict: false,
+                    decodeBitStrings: false,
+                  });
+                  collectOids(scAsn1);
+                } catch {
+                  // Ignore malformed SafeContents in diagnostic scan
+                }
+              }
+            }
+          }
+        }
+      } catch {
+        // Ignore malformed AuthenticatedSafe in diagnostic scan
+      }
+    }
   } catch {
     return { macScheme: 'Desconocido', cipherLabel: 'Estándar PKCS#12', windows11Modern: false };
   }
 
-  const macScheme = foundOids.has(OID.pbmac1)
-    ? 'RFC 9879 PBMAC1 (PBKDF2-HMAC-SHA256+)'
-    : foundOids.has('2.16.840.1.101.3.4.2.1')
-      ? 'HMAC-SHA256 PKCS#12'
-      : 'PKCS#12 MAC Estándar';
+  let macScheme = 'Sin MAC';
+  const hasMacData =
+    asn1?.type === forge.asn1.Type.SEQUENCE &&
+    Array.isArray(asn1.value) &&
+    asn1.value.length > 2 &&
+    Boolean(asn1.value[2]);
 
-  if (foundOids.has(OID.aes256CBC) || foundOids.has(OID.pkcs5PBES2)) {
+  if (hasMacData) {
+    const macAlgOidNode = asn1.value[2]?.value?.[0]?.value?.[0]?.value?.[0];
+    let outerMacOid = '';
+    if (macAlgOidNode?.type === forge.asn1.Type.OID && typeof macAlgOidNode.value === 'string') {
+      try {
+        outerMacOid = forge.asn1.derToOid(macAlgOidNode.value);
+      } catch {
+        outerMacOid = '';
+      }
+    }
+
+    if (outerMacOid === OID.pbmac1 || foundOids.has(OID.pbmac1)) {
+      macScheme = 'RFC 9879 PBMAC1 (PBKDF2-HMAC-SHA256+)';
+    } else if (outerMacOid === '2.16.840.1.101.3.4.2.3') {
+      macScheme = 'HMAC-SHA512 PKCS#12';
+    } else if (outerMacOid === '2.16.840.1.101.3.4.2.2') {
+      macScheme = 'HMAC-SHA384 PKCS#12';
+    } else if (outerMacOid === '2.16.840.1.101.3.4.2.1') {
+      macScheme = 'HMAC-SHA256 PKCS#12';
+    } else if (outerMacOid === '1.3.14.3.2.26') {
+      macScheme = 'HMAC-SHA1 PKCS#12';
+    } else {
+      macScheme = 'PKCS#12 MAC Estándar';
+    }
+  }
+
+  if (
+    foundOids.has(OID.aes256CBC) ||
+    foundOids.has(OID.aes192CBC) ||
+    foundOids.has(OID.aes128CBC) ||
+    foundOids.has(OID.pkcs5PBES2)
+  ) {
     const aesBits = foundOids.has(OID.aes256CBC)
       ? 'AES-256-CBC'
       : foundOids.has(OID.aes192CBC)
         ? 'AES-192-CBC'
         : foundOids.has(OID.aes128CBC)
           ? 'AES-128-CBC'
-          : 'PBES2';
+          : foundOids.has(OID.desEDE3CBC)
+            ? '3DES-CBC'
+            : 'PBES2';
     return {
       macScheme,
       cipherLabel: `PBES2 ${aesBits} (Windows 11 / OpenSSL 3 / macOS)`,
@@ -744,4 +1347,50 @@ export function inspectPkcs12CipherProfile(p12Input: ArrayBuffer | Uint8Array): 
   }
 
   return { macScheme, cipherLabel: 'PKCS#12 Estándar', windows11Modern: false };
+}
+
+/**
+ * Decodes a node-forge X.509 Name attribute value to UTF-16 JS string.
+ * Only ASN.1 UTF8String stays as raw UTF-8 octets in node-forge; BMPString
+ * is already decoded from UCS-2BE into UTF-16 by forge.asn1.fromDer().
+ */
+export function decodeForgeAttributeValue(attr: any): string {
+  if (!attr || attr.value === undefined || attr.value === null) return '';
+  const raw = String(attr.value);
+  if (attr.valueTagClass === forge.asn1.Type.UTF8) {
+    try {
+      return forge.util.decodeUtf8(raw);
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+}
+
+/**
+ * Extracts a Spanish DNI, NIE, K/L/M NIF, or corporate CIF from certificate subject
+ * attributes (2.5.4.97 organizationIdentifier, 2.5.4.5 serialNumber, and CN).
+ */
+export function extractSpanishTaxIdFromSubject(
+  cert: forge.pki.Certificate,
+  decodedCommonName?: string
+): string {
+  const cnVal = decodedCommonName ?? decodeForgeAttributeValue(cert.subject.getField('CN'));
+  const orgIdAttr = cert.subject.getField({ type: '2.5.4.97' });
+  const serialAttr =
+    cert.subject.getField({ type: '2.5.4.5' }) ||
+    cert.subject.getField('serialNumber');
+
+  const rawId = [
+    decodeForgeAttributeValue(orgIdAttr),
+    decodeForgeAttributeValue(serialAttr),
+    cnVal,
+  ].join(' ');
+
+  const cleanedId = rawId.replace(/\b(VATES-|IDCES-)/gi, '');
+  const nifMatch = cleanedId.match(
+    /\b([0-9]{8}[A-Z]|[XYZKLM][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])\b/i
+  );
+  if (nifMatch) return nifMatch[1].toUpperCase();
+  return decodeForgeAttributeValue(serialAttr);
 }

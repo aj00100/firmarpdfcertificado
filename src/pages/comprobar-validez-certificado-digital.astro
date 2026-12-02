@@ -363,8 +363,8 @@ const faqs = [
 </ToolLayout>
 
 <script>
-  import forge from 'node-forge';
-  import { inspectPkcs12CipherProfile, parseUniversalPkcs12 } from '../utils/pkcs12-universal';
+  import CertCheckerWorker from '../workers/cert-checker.worker.ts?worker';
+  import type { CertCheckSummary } from '../utils/cert-checker-core';
 
   const fileInput = document.getElementById('cert-check-input') as HTMLInputElement;
   const dropzone = document.getElementById('cert-check-dropzone') as HTMLElement;
@@ -395,6 +395,30 @@ const faqs = [
   const renewalLink = document.getElementById('cert-renewal-link') as HTMLAnchorElement;
 
   let selectedFile: File | null = null;
+
+  async function inspectPkcs12InBackground(buf: ArrayBuffer, password: string): Promise<CertCheckSummary> {
+    if (typeof Worker === 'undefined') {
+      const { inspectCertMetadata } = await import('../utils/cert-checker-core');
+      return inspectCertMetadata(buf, password);
+    }
+
+    return new Promise<CertCheckSummary>((resolve, reject) => {
+      const worker = new CertCheckerWorker();
+      worker.onmessage = (e: MessageEvent<{ ok: boolean; result?: CertCheckSummary; error?: string }>) => {
+        worker.terminate();
+        if (e.data?.ok && e.data.result) {
+          resolve(e.data.result);
+        } else {
+          reject(new Error(e.data?.error || 'Contraseña incorrecta o archivo .p12/.pfx dañado.'));
+        }
+      };
+      worker.onerror = (err) => {
+        worker.terminate();
+        reject(new Error(err?.message || 'Error en el worker local al analizar el certificado.'));
+      };
+      worker.postMessage({ buffer: buf, password }, [buf]);
+    });
+  }
 
   function showMsg(text: string, isError = false) {
     statusBox.classList.remove('hidden', 'bg-red-50', 'text-red-800', 'border-red-200', 'bg-blue-50', 'text-blue-800', 'border-blue-200');
@@ -437,46 +461,31 @@ const faqs = [
       return;
     }
 
+    checkBtn.disabled = true;
+    checkBtn.classList.add('opacity-60', 'cursor-not-allowed');
     resultBox.classList.add('hidden');
     showMsg('⏳ Analizando estructura X.509 localmente...', false);
 
     try {
       const buf = await selectedFile.arrayBuffer();
-      const cipherProfile = inspectPkcs12CipherProfile(buf);
-      const { certs, privateKey, engine, integrity } = await parseUniversalPkcs12(buf, passInput.value || '');
+      const summary = await inspectPkcs12InBackground(buf, passInput.value || '');
+      const {
+        cn,
+        nif,
+        issuer,
+        notBeforeMs,
+        notAfterMs,
+        certSerialHex,
+        hasPrivateKey,
+        integrity,
+        cipherProfile,
+      } = summary;
 
-      if (certs.length === 0) {
-        throw new Error('No se encontraron certificados X.509 en el archivo .p12/.pfx.');
-      }
-
-      let signerCert = certs[0];
-      for (const c of certs) {
-        const bc = c.getExtension('basicConstraints') as any;
-        if (!bc || !bc.cA) {
-          signerCert = c;
-          break;
-        }
-      }
-
-      const hasPrivateKey = Boolean(privateKey);
-
-      const cnAttr = signerCert.subject.getField('CN');
-      const cn = cnAttr ? String(cnAttr.value) : 'Titular Reconocido';
-
-      const serialAttr = signerCert.subject.getField({ type: '2.5.4.5' }) || signerCert.subject.getField('serialNumber');
-      let nif = serialAttr ? String(serialAttr.value) : '';
-      const nifMatch = (nif || cn).match(/\b([0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z])\b/i);
-      if (nifMatch) nif = nifMatch[1].toUpperCase();
-
-      const issuerAttr = signerCert.issuer.getField('CN') || signerCert.issuer.getField('O');
-      const issuer = issuerAttr ? String(issuerAttr.value) : 'Autoridad de Certificación';
-
-      const notBefore = signerCert.validity.notBefore;
-      const notAfter = signerCert.validity.notAfter;
-      const now = new Date();
-      const diffMs = notAfter.getTime() - now.getTime();
-      const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-      const certSerialHex = String(signerCert.serialNumber || '—').toUpperCase();
+      const notBefore = new Date(notBeforeMs);
+      const notAfter = new Date(notAfterMs);
+      const nowMs = Date.now();
+      const msUntilExpiry = notAfterMs - nowMs;
+      const msUntilStart = notBeforeMs - nowMs;
 
       statusBox.classList.add('hidden');
       resultBox.classList.remove('hidden');
@@ -487,19 +496,36 @@ const faqs = [
       resFrom.textContent = notBefore.toLocaleDateString('es-ES');
       resTo.textContent = notAfter.toLocaleString('es-ES');
       resKey.textContent = hasPrivateKey ? '✓ Sí (Apto para firmar PDF)' : '✗ No incluye clave privada';
+      resKey.classList.toggle('text-emerald-700', hasPrivateKey);
+      resKey.classList.toggle('text-rose-700', !hasPrivateKey);
       if (resSerial) resSerial.textContent = certSerialHex;
       if (resCipher) resCipher.textContent = cipherProfile.cipherLabel;
       if (resMac) {
-        resMac.textContent = `${cipherProfile.macScheme} · ${integrity === 'verified' ? 'Verificado ✓' : 'Sin MAC'}`;
+        resMac.textContent =
+          integrity === 'verified'
+            ? `${cipherProfile.macScheme} · Verificado ✓`
+            : cipherProfile.macScheme === 'Sin MAC'
+              ? 'Sin MAC (sin verificación de integridad externa)'
+              : `${cipherProfile.macScheme} · Sin verificar`;
       }
 
       banner.className = 'rounded-xl p-5 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
       renewalCta?.classList.add('hidden');
 
-      if (diffDays < 0) {
+      if (msUntilExpiry <= 0) {
+        const elapsedMs = Math.abs(msUntilExpiry);
+        const expiredDays = Math.floor(elapsedMs / (1000 * 60 * 60 * 24));
+        const expiredHours = Math.floor(elapsedMs / (1000 * 60 * 60));
+        const elapsedLabel =
+          expiredDays >= 1
+            ? `hace ${expiredDays} ${expiredDays === 1 ? 'día' : 'días'}`
+            : expiredHours >= 1
+              ? `hace ${expiredHours} ${expiredHours === 1 ? 'hora' : 'horas'}`
+              : 'hace menos de 1 hora';
+
         banner.classList.add('bg-red-50', 'border-red-300', 'text-red-950');
-        bannerTitle.textContent = `❌ Certificado Digital CADUCADO (hace ${Math.abs(diffDays)} días)`;
-        bannerDesc.textContent = `Tu certificado expiró el ${notAfter.toLocaleDateString('es-ES')}. Ya no es admitido por las sedes electrónicas ni para firmar documentos con validez legal. Debes solicitar uno nuevo.`;
+        bannerTitle.textContent = `❌ Certificado Digital CADUCADO (${elapsedLabel})`;
+        bannerDesc.textContent = `Tu certificado expiró el ${notAfter.toLocaleString('es-ES')}. Ya no es admitido por las sedes electrónicas ni para firmar documentos con validez legal. Debes solicitar uno nuevo.`;
         bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-red-200 text-red-900 shrink-0';
         bannerBadge.textContent = 'CADUCADO';
         if (renewalCta && renewalTitle && renewalDesc && renewalLink) {
@@ -509,28 +535,47 @@ const faqs = [
           renewalLink.textContent = 'Ver Guía Solicitud Sin Cita →';
           renewalLink.className = 'px-5 py-2.5 bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold rounded-lg shadow-xs transition-colors shrink-0';
         }
-      } else if (diffDays <= 60) {
+      } else if (msUntilStart > 0) {
+        const startDays = Math.max(1, Math.ceil(msUntilStart / (1000 * 60 * 60 * 24)));
         banner.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-950');
-        bannerTitle.textContent = `⚠️ Certificado Próximo a Caducar (Quedan ${diffDays} días)`;
-        bannerDesc.textContent = `Tu certificado sigue siendo válido para firmar hoy, pero estás dentro de la ventana de 60 días de la FNMT. Renuévalo online ahora antes de que expire para evitar ir en persona.`;
+        bannerTitle.textContent = `⏳ Certificado Digital aún no vigente (entra en vigor en ${startDays} ${startDays === 1 ? 'día' : 'días'})`;
+        bannerDesc.textContent = `El periodo de validez comienza el ${notBefore.toLocaleString('es-ES')}. Hasta esa fecha no puede utilizarse para firmar documentos ni autenticarse en sedes electrónicas.`;
         bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-amber-200 text-amber-900 shrink-0';
-        bannerBadge.textContent = `EXPIRA EN ${diffDays} DÍAS`;
-        if (renewalCta && renewalTitle && renewalDesc && renewalLink) {
-          renewalCta.className = 'rounded-xl p-5 border bg-amber-50 border-amber-300 text-amber-950 flex flex-col sm:flex-row items-center justify-between gap-4';
-          renewalTitle.textContent = `⏳ Ventana de 60 días abierta (te quedan ${diffDays} días): renueva online hoy`;
-          renewalDesc.textContent = 'La FNMT habilita la renovación online sin cita previa exclusivamente dentro de los 60 días previos al vencimiento (máximo 1 renovación online consecutiva).';
-          renewalLink.textContent = '🔄 Renovar Certificado FNMT Online →';
-          renewalLink.className = 'px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors shrink-0';
-        }
+        bannerBadge.textContent = 'AÚN NO VIGENTE';
       } else {
-        banner.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-950');
-        bannerTitle.textContent = `✅ Certificado Digital VÁLIDO y en Vigor (${diffDays} días restantes)`;
-        bannerDesc.textContent = `Tu certificado X.509 se encuentra plenamente operativo hasta el ${notAfter.toLocaleDateString('es-ES')} y cuenta con su clave privada lista para firmar.`;
-        bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-emerald-200 text-emerald-900 shrink-0';
-        bannerBadge.textContent = 'ACTIVO · VÁLIDO';
+        const diffDays = Math.max(1, Math.ceil(msUntilExpiry / (1000 * 60 * 60 * 24)));
+        const keyNote = hasPrivateKey
+          ? 'y cuenta con su clave privada lista para firmar.'
+          : 'pero el archivo no incluye clave privada (solo certificado público; no apto para firmar).';
+
+        if (diffDays <= 60) {
+          banner.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-950');
+          bannerTitle.textContent = `⚠️ Certificado Próximo a Caducar (Quedan ${diffDays} ${diffDays === 1 ? 'día' : 'días'})`;
+          bannerDesc.textContent = hasPrivateKey
+            ? `Tu certificado sigue siendo válido para firmar hoy, pero estás dentro de la ventana de 60 días de la FNMT. Renuévalo online ahora antes de que expire para evitar ir en persona.`
+            : `El certificado vence pronto y este archivo solo contiene el certificado público sin clave privada.`;
+          bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-amber-200 text-amber-900 shrink-0';
+          bannerBadge.textContent = `EXPIRA EN ${diffDays} DÍAS`;
+          if (renewalCta && renewalTitle && renewalDesc && renewalLink) {
+            renewalCta.className = 'rounded-xl p-5 border bg-amber-50 border-amber-300 text-amber-950 flex flex-col sm:flex-row items-center justify-between gap-4';
+            renewalTitle.textContent = `⏳ Ventana de 60 días abierta (te quedan ${diffDays} días): renueva online hoy`;
+            renewalDesc.textContent = 'La FNMT habilita la renovación online sin cita previa exclusivamente dentro de los 60 días previos al vencimiento (máximo 1 renovación online consecutiva).';
+            renewalLink.textContent = '🔄 Renovar Certificado FNMT Online →';
+            renewalLink.className = 'px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors shrink-0';
+          }
+        } else {
+          banner.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-950');
+          bannerTitle.textContent = `✅ Certificado Digital VÁLIDO y en Vigor (${diffDays} días restantes)`;
+          bannerDesc.textContent = `Tu certificado X.509 se encuentra plenamente operativo hasta el ${notAfter.toLocaleDateString('es-ES')} ${keyNote}`;
+          bannerBadge.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-emerald-200 text-emerald-900 shrink-0';
+          bannerBadge.textContent = hasPrivateKey ? 'ACTIVO · VÁLIDO' : 'ACTIVO (SIN CLAVE PRIVADA)';
+        }
       }
     } catch (err: any) {
       showMsg(`❌ ${err?.message || 'Contraseña incorrecta o archivo .p12/.pfx dañado. Verifica tu clave de exportación.'}`, true);
+    } finally {
+      checkBtn.disabled = false;
+      checkBtn.classList.remove('opacity-60', 'cursor-not-allowed');
     }
   });
 </script>

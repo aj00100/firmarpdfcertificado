@@ -10,7 +10,7 @@ const profileSchema = {
   "url": "https://firmarpdfcertificado.com/sobre-nosotros/",
   "name": "Equipo Editorial e Ingeniería Criptográfica — FirmarPDFCertificado.com",
   "dateCreated": "2026-10-27",
-  "dateModified": "2026-11-29",
+  "dateModified": "2026-12-02",
   "mainEntity": {
     "@type": "Organization",
     "@id": "https://firmarpdfcertificado.com/sobre-nosotros/#editorial-team",
@@ -103,12 +103,12 @@ const profileSchema = {
               <span>CSP Estricta, SLSA L2 y Manifiesto SHA-256</span>
             </h3>
             <p class="text-xs text-slate-600 leading-relaxed">
-              Las 14 herramientas de firma, validación y desbloqueo de PDF cargan en un layout aislado sin Google Analytics ni telemetría, protegidas por una cabecera <code>Content-Security-Policy</code> estricta (sin <code>'unsafe-inline'</code> ni CDN externos), compilación verificada en GitHub Actions con atestación <strong>SLSA Build Level 2</strong> y hashes públicos en <a href="/.well-known/runtime-manifest.json" class="text-blue-700 font-semibold underline">runtime-manifest.json</a>.
+              Las 14 herramientas de firma, validación y desbloqueo de PDF cargan en un layout aislado sin Google Analytics ni telemetría, protegidas por una cabecera <code>Content-Security-Policy</code> estricta (<code>object-src 'none'</code>, <code>base-uri 'self'</code>, <code>form-action 'none'</code>, sin <code>'unsafe-inline'</code> ni CDN externos), compilación verificada en GitHub Actions con atestación <strong>SLSA Build Level 2</strong>, SBOM CycloneDX, prueba Chromium sin exfiltración y hashes públicos en <a href="/.well-known/runtime-manifest.json" class="text-blue-700 font-semibold underline">runtime-manifest.json</a>.
             </p>
           </div>
         </div>
         <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-950 leading-relaxed">
-          <strong>Verificación pública y divulgación RFC 9116:</strong> Toda compilación de producción en <code>firmarpdfcertificado.com</code> proviene de GitHub Actions con procedencia <strong>SLSA Build Level 2</strong>, manifiesto de hashes SHA-256 verificable en <a href="/.well-known/runtime-manifest.json" class="font-semibold underline text-emerald-900">/.well-known/runtime-manifest.json</a> y canal oficial de reporte de vulnerabilidades en <a href="/.well-known/security.txt" class="font-semibold underline text-emerald-900">security.txt</a>.
+          <strong>Verificación pública y divulgación RFC 9116:</strong> Toda compilación de producción en <code>firmarpdfcertificado.com</code> proviene de GitHub Actions con procedencia <strong>SLSA Build Level 2</strong>, manifiesto de hashes SHA-256 verificable en <a href="/.well-known/runtime-manifest.json" class="font-semibold underline text-emerald-900">/.well-known/runtime-manifest.json</a> (comprobable frente a producción con <code>node scripts/verify-live-deployment.cjs --require-ci</code>) y canal oficial de reporte de vulnerabilidades en <a href="/.well-known/security.txt" class="font-semibold underline text-emerald-900">security.txt</a>.
         </div>
       </section>
 

@@ -1,8 +1,9 @@
 // publish-post.mjs
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-const projectRoot = path.dirname(new URL(import.meta.url).pathname);
+const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 const draftsDir = path.join(projectRoot, 'blog-drafts');
 const liveDir = path.join(projectRoot, 'src', 'pages', 'blog');
 
@@ -19,6 +20,10 @@ if (!slug) {
 }
 
 const cleanSlug = slug.replace(/\.astro$/, '');
+if (!/^[a-z0-9-]+$/i.test(cleanSlug)) {
+  console.error(`❌ Slug inválido: "${cleanSlug}". Solo se permiten caracteres alfanuméricos y guiones.`);
+  process.exit(1);
+}
 const draftPath = path.join(draftsDir, `${cleanSlug}.astro`);
 const livePath = path.join(liveDir, `${cleanSlug}.astro`);
 

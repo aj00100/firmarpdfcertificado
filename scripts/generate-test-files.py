@@ -124,55 +124,33 @@ ET
     stream_bytes = content.encode("latin1")
     stream_len = len(stream_bytes)
 
-    pdf = f"""%PDF-1.4
-1 0 obj
-<< /Type /Catalog /Pages 2 0 R >>
-endobj
-2 0 obj
-<< /Type /Pages /Kids [3 0 R] /Count 1 >>
-endobj
-3 0 obj
-<< /Type /Page
-   /Parent 2 0 R
-   /MediaBox [0 0 612 792]
-   /Contents 4 0 R
-   /Resources <<
-     /Font <<
-       /F1 <<
-         /Type /Font
-         /Subtype /Type1
-         /BaseFont /Helvetica-Bold
-       >>
-       /F2 <<
-         /Type /Font
-         /Subtype /Type1
-         /BaseFont /Helvetica
-       >>
-     >>
-   >>
->>
-endobj
-4 0 obj
-<< /Length {stream_len} >>
-stream
-{content}endstream
-endobj
-xref
-0 5
-0000000000 65535 f 
-0000000009 00000 n 
-0000000058 00000 n 
-0000000115 00000 n 
-0000000378 00000 n 
-trailer
-<< /Size 5 /Root 1 0 R >>
-startxref
-{378 + stream_len + 50}
-%%EOF
-"""
+    header = b"%PDF-1.4\n"
+    objs = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        (
+            b"3 0 obj\n<< /Type /Page\n   /Parent 2 0 R\n   /MediaBox [0 0 612 792]\n"
+            b"   /Contents 4 0 R\n   /Resources <<\n     /Font <<\n"
+            b"       /F1 <<\n         /Type /Font\n         /Subtype /Type1\n         /BaseFont /Helvetica-Bold\n       >>\n"
+            b"       /F2 <<\n         /Type /Font\n         /Subtype /Type1\n         /BaseFont /Helvetica\n       >>\n"
+            b"     >>\n   >>\n>>\nendobj\n"
+        ),
+        f"4 0 obj\n<< /Length {stream_len} >>\nstream\n".encode("latin1") + stream_bytes + b"endstream\nendobj\n",
+    ]
+    buf = bytearray(header)
+    offsets = []
+    for obj in objs:
+        offsets.append(len(buf))
+        buf.extend(obj)
+    xref_offset = len(buf)
+    xref_lines = [b"xref\n", f"0 {len(objs) + 1}\n".encode("latin1"), b"0000000000 65535 f \n"]
+    for off in offsets:
+        xref_lines.append(f"{off:010d} 00000 n \n".encode("latin1"))
+    trailer = f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n".encode("latin1")
+    buf.extend(b"".join(xref_lines) + trailer)
     pdf_path = os.path.join(output_dir, "test_document.pdf")
     with open(pdf_path, "wb") as f:
-        f.write(pdf.encode("latin1"))
+        f.write(buf)
     print(f"✅ Documento PDF guardado en: {pdf_path}")
 
 

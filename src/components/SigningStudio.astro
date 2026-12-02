@@ -321,10 +321,10 @@ const resolvedSubtitle =
           NIF/NIE: <span id="preview-nif">[EXTRAÍDO AUTOMÁTICAMENTE]</span> | <span id="preview-role-text">Emisor: FNMT-RCM</span>
         </p>
         <p class="text-[10px] text-slate-700 tabular-nums">
-          Fecha: <span id="preview-date">{new Date().toLocaleDateString('es-ES')}</span> CET · Huella SHA-256 incluida
+          Fecha: <span id="preview-date">--/--/----</span> <span id="preview-tz">CET</span> · Huella SHA-256 incluida
         </p>
         <p class="text-[9px] text-slate-500 mt-1" id="preview-reason-text">
-          Validez jurídica conforme a Reglamento (UE) 910/2014 (eIDAS) y Ley 6/2020
+          Firma digital conforme a eIDAS y Ley 6/2020
         </p>
       </div>
     </div>
@@ -436,7 +436,40 @@ const resolvedSubtitle =
   const previewSigner = document.getElementById('preview-signer') as HTMLElement;
   const previewNif = document.getElementById('preview-nif') as HTMLElement;
   const previewRoleText = document.getElementById('preview-role-text') as HTMLElement;
+  const previewDateEl = document.getElementById('preview-date') as HTMLElement | null;
+  const previewTzEl = document.getElementById('preview-tz') as HTMLElement | null;
   const previewReasonText = document.getElementById('preview-reason-text') as HTMLElement;
+
+  function formatMadridPreviewDate(now = new Date()): { date: string; tz: string } {
+    const date = now.toLocaleDateString('es-ES', {
+      timeZone: 'Europe/Madrid',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    const tzPart =
+      new Intl.DateTimeFormat('es-ES', {
+        timeZone: 'Europe/Madrid',
+        timeZoneName: 'short',
+      })
+        .formatToParts(now)
+        .find((p) => p.type === 'timeZoneName')?.value || '';
+    const tz =
+      tzPart === 'CEST' || /\+2\b/.test(tzPart)
+        ? 'CEST'
+        : tzPart === 'CET' || /\+1\b/.test(tzPart)
+          ? 'CET'
+          : tzPart || 'CET';
+    return { date, tz };
+  }
+
+  function updatePreviewTimestamp(now = new Date()) {
+    const { date, tz } = formatMadridPreviewDate(now);
+    if (previewDateEl) previewDateEl.textContent = date;
+    if (previewTzEl) previewTzEl.textContent = tz;
+  }
+
+  updatePreviewTimestamp();
 
   // .P12 Helper Elements
   const toggleP12Help = document.getElementById('toggle-p12-help');
@@ -486,7 +519,7 @@ const resolvedSubtitle =
     const val = customReasonInput.value.trim();
     if (previewReasonText) {
       previewReasonText.textContent =
-        val || 'Validez jurídica conforme a Reglamento (UE) 910/2014 (eIDAS) y Ley 6/2020';
+        val || 'Firma digital conforme a eIDAS y Ley 6/2020';
     }
   });
 
@@ -501,7 +534,15 @@ const resolvedSubtitle =
     statusBox.textContent = message;
   }
 
+  const MAX_SIGNING_PDF_BYTES = 100 * 1024 * 1024;
+
   function handlePdfFile(file: File) {
+    if (file.size > MAX_SIGNING_PDF_BYTES) {
+      selectedPdfFile = null;
+      pdfDropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
+      showStatus('⚠️ El archivo PDF supera el límite máximo de 100 MB en memoria local.', 'error');
+      return;
+    }
     selectedPdfFile = file;
     pdfTitle.textContent = `✅ ${file.name}`;
     pdfSub.textContent = `${(file.size / 1024).toFixed(1)} KB · Listo para firmar`;
@@ -562,7 +603,12 @@ const resolvedSubtitle =
     signBtn.disabled = true;
     showStatus('⏳ Inicializando motor criptográfico PAdES-B-B en tu navegador...', 'info');
 
-    const pos = positionSelect.value;
+    const pos = (positionSelect.value || 'bottom-right') as
+      | 'bottom-right'
+      | 'bottom-left'
+      | 'bottom-center'
+      | 'top-right'
+      | 'first-bottom-right';
 
     try {
       const [pdfBuffer, p12Buffer] = await Promise.all([
@@ -570,24 +616,11 @@ const resolvedSubtitle =
         selectedP12File.arrayBuffer(),
       ]);
 
-      let stampX: number | undefined = undefined;
-      let stampY: number = 30;
-      let pageIndex: number | undefined = undefined;
-
-      if (pos === 'first-bottom-right') {
-        pageIndex = 0;
-      } else if (pos === 'bottom-left') {
-        stampX = 35;
-      } else if (pos === 'bottom-center') {
-        stampX = 180;
-      } else if (pos === 'top-right') {
-        stampY = 720;
-      }
+      const pageIndex: number | undefined = pos === 'first-bottom-right' ? 0 : undefined;
 
       const stampConfig = {
+        position: pos,
         pageIndex,
-        x: stampX,
-        y: stampY,
         width: 220,
         height: 75,
         customRole: customRoleInput?.value || undefined,
@@ -616,6 +649,10 @@ const resolvedSubtitle =
           if (metadata) {
             previewSigner.textContent = `Firmante: ${metadata.signer}`;
             previewNif.textContent = metadata.nif;
+            if (metadata.timestamp) {
+              const ts = new Date(metadata.timestamp);
+              if (!Number.isNaN(ts.getTime())) updatePreviewTimestamp(ts);
+            }
             signedMetaSummary.textContent = `Firmado por ${metadata.signer} (NIF: ${metadata.nif}) · Emisor: ${metadata.issuer}`;
           }
 
