@@ -913,6 +913,54 @@ async function main() {
         piiRes.desc.includes('eliminado 1 firma(s)'),
       'quitar-firma: Purged orphan /AP /N stamp PII and /DSS /Certs streams while preserving live document'
     );
+
+    const mdpCatDoc = await PDFDocument.create();
+    const mdpPage = mdpCatDoc.addPage([595, 842]);
+    mdpPage.drawText('DOCUMENTO CERTIFICADO DOCMDP');
+    const rootCatalogRef = mdpCatDoc.context.trailerInfo.Root;
+    const mdpSigRef = mdpCatDoc.context.register(
+      mdpCatDoc.context.obj({
+        Type: 'Sig',
+        Filter: 'Adobe.PPKLite',
+        SubFilter: 'ETSI.CAdES.detached',
+        ByteRange: [0, 10, 20, 30],
+        Contents: require('../node_modules/pdf-lib').PDFHexString.of('CC'.repeat(16)),
+        Reference: [
+          {
+            Type: 'SigRef',
+            TransformMethod: 'DocMDP',
+            Data: rootCatalogRef,
+            TransformParams: { Type: 'TransformParams', P: 1, V: '1.2' },
+          },
+        ],
+      })
+    );
+    const mdpWidgetRef = mdpCatDoc.context.register(
+      mdpCatDoc.context.obj({
+        Type: 'Annot',
+        Subtype: 'Widget',
+        FT: 'Sig',
+        T: PDFString.of('Certifying_DocMDP'),
+        V: mdpSigRef,
+        Rect: [10, 10, 200, 60],
+        P: mdpPage.ref,
+      })
+    );
+    mdpPage.node.set(PDFName.of('Annots'), mdpCatDoc.context.obj([mdpWidgetRef]));
+    mdpCatDoc.catalog.set(
+      PDFName.of('AcroForm'),
+      mdpCatDoc.context.register(mdpCatDoc.context.obj({ Fields: [mdpWidgetRef], SigFlags: 3 }))
+    );
+    mdpCatDoc.catalog.set(PDFName.of('Perms'), mdpCatDoc.context.obj({ DocMDP: mdpSigRef }));
+    const mdpCatBytes = await mdpCatDoc.save({ useObjectStreams: false });
+    const mdpCatRes = await runStripAndRead(mdpCatBytes, 'docmdp_data_root.pdf');
+    const mdpCleaned = await PDFDocument.load(mdpCatRes.outBytes);
+    assert(
+      mdpCleaned.getPageCount() === 1 &&
+        mdpCleaned.catalog.get(PDFName.of('Perms')) === undefined &&
+        mdpCatRes.desc.includes('eliminado 1 firma(s)'),
+      'quitar-firma: /Perms /DocMDP /Reference /Data <Root> purged without deleting PDF Catalog'
+    );
   })();
 
   // -----------------------------------------------------------------
