@@ -122,6 +122,12 @@ const faqs = [
                 <input
                   id="cert-check-pass"
                   type="password"
+                  autocomplete="new-password"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  data-1p-ignore
+                  data-lpignore="true"
                   placeholder="Clave de tu archivo .p12..."
                   class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 outline-none"
                 />
@@ -540,12 +546,18 @@ const faqs = [
 
   function handleFile(file: File) {
     resultBox?.classList.add('hidden');
-    if (file.size > MAX_CERT_CHECK_BYTES) {
+    if (file.size === 0 || file.size > MAX_CERT_CHECK_BYTES) {
       selectedFile = null;
+      if (fileInput) fileInput.value = '';
       titleEl.textContent = 'Selecciona o arrastra tu certificado (.p12 / .pfx / .cer / .pem)';
       subEl.textContent = 'Máximo 10 MB en memoria local';
       dropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
-      showMsg('⚠️ El archivo supera el límite de 10 MB en memoria local.', true);
+      showMsg(
+        file.size === 0
+          ? '⚠️ El archivo de certificado seleccionado está vacío (0 bytes).'
+          : '⚠️ El archivo supera el límite de 10 MB en memoria local.',
+        true
+      );
       return;
     }
     selectedFile = file;

@@ -1113,16 +1113,10 @@ async function extractPkcs12Identity(
     }
   });
 
-  let signerCert = matchingCert || certs[0];
   if (!matchingCert) {
-    for (const cert of certs) {
-      const basicConstraints = cert.getExtension('basicConstraints') as any;
-      if (!basicConstraints || !basicConstraints.cA) {
-        signerCert = cert;
-        break;
-      }
-    }
+    throw new Error('CERTIFICATE_KEY_MISMATCH: La clave privada extraída no coincide con ningún certificado en el archivo .p12.');
   }
+  const signerCert = matchingCert;
 
   const resolveRawDer = (cert: forge.pki.Certificate, fallbackIdx?: number): Uint8Array => {
     const mapped = getCertificateRawDer(cert);

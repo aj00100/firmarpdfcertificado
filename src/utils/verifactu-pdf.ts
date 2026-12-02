@@ -48,6 +48,14 @@ function inflateStreamCapped(
   return { data: out, producedBytes: produced };
 }
 
+function decodeUtf16BeBomBytes(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 2; i + 1 < bytes.length; i += 2) {
+    out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
+  }
+  return out;
+}
+
 function unescapePdfLiteralString(rawLiteral: string): string {
   let out = '';
   for (let i = 0; i < rawLiteral.length; i++) {
@@ -88,6 +96,13 @@ function unescapePdfLiteralString(rawLiteral: string): string {
     out += next;
     i += 1;
   }
+  if (out.startsWith('\u00fe\u00ff')) {
+    const bytes = new Uint8Array(out.length);
+    for (let k = 0; k < out.length; k++) {
+      bytes[k] = out.charCodeAt(k) & 0xff;
+    }
+    return decodeUtf16BeBomBytes(bytes);
+  }
   return out;
 }
 
@@ -100,11 +115,7 @@ function decodePdfHexUri(rawHex: string): string {
     bytes[i] = parseInt(cleanHex.slice(i * 2, i * 2 + 2), 16);
   }
   if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
-    let out = '';
-    for (let i = 2; i + 1 < bytes.length; i += 2) {
-      out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
-    }
-    return out;
+    return decodeUtf16BeBomBytes(bytes);
   }
   return new TextDecoder('latin1').decode(bytes);
 }

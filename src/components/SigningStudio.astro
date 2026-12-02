@@ -172,6 +172,12 @@ const resolvedSubtitle =
           <input
             id="cert-password"
             type="password"
+            autocomplete="new-password"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            data-1p-ignore
+            data-lpignore="true"
             placeholder="Introduce la clave de exportación..."
             class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none pr-12"
           />
@@ -684,12 +690,18 @@ const resolvedSubtitle =
 
   function handlePdfFile(file: File) {
     resetSignedOutputState(false);
-    if (file.size > MAX_SIGNING_PDF_BYTES) {
+    if (file.size === 0 || file.size > MAX_SIGNING_PDF_BYTES) {
       selectedPdfFile = null;
+      if (pdfInput) pdfInput.value = '';
       pdfTitle.textContent = 'Arrastra tu documento PDF aquí';
       pdfSub.textContent = 'o haz clic para examinar tu equipo';
       pdfDropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
-      showStatus('⚠️ El archivo PDF supera el límite máximo de 100 MB en memoria local.', 'error');
+      showStatus(
+        file.size === 0
+          ? '⚠️ El archivo PDF seleccionado está vacío (0 bytes).'
+          : '⚠️ El archivo PDF supera el límite máximo de 100 MB en memoria local.',
+        'error'
+      );
       return;
     }
     selectedPdfFile = file;
@@ -700,12 +712,18 @@ const resolvedSubtitle =
 
   function handleP12File(file: File) {
     resetSignedOutputState(true);
-    if (file.size > MAX_P12_BYTES) {
+    if (file.size === 0 || file.size > MAX_P12_BYTES) {
       selectedP12File = null;
+      if (p12Input) p12Input.value = '';
       p12Title.textContent = 'Selecciona tu certificado (.p12 / .pfx)';
       p12Sub.textContent = 'Máximo 10 MB en memoria local';
       p12Dropzone.classList.remove('border-emerald-500', 'bg-emerald-50/30');
-      showStatus('⚠️ El archivo de certificado (.p12/.pfx) supera el límite de 10 MB.', 'error');
+      showStatus(
+        file.size === 0
+          ? '⚠️ El archivo de certificado (.p12/.pfx) está vacío (0 bytes).'
+          : '⚠️ El archivo de certificado (.p12/.pfx) supera el límite de 10 MB.',
+        'error'
+      );
       return;
     }
     selectedP12File = file;

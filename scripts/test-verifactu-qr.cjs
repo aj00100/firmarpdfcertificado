@@ -238,4 +238,46 @@ console.log('=== VeriFactu QR & PDF Stream Extraction Regression Tests ===');
   );
 }
 
+// 12. Regression: Reject port/userinfo/fragment, warn on extra query params, & decode UTF-16BE BOM literal /URI (\376\377...)
+{
+  const unsafeFull = 'https://user:pass@www2.agenciatributaria.gob.es:8443/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F1&fecha=01-12-2026&importe=10.00#frag';
+  const resFull = auditVerifactuQrUrl(unsafeFull);
+  check(
+    resFull.overall === 'invalid' &&
+      resFull.checks.some((c) => c.field === 'Sede AEAT' && c.status === 'error') &&
+      resFull.checks.some((c) => c.field === 'URL del QR' && c.status === 'error'),
+    'Rejected URL with user:pass@, :8443 port, and #frag fragment'
+  );
+
+  const resPort = auditVerifactuQrUrl('https://www2.agenciatributaria.gob.es:8443/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F1&fecha=01-12-2026&importe=10.00');
+  check(resPort.overall === 'invalid' && resPort.checks.some((c) => c.field === 'Sede AEAT' && c.status === 'error'), 'Rejected non-empty port :8443');
+
+  const resUser = auditVerifactuQrUrl('https://user:pass@www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F1&fecha=01-12-2026&importe=10.00');
+  check(resUser.overall === 'invalid' && resUser.checks.some((c) => c.field === 'Sede AEAT' && c.status === 'error'), 'Rejected user:pass@ credentials');
+
+  const resFrag = auditVerifactuQrUrl('https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F1&fecha=01-12-2026&importe=10.00#frag');
+  check(resFrag.overall === 'invalid' && resFrag.checks.some((c) => c.field === 'URL del QR' && c.status === 'error'), 'Rejected URL fragment #frag');
+
+  const resExtra = auditVerifactuQrUrl('https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=F1&fecha=01-12-2026&importe=10.00&extra=1');
+  check(
+    resExtra.overall === 'warning' && resExtra.checks.some((c) => c.field === 'Parámetros adicionales' && c.status === 'warn'),
+    'Warned on unexpected extra query parameter &extra=1'
+  );
+
+  const utf16LitTarget = 'https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=U16LIT&fecha=01-12-2026&importe=77.25';
+  let litOctalPayload = '\\376\\377';
+  for (let i = 0; i < utf16LitTarget.length; i++) {
+    const code = utf16LitTarget.charCodeAt(i);
+    const hi = ((code >> 8) & 0xff).toString(8).padStart(3, '0');
+    const lo = (code & 0xff).toString(8).padStart(3, '0');
+    litOctalPayload += `\\${hi}\\${lo}`;
+  }
+  const utf16LitPdf = Buffer.from(`%PDF-1.4\n1 0 obj\n<< /S /URI /URI (${litOctalPayload}) >>\nendobj\n%%EOF\n`, 'latin1');
+  const utf16LitUrls = extractVerifactuUrlsFromPdfBytes(new Uint8Array(utf16LitPdf));
+  check(
+    utf16LitUrls.length === 1 && utf16LitUrls[0] === utf16LitTarget,
+    'Decoded UTF-16BE BOM PDF literal string /URI (\\376\\377...)'
+  );
+}
+
 console.log(`\n=== ALL VERIFACTU QR TESTS PASSED: ${passed}/${total} ===`);

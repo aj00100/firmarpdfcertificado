@@ -49,6 +49,7 @@ const scriptToRun = `
     inspectPkcs7Cms,
     inspectCmsFull,
     parseAsn1,
+    encodeNodeAsDer,
     decodeAsn1Time,
     hexToBytes,
     toHex,
@@ -60,7 +61,7 @@ const m = { exports: {} };
 const fn = new Function('module', 'exports', 'require', 'globalThis', scriptToRun);
 fn(m, m.exports, require, globalThis);
 
-const { auditPdfBuffer, inspectCmsFull, hexToBytes, parseAsn1, decodeAsn1Time, toHex, decodeOid } = m.exports;
+const { auditPdfBuffer, inspectCmsFull, hexToBytes, parseAsn1, encodeNodeAsDer, decodeAsn1Time, toHex, decodeOid } = m.exports;
 
 let totalAssertions = 0;
 let passedAssertions = 0;
@@ -966,9 +967,9 @@ async function runParserHardeningTests() {
       deepBuf[depth * 2 + i * 2 + 1] = 0x00;
     }
     const deepParsed = parseAsn1(deepBuf);
-    assert(deepParsed !== null, 'H8: 120-deep indefinite 30 80 terminated cleanly within MAX_ASN1_DEPTH without stack overflow');
+    assert(deepParsed === null, 'H8: 120-deep indefinite 30 80 fails closed within MAX_ASN1_DEPTH without stack overflow');
     const cmsDeep = inspectCmsFull(deepBuf);
-    assert(cmsDeep !== null && cmsDeep.signerInfos.length === 0, 'H8: inspectCmsFull handles 120-deep 30 80 without RangeError');
+    assert(cmsDeep === null, 'H8: inspectCmsFull fails closed on 120-deep 30 80 without RangeError');
   }
 
   // H9: decodeAsn1Time seconds/TZ + disjoint ByteRange + out-of-order ByteRange sorting + multi-SignerInfo tamper
@@ -1885,6 +1886,144 @@ async function runParserHardeningTests() {
     assert(
       h19Res.signatures.length === 1 && h19Res.signatures[0].mathSignatureStatus === 'VALID',
       'H19: ECDSA DER signature with redundant double 0x00 prefix normalizes cleanly to IEEE P-1363 and verifies VALID'
+    );
+  }
+
+  // H20: Post-PR21 Audit Hardening (Truncated Indefinite BER, Definite 0x00 0x00, High-Tag 0x1F 0x1F, encodeNodeAsDer Depth Fail-Closed, Serial 0x00, Missing Embedded Cert)
+  {
+    // H20a: Truncated indefinite-length BER (missing 0x00 0x00 EOC) must return null
+    assert(
+      parseAsn1(new Uint8Array([0x30, 0x80, 0x02, 0x01, 0x01])) === null,
+      'H20a: Truncated indefinite-length BER without EOC 0x00 0x00 returns null'
+    );
+    assert(
+      parseAsn1(new Uint8Array([0x30, 0x80, 0x02, 0x05, 0x01])) === null,
+      'H20a: Truncated child inside indefinite-length BER returns null'
+    );
+
+    // H20b: 0x00 0x00 inside definite-length SEQUENCE must NOT be treated as EOC or drop trailing child
+    const defZeroBytes = new Uint8Array([0x30, 0x05, 0x00, 0x00, 0x02, 0x01, 0x2a]);
+    const defZeroNode = parseAsn1(defZeroBytes);
+    assert(
+      defZeroNode !== null &&
+        defZeroNode.children &&
+        defZeroNode.children.length === 2 &&
+        defZeroNode.children[0].tag === 0x00 &&
+        defZeroNode.children[1].tag === 0x02 &&
+        defZeroBytes[defZeroNode.children[1].valueStart] === 0x2a,
+      'H20b: Definite-length SEQUENCE containing 0x00 0x00 preserves trailing INTEGER child'
+    );
+
+    // H20c: High-tag-number ASN.1 tag 0x1F 0x1F (and multi-byte 0x1F 0x81 0x1F) + truncated rejection
+    const highTagBytes = new Uint8Array([0x1f, 0x1f, 0x01, 0x42]);
+    const highTagNode = parseAsn1(highTagBytes);
+    assert(
+      highTagNode !== null &&
+        highTagNode.tag === 0x1f &&
+        highTagNode.headerLen === 3 &&
+        highTagNode.length === 1 &&
+        highTagBytes[highTagNode.valueStart] === 0x42,
+      'H20c: High-tag-number 0x1F 0x1F parses tag octets and payload cleanly'
+    );
+    const highTagMulti = parseAsn1(new Uint8Array([0x1f, 0x81, 0x1f, 0x01, 0x55]));
+    assert(
+      highTagMulti !== null && highTagMulti.headerLen === 4 && highTagMulti.length === 1,
+      'H20c: Multi-octet high-tag-number 0x1F 0x81 0x1F parses cleanly'
+    );
+    assert(
+      parseAsn1(new Uint8Array([0x1f, 0x1f])) === null && parseAsn1(new Uint8Array([0x1f, 0x81])) === null,
+      'H20c: Truncated high-tag-number ASN.1 input returns null'
+    );
+
+    // H20d: encodeNodeAsDer fails closed (returns empty Uint8Array) when depth > MAX_ASN1_DEPTH && hasIndefiniteLength
+    const deepIndefNode = {
+      tag: 0x30,
+      headerLen: 2,
+      length: 2,
+      start: 0,
+      valueStart: 2,
+      isIndefinite: true,
+      children: [],
+    };
+    const derDepthExceeded = encodeNodeAsDer(new Uint8Array([0x30, 0x80, 0x00, 0x00]), deepIndefNode, undefined, 65);
+    assert(
+      derDepthExceeded instanceof Uint8Array && derDepthExceeded.length === 0,
+      'H20d: encodeNodeAsDer fails closed (empty Uint8Array) at depth > MAX_ASN1_DEPTH with indefinite length'
+    );
+
+    // H20e: Serial 0x00 normalizes to "0" (not "") and matches non-first cert via IssuerAndSerialNumber
+    const { cert: decoyCert20 } = makeSelfOrIssuedCert({
+      commonName: 'Decoy Cert 01',
+      org: 'Decoy Org',
+      serialHex: '01',
+    });
+    const { keys: zeroKeys, cert: zeroCert } = makeSelfOrIssuedCert({
+      commonName: 'Zero Serial Signer',
+      org: 'Zero Org',
+      serialHex: '00',
+    });
+    const { pdfBytes: zeroSerialPdf } = await buildAndSignPdf(
+      { Type: 'Sig', SubFilter: 'ETSI.CAdES.detached' },
+      (signedBytes) => {
+        const p7 = forge.pkcs7.createSignedData();
+        p7.content = forge.util.createBuffer(signedBytes.toString('binary'));
+        p7.addCertificate(decoyCert20);
+        p7.addCertificate(zeroCert);
+        p7.addSigner({
+          key: zeroKeys.privateKey,
+          certificate: zeroCert,
+          digestAlgorithm: forge.pki.oids.sha256,
+          authenticatedAttributes: [
+            { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
+            { type: forge.pki.oids.messageDigest },
+          ],
+        });
+        p7.sign({ detached: true });
+        return Buffer.from(forge.asn1.toDer(p7.toAsn1()).getBytes(), 'binary');
+      }
+    );
+    const h20eRes = await auditBuffer(Buffer.from(zeroSerialPdf), 'H20e Serial 0x00 Matching');
+    assert(
+      h20eRes.signatures.length === 1 &&
+        h20eRes.signatures[0].sidMatched === true &&
+        h20eRes.signatures[0].matchedCert?.subjectMap?.CN === 'Zero Serial Signer' &&
+        h20eRes.signatures[0].mathSignatureStatus === 'VALID',
+      'H20e: Certificate with serial 0x00 matches via IssuerAndSerialNumber instead of falling back to decoy certs[0]'
+    );
+
+    // H20f: Missing embedded certificate sets NOT_CHECKED + "Certificado embebido ausente" (not UNSUPPORTED_ALGORITHM)
+    const { pdfBytes: missingCertPdf } = await buildAndSignPdf(
+      { Type: 'Sig', SubFilter: 'ETSI.CAdES.detached' },
+      (signedBytes) => {
+        const p7 = forge.pkcs7.createSignedData();
+        p7.content = forge.util.createBuffer(signedBytes.toString('binary'));
+        p7.addCertificate(zeroCert);
+        p7.addSigner({
+          key: zeroKeys.privateKey,
+          certificate: zeroCert,
+          digestAlgorithm: forge.pki.oids.sha256,
+          authenticatedAttributes: [
+            { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
+            { type: forge.pki.oids.messageDigest },
+          ],
+        });
+        p7.sign({ detached: true });
+        const asn1 = p7.toAsn1();
+        const sdSeq = asn1.value[1].value[0];
+        // Strip [0] certificates node from SignedData
+        sdSeq.value = sdSeq.value.filter(
+          (n) => !(n.tagClass === forge.asn1.Class.CONTEXT_SPECIFIC && n.type === 0)
+        );
+        return Buffer.from(forge.asn1.toDer(asn1).getBytes(), 'binary');
+      }
+    );
+    const h20fRes = await auditBuffer(Buffer.from(missingCertPdf), 'H20f Missing Embedded Certificate');
+    assert(
+      h20fRes.signatures.length === 1 &&
+        h20fRes.signatures[0].mathSignatureStatus === 'NOT_CHECKED' &&
+        h20fRes.signatures[0].sigAlgorithmLabel === 'Certificado embebido ausente' &&
+        h20fRes.signatures[0].hashMatches === true,
+      'H20f: Signature without embedded certificate reports NOT_CHECKED and "Certificado embebido ausente"'
     );
   }
 }
