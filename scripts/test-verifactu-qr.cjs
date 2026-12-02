@@ -310,4 +310,24 @@ console.log('=== VeriFactu QR & PDF Stream Extraction Regression Tests ===');
   );
 }
 
+{
+  const targetQrAdjacent =
+    'https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=ADJ-IMG-01&fecha=02-12-2026&importe=121.00';
+  const qrStreamAdjacent = Buffer.from(pako.deflate(Buffer.from(`BT (${targetQrAdjacent}) Tj ET`, 'latin1')));
+  const adjacentPdf = Buffer.concat([
+    Buffer.from(
+      '%PDF-1.4\n1 0 obj\n<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /Length 4 >>\nstream\n\x00\x01\x02\x03\nendstream\nendobj\n' +
+        `2 0 obj\n<< /Length ${qrStreamAdjacent.length} /Filter /FlateDecode >>\nstream\n`,
+      'latin1'
+    ),
+    qrStreamAdjacent,
+    Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+  ]);
+  const extractedAdjacent = extractVerifactuUrlsFromPdfBytes(new Uint8Array(adjacentPdf));
+  check(
+    extractedAdjacent.length === 1 && extractedAdjacent[0] === targetQrAdjacent,
+    'Extracted ValidarQR URL from FlateDecode stream immediately after small /Subtype /Image (<512B)'
+  );
+}
+
 console.log(`\n=== ALL VERIFACTU QR TESTS PASSED: ${passed}/${total} ===`);
