@@ -20,6 +20,9 @@ import Icon from '../../components/Icon.astro';
       <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
         Cómo Exportar tu Certificado Digital FNMT (.p12 / .pfx)
       </h1>
+      <p class="mt-2.5 text-xs text-slate-500">
+        Publicado: <time datetime="2026-10-26">26 oct 2026</time> · Actualizado: <time datetime="2026-12-20">20 dic 2026</time>
+      </p>
       <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto">
         Aprende a extraer tu certificado de la FNMT con su <strong>clave privada</strong> desde Google Chrome, Edge, Firefox o Mac para hacer copias de seguridad o firmar PDFs online.
       </p>
@@ -248,19 +251,20 @@ import Icon from '../../components/Icon.astro';
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "TechArticle",
+    "@type": ["Article", "TechArticle"],
     "headline": "Cómo Exportar el Certificado Digital FNMT (.p12 / .pfx) con Clave Privada",
     "description": "Guía paso a paso para exportar tu certificado digital de la FNMT en Chrome, Edge, Firefox y Mac en archivo .p12 para firmar en cualquier dispositivo.",
     "inLanguage": "es-ES",
+    "datePublished": "2026-10-26",
+    "dateModified": "2026-12-20",
     "author": {
       "@type": "Organization",
-      "name": "FirmarPDFCertificado",
-      "url": "https://firmarpdfcertificado.com/"
+      "@id": "https://firmarpdfcertificado.com/sobre-nosotros/#editorial-team",
+      "name": "Equipo Técnico de FirmarPDFCertificado.com",
+      "url": "https://firmarpdfcertificado.com/sobre-nosotros/"
     },
     "publisher": {
-      "@type": "Organization",
-      "name": "FirmarPDFCertificado",
-      "url": "https://firmarpdfcertificado.com/"
+      "@id": "https://firmarpdfcertificado.com/#organization"
     },
     "mainEntityOfPage": {
       "@type": "WebPage",

@@ -20,6 +20,9 @@ import Icon from '../../components/Icon.astro';
       <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
         Error SAF_45 AutoFirma: Solución Socket y Puerto Local
       </h1>
+      <p class="mt-2.5 text-xs text-slate-500">
+        Publicado: <time datetime="2026-10-26">26 oct 2026</time> · Actualizado: <time datetime="2026-12-20">20 dic 2026</time>
+      </p>
       <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto">
         ¿AutoFirma lanza <code>SocketOperationException</code> (<strong>SAF_45</strong>), se queda girando o no conecta con Chrome, Edge o Safari en mitad de un trámite urgente en AEAT, DGT o LexNET?
       </p>
@@ -127,7 +130,7 @@ import Icon from '../../components/Icon.astro';
           <li><strong>Cierra y ejecuta como Administrador:</strong> Cierra el navegador y AutoFirma. Haz clic derecho sobre el icono de AutoFirma y selecciona <em>"Ejecutar como administrador"</em>.</li>
           <li><strong>Prueba otro navegador:</strong> Si te falla en Chrome, abre el enlace del trámite en <strong>Microsoft Edge</strong> o <strong>Firefox</strong> (cada uno maneja los certificados de forma distinta).</li>
           <li><strong>Reinstala la última versión oficial:</strong> Desinstala tu versión actual, descarga la última versión desde el portal oficial <em>firmaelectronica.gob.es</em> e instálala con permisos de administrador.</li>
-          <li><strong>En Mac (Acceso a Llaveros):</strong> Busca el certificado <code>AutoFirma ROOT</code> en la aplicación <em>Acceso a Llaveros</em> y asegúrate de que esté configurado como <strong>"Confiar siempre"</strong>.</li>
+          <li><strong>En Mac (Acceso a Llaveros):</strong> Busca el certificado <code>AutoFirma ROOT</code> en la aplicación <em>Acceso a Llaveros</em> y asegúrate de que esté configurado como <strong>"Confiar siempre"</strong> (<a href="/ayuda/autofirma-mac-llavero-certificado-fnmt/" class="text-blue-700 font-semibold underline">ver guía completa de Gatekeeper y Llavero FNMT en Mac</a>).</li>
         </ol>
       </div>
 
@@ -206,19 +209,20 @@ import Icon from '../../components/Icon.astro';
 
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "TechArticle",
+    "@type": ["Article", "TechArticle"],
     "headline": "Solución Error SAF_45 y Fallos de Conexión en AutoFirma (2026)",
     "description": "¿Te aparece el Error SAF_45 en AutoFirma al firmar en la AEAT o Sede Electrónica? Descubre las causas y firma tu documento PDF online de forma inmediata.",
     "inLanguage": "es-ES",
+    "datePublished": "2026-10-26",
+    "dateModified": "2026-12-20",
     "author": {
       "@type": "Organization",
-      "name": "FirmarPDFCertificado",
-      "url": "https://firmarpdfcertificado.com/"
+      "@id": "https://firmarpdfcertificado.com/sobre-nosotros/#editorial-team",
+      "name": "Equipo Técnico de FirmarPDFCertificado.com",
+      "url": "https://firmarpdfcertificado.com/sobre-nosotros/"
     },
     "publisher": {
-      "@type": "Organization",
-      "name": "FirmarPDFCertificado",
-      "url": "https://firmarpdfcertificado.com/"
+      "@id": "https://firmarpdfcertificado.com/#organization"
     },
     "mainEntityOfPage": {
       "@type": "WebPage",

@@ -128,6 +128,53 @@ const faqs = [
         ))}
       </div>
 
+      <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+        <h2 class="text-2xl font-bold text-slate-900">
+          ¿Qué es mejor: FirmarPDFCertificado en el navegador o instalar AutoFirma?
+        </h2>
+        <p class="text-sm text-slate-700 leading-relaxed">
+          AutoFirma sigue siendo imprescindible cuando una Sede Electrónica invoca el protocolo <code>afirma://</code> en un formulario web, cuando firmas directamente con la tarjeta física del <strong>DNIe por lector USB</strong> o cuando necesitas sello de tiempo remoto cualificado (TSA). En cambio, cuando ya tienes el archivo PDF en tu dispositivo y tu certificado exportado en <code>.p12</code>/<code>.pfx</code>, firmar en el navegador evita errores de socket local (<code>localhost</code>/puerto bloqueado), permisos de administrador en ordenadores corporativos, bloqueos de Gatekeeper en macOS y la falta de soporte en Chromebook o móviles.
+        </p>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="p-3 font-bold">Escenario real</th>
+                <th class="p-3 font-bold">Navegador local (.p12/.pfx)</th>
+                <th class="p-3 font-bold">AutoFirma (Escritorio)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 text-slate-700">
+              <tr>
+                <td class="p-3 font-medium text-slate-900">PC corporativo sin permisos admin / Chromebook / móvil</td>
+                <td class="p-3 text-emerald-700 font-semibold">Funciona sin instalar nada</td>
+                <td class="p-3">Requiere instalador y permisos locales</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-medium text-slate-900">Bloqueos de socket localhost / error SAF_45 / Llavero Mac</td>
+                <td class="p-3 text-emerald-700 font-semibold">Sin dependencias de red local ni Java</td>
+                <td class="p-3">Frecuente tras actualizar Chrome/Safari/macOS</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-medium text-slate-900">PDF local de hasta 100 MB y co-firma secuencial</td>
+                <td class="p-3 text-emerald-700 font-semibold">Estándar PAdES-B-B en RAM local</td>
+                <td class="p-3">Compatible (interfaz escritorio)</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-medium text-slate-900">DNIe físico USB o trámite web directo en Sede AEAT</td>
+                <td class="p-3">No aplica (usa guía NFC &rarr; .p12 FNMT)</td>
+                <td class="p-3 font-semibold text-blue-700">Recomendado / obligatorio</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-xs text-slate-600">
+          ¿Prefieres reparar tu instalación en Mac? Consulta nuestra guía sobre
+          <a href="/ayuda/autofirma-mac-llavero-certificado-fnmt/" class="font-semibold text-blue-700 underline">Gatekeeper y cruz roja FNMT en Acceso a Llaveros de macOS</a>
+          o la solución del <a href="/ayuda/error-saf-45/" class="font-semibold text-blue-700 underline">Error SAF_45</a>.
+        </p>
+      </section>
+
       <!-- Guías y Recursos Relacionados -->
       <section class="pt-8 border-t border-slate-200">
         <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mb-4">
