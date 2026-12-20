@@ -1,0 +1,173 @@
+---
+// src/pages/ayuda/autofirma-mac-llavero-certificado-fnmt.astro
+import Layout from '../../layouts/Layout.astro';
+import SignerCtaCard from '../../components/SignerCtaCard.astro';
+import Icon from '../../components/Icon.astro';
+
+const title = "AutoFirma en Mac: Error de Llavero, Gatekeeper y Cruz Roja FNMT (Guía 2026)";
+const description = "Soluciona el bloqueo de Gatekeeper y la cruz roja en AC Raíz FNMT-RCM y AC FNMT Usuarios en Acceso a Llaveros de macOS, o firma PDF al instante sin AutoFirma.";
+
+const articleSchema = {
+  "@context": "https://schema.org",
+  "@type": ["Article", "TechArticle"],
+  "headline": title,
+  "description": description,
+  "inLanguage": "es-ES",
+  "datePublished": "2026-12-20",
+  "dateModified": "2026-12-20",
+  "author": {
+    "@type": "Organization",
+    "@id": "https://firmarpdfcertificado.com/sobre-nosotros/#editorial-team",
+    "name": "Equipo Técnico de FirmarPDFCertificado.com",
+    "url": "https://firmarpdfcertificado.com/sobre-nosotros/"
+  },
+  "publisher": {
+    "@id": "https://firmarpdfcertificado.com/#organization"
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://firmarpdfcertificado.com/ayuda/autofirma-mac-llavero-certificado-fnmt/"
+  }
+};
+---
+
+<Layout
+  title={title}
+  description={description}
+  canonicalPath="/ayuda/autofirma-mac-llavero-certificado-fnmt/"
+>
+  <script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />
+
+  <!-- Hero Section -->
+  <header class="hero-vault py-10 sm:py-12 border-b border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center relative z-10">
+      <nav class="text-xs text-slate-500 mb-4 flex items-center justify-center gap-2">
+        <a href="/" class="hover:text-blue-600">Inicio</a>
+        <span>/</span>
+        <span class="text-slate-700">Centro de Ayuda</span>
+        <span>/</span>
+        <span class="text-slate-900 font-semibold">AutoFirma en Mac y Llavero FNMT</span>
+      </nav>
+
+      <div class="vault-pill bg-blue-50 text-blue-800 border-blue-200 mb-4 inline-flex items-center gap-1.5">
+        <Icon name="shield-check" class="w-3.5 h-3.5 text-blue-600" />
+        <span>Centro de Ayuda · macOS y Certificado Digital FNMT</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+        Solucionar AutoFirma en Mac: Gatekeeper y Cruz Roja en Acceso a Llaveros (FNMT)
+      </h1>
+      <p class="mt-2.5 text-xs text-slate-500">
+        Publicado: <time datetime="2026-12-20">20 dic 2026</time> · Actualizado: <time datetime="2026-12-20">20 dic 2026</time>
+      </p>
+      <p class="text-base sm:text-lg text-slate-600 mt-3 max-w-2xl mx-auto leading-relaxed">
+        Si AutoFirma no abre en macOS, se queda colgado al firmar en la Sede Electrónica o muestra un certificado no confiable con <strong>cruz roja</strong> en <strong>Acceso a Llaveros</strong>, el problema casi siempre se debe a dos bloqueos de seguridad de Apple: <strong>Gatekeeper</strong> y la cadena de confianza de <strong>AC Raíz FNMT-RCM</strong>, <strong>AC FNMT Usuarios</strong>, <strong>AutoFirma ROOT</strong> y <strong>localhost</strong>.
+      </p>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <article class="py-10 bg-white">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-10 text-slate-700 leading-relaxed">
+
+      <div class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6">
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900">
+          ¿Solo necesitas firmar un archivo PDF suelto (sin trámite web en Sede)?
+        </h2>
+        <p class="mt-2 text-sm text-slate-700 leading-relaxed">
+          Si tienes tu copia del certificado en archivo <code>.p12</code> o <code>.pfx</code> y no necesitas interactuar con un formulario web de la AEAT/Sede, puedes evitar AutoFirma y el Llavero de macOS firmando directamente en memoria local de tu navegador:
+        </p>
+        <div class="mt-4 flex flex-wrap gap-3">
+          <a href="/firmar-pdf-sin-autofirma/" class="inline-flex items-center rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800 transition-colors">
+            Firmar PDF sin AutoFirma en el navegador &rarr;
+          </a>
+          <a href="/firmar-pdf-certificado-mac-iphone/" class="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors">
+            Guía completa Mac, iPhone y iPad
+          </a>
+        </div>
+      </div>
+
+      <SignerCtaCard
+        title="Firmar PDF en Mac sin conflictos de Llavero ni Java"
+        subtitle="Carga tu .p12 / .pfx y firma en estándar PAdES-B-B 100% en la memoria local de Safari o Chrome."
+        ctaHref="/firmar-pdf-sin-autofirma/"
+        ctaLabel="Firmar PDF sin AutoFirma →"
+      />
+
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-slate-900">
+          1. Desbloquear el instalador de AutoFirma en macOS Gatekeeper
+        </h2>
+        <ol class="list-decimal space-y-2.5 pl-5 text-sm sm:text-base bg-slate-50 p-6 rounded-xl border border-slate-200 list-inside">
+          <li>Cierra por completo todos los navegadores (Safari, Chrome y Firefox) antes de instalar AutoFirma.</li>
+          <li>Al abrir el paquete <code>.pkg</code>, si macOS muestra <em>«Apple no puede comprobar si contiene software malicioso»</em>, pulsa <strong>Aceptar</strong>.</li>
+          <li>Abre <strong>Ajustes del Sistema &rarr; Privacidad y seguridad</strong>, baja hasta el apartado <strong>Seguridad</strong> y pulsa <strong>Abrir igualmente</strong> junto al aviso de AutoFirma.</li>
+          <li>Completa el asistente introduciendo tu contraseña de administrador de Mac cuando solicite instalar el certificado local <code>AutoFirma ROOT</code>.</li>
+        </ol>
+      </section>
+
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-slate-900">
+          2. Corregir la cruz roja en Acceso a Llaveros (AC Raíz FNMT-RCM y AC FNMT Usuarios)
+        </h2>
+        <p class="text-sm sm:text-base">
+          Incluso con el certificado FNMT instalado, macOS suele marcar los certificados raíz de la FNMT como no confiables. Descarga primero los certificados raíz oficiales desde la
+          <a href="https://www.sede.fnmt.gob.es/descargas/certificados-raiz-de-la-fnmt" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700 underline">Sede de la FNMT-RCM</a>
+          si aún no figuran en tu equipo, y sigue estos pasos:
+        </p>
+        <ol class="list-decimal space-y-2.5 pl-5 text-sm sm:text-base bg-slate-50 p-6 rounded-xl border border-slate-200 list-inside">
+          <li>Pulsa <strong>Cmd + Espacio</strong> (Spotlight), escribe <strong>Acceso a Llaveros</strong> y ábrelo (si macOS pregunta, elige <em>Abrir Acceso a Llaveros</em> en lugar de la app Contraseñas).</li>
+          <li>En el panel izquierdo selecciona <strong>Inicio de sesión</strong> o <strong>Sistema</strong> y busca <strong><code>FNMT</code></strong> en la barra superior derecha.</li>
+          <li>Haz doble clic sobre <strong><code>AC Raíz FNMT-RCM</code></strong> (o <code>AC Raíz FNMT-RCM G2</code> si tu certificado es reciente), despliega la sección <strong>Confiar</strong> y cambia <em>Al utilizar este certificado</em> de <em>Usar ajustes por omisión</em> a <strong>Confiar siempre</strong>.</li>
+          <li>Cierra la ventana e introduce tu contraseña de Mac en <strong>Actualizar ajustes</strong>.</li>
+          <li>Repite exactamente el mismo proceso con <strong><code>AC FNMT Usuarios</code></strong> (o <code>AC Usuarios G2</code> / <code>AC Representación</code> según tu tipo de certificado).</li>
+          <li>Finalmente, busca en el Llavero los certificados <strong><code>AutoFirma ROOT</code></strong> y <strong><code>localhost</code></strong> (o <code>127.0.0.1</code>) y márcalos también como <strong>Confiar siempre</strong> para evitar el bloqueo de socket local al firmar desde Chrome o Safari.</li>
+        </ol>
+      </section>
+
+      <section class="space-y-3">
+        <h2 class="text-2xl font-bold text-slate-900">
+          3. Comprobar dónde NO puede sustituirse AutoFirma
+        </h2>
+        <p class="text-sm sm:text-base">
+          Para trámites interactivos dentro de una Sede Electrónica que invocan el protocolo <code>afirma://</code> (como presentar un formulario web directo en AEAT o Registro Electrónico) o para firmar leyendo un <strong>DNIe físico por lector USB</strong>, necesitarás mantener AutoFirma configurado en tu Mac. Para firmar un documento PDF ya descargado usando tu copia <code>.p12</code> o <code>.pfx</code> sin pelear con el Llavero, usa el firmador local en navegador.
+        </p>
+      </section>
+
+      <!-- Visible FAQs (No FAQPage JSON-LD per Phase 1 hygiene) -->
+      <section class="pt-6 border-t border-slate-200 space-y-4">
+        <h2 class="text-xl font-bold text-slate-900">Preguntas frecuentes sobre AutoFirma y Llaveros en macOS</h2>
+        <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
+          <h3 class="text-base font-bold text-slate-900">¿Por qué aparece Acceso a Llaveros oculto por la app Contraseñas en macOS Sequoia?</h3>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+            Desde macOS Sequoia, Spotlight prioriza la nueva app Contraseñas. Al abrir Acceso a Llaveros (<code>Keychain Access</code>), aparecerá un cuadro preguntando si deseas abrir Contraseñas o Acceso a Llaveros; elige siempre <strong>Abrir Acceso a Llaveros</strong> para gestionar los certificados FNMT y <code>AutoFirma ROOT</code>.
+          </p>
+        </div>
+        <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl">
+          <h3 class="text-base font-bold text-slate-900">¿Qué hago si después de marcar "Confiar siempre" AutoFirma sigue sin responder?</h3>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+            Reinicia el Mac tras cambiar los ajustes de confianza para que los navegadores recarguen el almacén del sistema. Si únicamente necesitas firmar un archivo PDF local, <a href="/ayuda/exportar-certificado-fnmt/" class="text-blue-700 font-semibold underline">exporta tu .p12 desde Acceso a Llaveros</a> y firma directamente en <a href="/firmar-pdf-sin-autofirma/" class="text-blue-700 font-semibold underline">Firmar PDF sin AutoFirma</a>.
+          </p>
+        </div>
+      </section>
+
+      <aside class="pt-8 border-t border-slate-200">
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900 mb-4">Guías y herramientas relacionadas</h2>
+        <div class="grid gap-4 sm:grid-cols-3">
+          <a href="/firmar-pdf-sin-autofirma/" class="p-4 bg-slate-50 hover:bg-blue-50/50 rounded-xl border border-slate-200 hover:border-blue-300 transition-colors">
+            <p class="font-bold text-sm text-slate-900">Firmar PDF sin AutoFirma</p>
+            <p class="mt-1 text-xs text-slate-600">Firma local PAdES-B-B en tu navegador con .p12/.pfx sin instalar nada.</p>
+          </a>
+          <a href="/ayuda/error-saf-45/" class="p-4 bg-slate-50 hover:bg-blue-50/50 rounded-xl border border-slate-200 hover:border-blue-300 transition-colors">
+            <p class="font-bold text-sm text-slate-900">Solucionar Error SAF_45</p>
+            <p class="mt-1 text-xs text-slate-600">Guía paso a paso para el fallo más común de AutoFirma en certificados.</p>
+          </a>
+          <a href="/ayuda/exportar-certificado-fnmt/" class="p-4 bg-slate-50 hover:bg-blue-50/50 rounded-xl border border-slate-200 hover:border-blue-300 transition-colors">
+            <p class="font-bold text-sm text-slate-900">Exportar Certificado FNMT (.p12)</p>
+            <p class="mt-1 text-xs text-slate-600">Cómo sacar tu copia de seguridad con clave privada desde macOS o Windows.</p>
+          </a>
+        </div>
+      </aside>
+    </div>
+  </article>
+</Layout>

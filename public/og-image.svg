@@ -1,54 +1,46 @@
-<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="FirmarPDFCertificado - Firma PDF con certificado digital en tu navegador">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a" />
-      <stop offset="100%" stop-color="#1e3a8a" />
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1220" />
+      <stop offset="55%" stop-color="#111c33" />
+      <stop offset="100%" stop-color="#0f172a" />
     </linearGradient>
-    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#3b82f6" />
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563eb" />
       <stop offset="100%" stop-color="#10b981" />
     </linearGradient>
   </defs>
 
-  <rect width="1200" height="630" fill="url(#bgGrad)" />
-  <rect x="36" y="36" width="1128" height="558" rx="24" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2" />
+  <rect width="1200" height="630" fill="url(#bg)" />
+  <rect x="0" y="0" width="1200" height="8" fill="url(#accent)" />
 
-  <!-- Top Badge -->
-  <rect x="80" y="90" width="430" height="42" rx="21" fill="rgba(16, 185, 129, 0.15)" stroke="#10b981" stroke-width="1.5" />
-  <text x="295" y="117" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#6ee7b7" text-anchor="middle">
-    100% EN TU NAVEGADOR · ESTÁNDAR eIDAS PAdES-B-B
-  </text>
+  <!-- Subtle decorative frame -->
+  <rect x="44" y="44" width="1112" height="542" rx="28" fill="#1e293b" fill-opacity="0.35" stroke="#334155" stroke-opacity="0.7" stroke-width="2" />
 
-  <!-- Main Headline -->
-  <text x="80" y="220" font-family="system-ui, -apple-system, sans-serif" font-size="60" font-weight="900" fill="#ffffff">
-    Firmar PDF con Certificado
-  </text>
-  <text x="80" y="295" font-family="system-ui, -apple-system, sans-serif" font-size="60" font-weight="900" fill="#93c5fd">
-    Digital Online Gratis
-  </text>
+  <!-- Top status pill (widened so text never overflows) -->
+  <rect x="92" y="96" width="585" height="44" rx="22" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-opacity="0.55" stroke-width="1.5" />
+  <circle cx="120" cy="118" r="6" fill="#34d399" />
+  <text x="140" y="124" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="16" font-weight="700" letter-spacing="0.6" fill="#a7f3d0">100% EN TU NAVEGADOR · ESTÁNDAR eIDAS PAdES-B-B</text>
 
-  <!-- Subtitle -->
-  <text x="80" y="365" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="500" fill="#cbd5e1">
-    Sin instalar AutoFirma · Sin Java · Compatible con FNMT, DNIe y ACCV
-  </text>
+  <!-- Main Title -->
+  <text x="92" y="226" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="56" font-weight="800" fill="#ffffff">Firmar PDF con</text>
+  <text x="92" y="294" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="56" font-weight="800" fill="#60a5fa">Certificado Digital</text>
 
-  <!-- Feature Pills -->
-  <g transform="translate(80, 430)">
-    <rect width="260" height="54" rx="12" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.2)" />
-    <text x="130" y="34" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#ffffff" text-anchor="middle">🔒 Privacidad RGPD Total</text>
-  </g>
-  <g transform="translate(360, 430)">
-    <rect width="260" height="54" rx="12" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.2)" />
-    <text x="130" y="34" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#ffffff" text-anchor="middle">🏛️ Válido AEAT y DGT</text>
-  </g>
-  <g transform="translate(640, 430)">
-    <rect width="280" height="54" rx="12" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.2)" />
-    <text x="140" y="34" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#ffffff" text-anchor="middle">📱 Windows, Mac y Móvil</text>
-  </g>
+  <!-- Accurate Subtitle (no legacy direct-DNIe claim) -->
+  <text x="92" y="356" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="25" font-weight="500" fill="#cbd5e1">Sin instalar AutoFirma ni Java · Archivos .p12 / .pfx (FNMT, ACCV)</text>
+  <text x="92" y="394" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="22" font-weight="400" fill="#94a3b8">Tus documentos y claves privadas nunca salen de tu dispositivo.</text>
 
-  <!-- Domain Footer -->
-  <rect x="80" y="530" width="1040" height="4" fill="url(#accentGrad)" rx="2" />
-  <text x="80" y="570" font-family="monospace" font-size="22" font-weight="700" fill="#94a3b8">
-    https://firmarpdfcertificado.com
-  </text>
+  <!-- 3 Bottom Feature Pills (hex + fill-opacity so sharp rasterizes dark glass, NOT solid white) -->
+  <rect x="92" y="454" width="305" height="56" rx="14" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.24" stroke-width="1.5" />
+  <text x="244" y="489" text-anchor="middle" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#f8fafc">Privacidad RGPD Local</text>
+
+  <rect x="421" y="454" width="320" height="56" rx="14" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.24" stroke-width="1.5" />
+  <text x="581" y="489" text-anchor="middle" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#f8fafc">Válido AEAT, DGT y SEPE</text>
+
+  <rect x="765" y="454" width="343" height="56" rx="14" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.24" stroke-width="1.5" />
+  <text x="936" y="489" text-anchor="middle" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#f8fafc">Windows · Mac · iOS · Android</text>
+
+  <!-- Domain footer -->
+  <text x="92" y="556" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#34d399">firmarpdfcertificado.com</text>
+  <text x="1108" y="556" text-anchor="end" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="17" font-weight="500" fill="#94a3b8">Sin registro · Gratis · Sin subir archivos</text>
 </svg>

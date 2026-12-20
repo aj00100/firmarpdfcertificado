@@ -101,7 +101,7 @@ export const publishedBlogPosts: BlogPostMeta[] = [
       'Guía actualizada al Real Decreto-ley 43/2026 sobre VeriFactu (RD 1007/2023): nuevo plazo antes del 6 de octubre de 2028, factura B2B >8M € en 2027, multas de 50.000 € y firma PDF.',
     category: 'Facturación y VeriFactu',
     readTime: '7 min de lectura',
-    updatedDate: '26 de noviembre de 2026',
+    updatedDate: '20 de diciembre de 2026',
     badgeColor: 'amber',
   },
 
