@@ -156,7 +156,7 @@ async function main() {
   assert(!studioCode.includes('PAdES-B válida'), 'ValidatorStudio.astro does NOT contain "PAdES-B válida"');
   assert(!studioCode.includes('Conforme al Reglamento'), 'ValidatorStudio.astro does NOT contain "Conforme al Reglamento"');
   assert(!studioCode.includes('validez jurídica garantizada'), 'ValidatorStudio.astro does NOT contain "validez jurídica garantizada"');
-  assert(pageCode.includes('title="Comprobar Firma Digital PDF Online: Inspector Criptográfico Local (Sin Subir Archivos)"'), 'Title matches exact SEO requirement');
+  assert(pageCode.includes('title="Validar Firma Digital PDF: Inspector Local Online"'), 'Title matches exact SEO requirement');
   assert(pageCode.includes('canonicalPath="/validar-firma-digital-pdf/"'), 'Canonical URL slug is preserved untouched');
   assert(studioCode.includes('Autofirmado: ninguna autoridad respalda esta identidad'), 'Self-signed label matches exact agreed text');
 
