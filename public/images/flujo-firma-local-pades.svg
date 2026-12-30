@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 210" width="760" height="210" role="img" aria-labelledby="t1 d1">
+  <title id="t1">Flujo de firma PDF local PAdES-B-B en el navegador</title>
+  <desc id="d1">Diagrama de 3 pasos: el archivo PDF y el certificado .p12 o .pfx se procesan en la memoria RAM del navegador mediante Web Worker y se descarga el PDF firmado sin subidas a servidor.</desc>
+  <rect width="760" height="210" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="380" y="32" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="700" fill="#0f172a">Firma PDF PAdES-B-B 100% local en tu navegador (sin subidas a servidor)</text>
+  <rect x="28" y="54" width="210" height="122" rx="12" fill="#ffffff" stroke="#3b82f6" stroke-width="1.8"/>
+  <text x="133" y="80" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="700" fill="#1d4ed8">1. Carga local</text>
+  <text x="133" y="106" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" fill="#334155">PDF + certificado</text>
+  <text x="133" y="126" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="600" fill="#0f172a">.p12 / .pfx + clave</text>
+  <text x="133" y="152" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="11" fill="#64748b">No sale de tu dispositivo</text>
+  <path d="M244 115 H270 M262 108 L270 115 L262 122" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="275" y="54" width="210" height="122" rx="12" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+  <text x="380" y="80" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="700" fill="#1e40af">2. Web Worker (RAM)</text>
+  <text x="380" y="106" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" fill="#1e293b">node-forge + pdf-lib</text>
+  <text x="380" y="126" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="600" fill="#0f172a">PAdES-B-B / SHA-256</text>
+  <text x="380" y="152" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="11" fill="#475569">CSP estricta · 0 llamadas</text>
+  <path d="M491 115 H517 M509 108 L517 115 L509 122" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="522" y="54" width="210" height="122" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+  <text x="627" y="80" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="700" fill="#047857">3. Descarga directa</text>
+  <text x="627" y="106" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" fill="#334155">PDF firmado y cofirmable</text>
+  <text x="627" y="126" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="600" fill="#0f172a">Sin TSA / QSCD</text>
+  <text x="627" y="152" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="11" fill="#065f46">Compatible Adobe / Sedes</text>
+  <text x="380" y="196" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="11" fill="#64748b">FirmarPDFCertificado.com — Arquitectura estática Astro + Cloudflare Pages (cero backend de subida)</text>
+</svg>

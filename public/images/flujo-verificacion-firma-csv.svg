@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 210" width="760" height="210" role="img" aria-labelledby="t2 d2">
+  <title id="t2">Flujo de verificación de firma digital PDF y Código Seguro de Verificación CSV</title>
+  <desc id="d2">Diferencia entre comprobar criptográficamente el ByteRange y hash SHA-256 de una firma PAdES en local y cotejar un CSV en la Sede Electrónica oficial de la AEAT o Administración.</desc>
+  <rect width="760" height="210" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="380" y="32" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="700" fill="#0f172a">Cómo comprobar un PDF: Firma PAdES (local) vs. CSV (Sede oficial)</text>
+  <rect x="28" y="54" width="336" height="122" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+  <text x="196" y="80" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12.5" font-weight="700" fill="#1d4ed8">Firma criptográfica PAdES (.p12 / DNIe)</text>
+  <text x="196" y="106" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" fill="#1e293b">1. Verifica ByteRange e integridad de bytes</text>
+  <text x="196" y="128" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" fill="#1e293b">2. Recalcula hash SHA-256 y firma RSA/ECDSA</text>
+  <text x="196" y="150" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="11" fill="#475569">Revocación OCSP/CRL se consulta en Adobe o VALIDE</text>
+  <rect x="396" y="54" width="336" height="122" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+  <text x="564" y="80" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12.5" font-weight="700" fill="#047857">Código Seguro de Verificación (CSV)</text>
+  <text x="564" y="106" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" fill="#1e293b">1. Localiza el código impreso (Art. 42 Ley 40/2015)</text>
+  <text x="564" y="128" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" fill="#1e293b">2. Introdúcelo en Sede AEAT / DEHú / Red SARA</text>
+  <text x="564" y="150" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="11" fill="#065f46">Descarga la copia electrónica auténtica oficial</text>
+  <text x="380" y="196" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="11" fill="#64748b">FirmarPDFCertificado.com — Inspección matemática en local sin enviar documentos a servidores externos</text>
+</svg>
